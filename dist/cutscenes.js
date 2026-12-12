@@ -1,0 +1,235 @@
+let shot=null, cinematic=false, lineAdvance=null;
+const actor=(role,x,y,type='npc')=>({role,x,y,type,face:'down',frame:0});
+function frameShot(){
+  if(shot)drawWorld(shot.area,{...state,phase:shot.phase??state.phase},pos,face,0,null,shot);
+}
+function setShot(area,actors,hide=[],phase){
+  shot={area,actors,hide,phase,hideHero:true};
+  frameShot();
+  $('location').textContent=areaName[area];
+  $('phase').textContent=times[phase??state.phase];
+}
+async function animateActors(moves,duration){
+  const starting=moves.map(([a,x,y])=>{
+    const dx=x-a.x,dy=y-a.y;
+    if(dx||dy)a.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+    return [a,a.x,a.y,dx,dy];
+  });
+  if(!motionPreference.matches){
+    await new Promise(resolve=>{
+      let started;
+      function frame(now){
+        started??=now;
+        const elapsed=now-started, t=Math.min(elapsed/duration,1);
+        for(const [a,x,y,dx,dy] of starting){
+          a.x=x+dx*t;a.y=y+dy*t;a.frame=Math.floor(elapsed/85)%4;
+        }
+        frameShot();
+        if(t<1)requestAnimationFrame(frame);
+        else resolve();
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+  for(const [a,x,y] of moves){a.x=x;a.y=y;a.frame=0;}
+  frameShot();
+}
+// Use the same four-direction grid routes as NPC commands. Door thresholds
+// are solid to free exploration; only the final crossing enters that tile.
+async function followShotRoute(a,route){
+  if(!route.length)return;
+  const points=[[a.x,a.y],...route];
+  if(!motionPreference.matches){
+    await new Promise(resolve=>{
+      let start;
+      function frame(now){
+        start??=now;
+        const distance=Math.min(route.length,(now-start)/105);
+        const i=Math.min(route.length-1,Math.floor(distance));
+        const [x,y]=points[i], [nx,ny]=points[i+1], f=distance-i;
+        a.x=x+(nx-x)*f;a.y=y+(ny-y)*f;
+        a.face=nx>x?'right':nx<x?'left':ny>y?'down':'up';
+        a.frame=Math.floor((now-start)/80)%4;
+        frameShot();
+        if(distance===route.length)resolve();else requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+  [a.x,a.y]=route[route.length-1];
+  a.frame=0;frameShot();
+}
+async function walkShot(a,x,y){
+  const sceneState={...state,phase:shot.phase??state.phase};
+  const route=pathTo(shot.area,[a.x,a.y],[[x,y]],sceneState,null,shot.hide);
+  if(!route)throw new Error('Unreachable scene position: '+shot.area+' '+[x,y]);
+  await followShotRoute(a,route);
+}
+async function threshold(a,id,leave=true){
+  const door=scenes[shot.area].find(o=>o.id===id);
+  const sceneState={...state,phase:shot.phase??state.phase};
+  const path=pathTo(shot.area,[a.x,a.y],sides(door),sceneState,null,shot.hide);
+  if(!path)throw new Error('Unreachable doorway: '+id);
+  await followShotRoute(a,path);
+  await animateActors([[a,door.x,door.y]],130);
+  if(leave){shot.actors=shot.actors.filter(other=>other!==a);frameShot();}
+}
+async function northExit(a,lane){
+  await walkShot(a,lane,1);
+  await animateActors([[a,lane,-2]],350);
+  shot.actors=shot.actors.filter(other=>other!==a);
+}
+function closeLine(){
+  if(!lineAdvance)return;
+  const advance=lineAdvance;
+  lineAdvance=null;
+  $('sceneDialog').hidden=true;
+  advance();
+}
+function line(role,text){
+  $('title').textContent=cast[role]?.name??'灰渡镇';
+  drawPortrait(role);
+  $('story').textContent=text;
+  $('choices').replaceChildren(button('继续',closeLine));
+  $('sceneDialog').hidden=false;
+  $('title').focus({preventScroll:true});
+  return new Promise(resolve=>{lineAdvance=resolve;});
+}
+async function runCutscene(sequence){
+  stopInput();
+  cinematic=true;open=true;
+  $('tools').hidden=true;$('controls').hidden=true;$('sceneDialog').hidden=true;
+  try{await sequence();}
+  finally{
+    shot=null;cinematic=false;open=false;lineAdvance=null;
+    $('sceneDialog').hidden=true;$('tools').hidden=false;$('controls').hidden=false;
+    render();
+    canvas.focus({preventScroll:true});
+  }
+}
+async function opening(){
+  const mayor=actor('mayor',18,12), hero=actor('hero',16,22), ron=actor('ron',26,7);
+  setShot('town',[mayor,hero,ron],['mayor'],0);
+  await animateActors([[hero,16,20]],300);
+  await walkShot(hero,17,17);await walkShot(mayor,17,16);
+  await line('mayor','欢迎来灰渡镇。这里是王国的边境，再往南走三天就到王都。我是镇长，叫我镇长就好。');
+  await line('hero','我是个跑商路的猎魔人，接护送和清剿的活。这趟去王都参加皇家猎魔人的考核。');
+  await line('mayor','今夜先在渡鸦旅店睡一觉。房钱我付了，明早再赶路。来，我领你过去。');
+  await walkShot(ron,26,14);
+  await walkShot(mayor,24,14);await walkShot(hero,23,14);
+  await line('mayor','那是我们猎魔队的队长罗恩。他常在灰炉酒馆歇脚。');
+  await line('ron','晚上好，旅人。有事到酒馆找我。');
+  await threshold(ron,'tavern');
+  await walkShot(mayor,7,12);await walkShot(hero,7,13);
+  await threshold(mayor,'inn');await threshold(hero,'inn');
+  mayor.x=12;mayor.y=16;hero.x=12;hero.y=16;
+  setShot('inn',[mayor],[],0);
+  await walkShot(mayor,14,12);
+  shot.actors.push(hero);await walkShot(hero,12,15);
+  await line('mayor','到旅店了。上二楼，靠街那间就是你的房。睡一觉，天亮了再上路。');
+  await line('keeper','把钥匙收好。夜里冷，床上给你多放了一条毯子。');
+  await threshold(mayor,'out');
+}
+async function strangerAtInn(){
+  const stranger=actor('stranger',12,16);
+  setShot('inn',[stranger],[],state.phase);
+  await walkShot(stranger,17,9);
+  await line('stranger','刚进镇的那位猎魔人，住的是哪一间？我是替商队捎话的。');
+  await line('keeper','楼上靠街。你把话留给我，我转告。');
+  await threshold(stranger,'out');
+}
+async function strangerEscapes(){
+  const stranger=actor('stranger',7,11), hero=actor('hero',7,11);
+  setShot('town',[stranger],[],state.phase);
+  await walkShot(stranger,8,12);
+  shot.actors.push(hero);await walkShot(hero,7,12);
+  await line('stranger','屋里的门闩怎么换了？……啧，有人跟着！');
+  await walkShot(stranger,8,13);
+  shot.actors.push({type:'book',x:8,y:13});
+  await Promise.all([northExit(stranger,16),walkShot(hero,8,14)]);
+}
+async function attackOnTown(){
+  const prowlers=[actor(null,16,-2,'monster'),actor(null,18,-2,'monster')];
+  const hunters=[actor('hunter',26,7),actor('guard',26,7)];
+  const civilian=actor('refugee',7,11);
+  const giant=actor(null,16,-2,'beast'), hero=actor('hero',pos[0],pos[1]);
+  setShot('town',[...prowlers,hero],['beast','skirmishA','skirmishB','packA','packB','refugee'],1);
+  await animateActors([[prowlers[0],16,2],[prowlers[1],18,2]],600);
+  await line('guard','林子边上全是影子……它们在围着镇子走。快，敲钟！');
+  shot.phase=2;shot.flash='#eae2b34d';frameShot();
+  await animateActors([[prowlers[0],16,4],[prowlers[1],18,4]],310);
+  shot.flash=null;shot.actors.push(giant,hunters[0],civilian);
+  await walkShot(hunters[0],23,8);
+  shot.actors.push(hunters[1]);
+  await Promise.all([walkShot(hunters[0],15,6),walkShot(hunters[1],19,6),walkShot(civilian,16,8),animateActors([[giant,16,5]],750)]);
+  await line('hunter','站住！举矛！堵住缺口，别让它们过去！');
+  await animateActors([[hunters[0],15,7],[hunters[1],19,7],[giant,17,6],[prowlers[0],15,6],[prowlers[1],19,6]],460);
+  await line('hunter','队长呢？他不来我们撑不住啊！');
+  await line('guard','先把街上的人带进石屋！我还能再挡一下！');
+  await walkShot(hero,17,7);
+}
+async function rescueOpening(){
+  const hero=actor('hero',pos[0],pos[1]), civilian=actor('refugee',16,8);
+  const hunters=[actor('hunter',15,7),actor('guard',19,7)];
+  const prowlers=[actor(null,15,6,'monster'),actor(null,19,6,'monster')];
+  setShot('town',[hero,civilian,...hunters,...prowlers],['skirmishA','skirmishB','packA','packB','refugee'],2);
+  await line('hunter','它们压过来了！剩下的人在石屋前，你去清出一条路！');
+  await threshold(civilian,'yard');
+  await Promise.all([northExit(prowlers[0],16),northExit(prowlers[1],18)]);
+  await threshold(hunters[0],'yard');await threshold(hunters[1],'yard');
+}
+async function eliteDuel(){
+  const h=actor('hero',pos[0],pos[1]), beast=actor(null,17,6,'beast');
+  setShot('town',[h,beast],['beast','skirmishA','skirmishB'],2);
+  await walkShot(h,17,8);
+  await animateActors([[beast,17,7.8],[h,18,8.4]],370);
+  await animateActors([[h,18,7],[beast,17,8]],260);
+  shot.slash=[17.4,7.1];
+  await animateActors([[h,17.7,7],[beast,16.5,7.7]],210);
+  shot.slash=null;
+  await animateActors([[beast,17.6,7],[h,17.9,8.2]],350);
+  shot.slash=[17,6.9];
+  await animateActors([[h,17.3,7.6],[beast,16.9,6.4]],260);
+  shot.slash=null;
+  await animateActors([[beast,16,4],[h,17,7]],390);
+  await animateActors([[beast,16,-2]],720);
+  $('dayCard').hidden=false;
+  try{await new Promise(resolve=>setTimeout(resolve,1400));}
+  finally{$('dayCard').hidden=true;}
+}
+function paintRoad(t){
+  const w=canvas.width,h=canvas.height;
+  ink.setTransform(1,0,0,1,0,0);
+  box(0,0,w,h,'#465d50');
+  const track=Math.round(h*.79);
+  box(0,track-16,w,47,'#b29a78');box(0,track-16,w,3,'#877953');
+  const offset=Math.floor(t*.055);
+  for(let i=-1;i<12;i++){
+    const x=i*64-offset%64;
+    tree(x,track-45,1);tree(x+32,track+35,0);
+    box(x+19,track+12,5,1,'#978466');box(x+42,track-5,3,1,'#d1b996');
+  }
+  horse(Math.floor(w*.39),track-12,Math.floor(t/115)%4);
+}
+async function roadCredits(story){
+  $('credits').hidden=false;$('creditText').textContent=story;
+  $('location').textContent='通往王都的旧路';$('phase').textContent='尾声';
+  const text=$('creditText'), viewport=$('creditWindow');
+  let finish=false;
+  $('finishCredits').onclick=()=>{finish=true;};
+  $('finishCredits').focus({preventScroll:true});
+  const duration=Math.max(13000,story.length*160);
+  try{
+    await new Promise(resolve=>{
+      let start;
+      function frame(now){
+        start??=now;const t=now-start;
+        const progress=Math.min(1,t/duration);
+        paintRoad(motionPreference.matches?0:t);
+        text.style.transform='translateY('+Math.round(viewport.clientHeight*.72-progress*(viewport.clientHeight*.72+text.offsetHeight+4))+'px)';
+        if(finish||progress===1)resolve();else requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+  }finally{$('credits').hidden=true;$('finishCredits').onclick=null;}
+}
