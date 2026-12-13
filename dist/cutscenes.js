@@ -198,8 +198,8 @@ async function eliteDuel(){
   finally{$('dayCard').hidden=true;}
 }
 function paintRoad(t){
-  const w=canvas.width/2,h=canvas.height/2;
-  ink.setTransform(2,0,0,2,0,0);
+  const w=canvas.width/4,h=canvas.height/4;
+  ink.setTransform(4,0,0,4,0,0);
   box(0,0,w,h,'#465d50');
   const track=Math.round(h*.79);
   box(0,track-16,w,47,'#b29a78');box(0,track-16,w,3,'#877953');

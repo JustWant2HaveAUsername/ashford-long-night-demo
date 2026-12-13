@@ -5,10 +5,10 @@ const directions={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 const keyMoves={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
 let state=fresh(), area='inn', pos=[...start.inn], face='up', open=false, final=false, stride=0;
 let moving=false, pending=null, sceneVersion=0;
-let heldKey=null, repeatTimer=null;
+let heldKey=null;
 let reaching=false;
 const opposite={left:'right',right:'left',up:'down',down:'up'};
-const stepTime=135, holdDelay=260, repeatDelay=140;
+const stepTime=155;
 try {
   const saved=JSON.parse(localStorage.getItem(key));
   if(saved && places[saved.place] && times[saved.phase] && saved.flags && Array.isArray(saved.notes) && Array.isArray(saved.loot)){
@@ -198,11 +198,10 @@ async function takeStep(next){
   const from=pos, dx=next[0]-from[0], dy=next[1]-from[1];
   if(!motionPreference.matches){
     await new Promise(resolve=>{
-      let began;
+      const began=performance.now();
       function frame(now){
         if(version!==sceneVersion){resolve();return;}
-        began??=now;
-        const fraction=Math.min(1,(now-began)/stepTime);
+        const fraction=Math.max(0,Math.min(1,(now-began)/stepTime));
         const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
         drawWorld(area,state,[from[0]+dx*fraction,from[1]+dy*fraction],face,frameIndex,null);
         if(fraction===1)resolve();
@@ -218,8 +217,6 @@ async function takeStep(next){
 }
 function stopHold(){
   heldKey=null;
-  clearTimeout(repeatTimer);
-  repeatTimer=null;
   if(pending?.repeat)pending=null;
 }
 function stopInput(){
@@ -249,7 +246,13 @@ async function processInput(){
       if(request.dir){
         pending=null;
         const [dx,dy]=directions[request.dir];
-        await takeStep([pos[0]+dx,pos[1]+dy]);
+        const advanced=await takeStep([pos[0]+dx,pos[1]+dy]);
+        if(advanced&&heldKey&&motionPreference.matches){
+          await new Promise(resolve=>setTimeout(resolve,stepTime));
+        }
+        if(advanced&&heldKey&&!pending&&keyMoves[heldKey]===request.dir){
+          pending={dir:request.dir,repeat:true};
+        }
       }else if(request.interact){
         pending=null;
         await interact();
@@ -266,11 +269,6 @@ function submitInput(request){
   if(npcWalking||reaching)return;
   pending=request;
   void processInput();
-}
-function repeatDirection(key,dir){
-  if(heldKey!==key)return;
-  if(!pending)submitInput({dir,repeat:true});
-  repeatTimer=setTimeout(()=>repeatDirection(key,dir),repeatDelay);
 }
 canvas.addEventListener('click',e=>{
   if(open||onTitle||cinematic||state.phase===4)return;
@@ -310,7 +308,6 @@ document.addEventListener('keydown',e=>{
     stopHold();
     heldKey=k;
     submitInput({dir});
-    repeatTimer=setTimeout(()=>repeatDirection(k,dir),holdDelay);
   }
   if(k==='e'&&!e.repeat){e.preventDefault();requestInteraction();}
 });

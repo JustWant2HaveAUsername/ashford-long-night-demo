@@ -77,7 +77,7 @@ const scenes={
     object('ron',17,11,'npc','猎魔队长罗恩',{coat:'#53708b',place:'yard',acts:['find','mentor','flee'],show:s=>s.phase>=2&&!s.flags.fled,say:'队长把腰间的徽章摘下来，握在掌心。'})
   ]
 };
-const woods=[[1,2],[2,4],[1,8],[2,14],[1,17],[3,20],[9,20],[21,20],[31,20],[32,13],[32,9],[32,5],[9,2],[21,3]];
+const woods=[[1,2],[2,4],[1,8],[2,14],[1,17],[3,20],[8,20],[20,20],[31,20],[32,13],[32,9],[32,5],[9,2],[21,3]];
 function activeObjects(area,s){
   const poses=s.npcs?.[s.phase]?.[area];
   return scenes[area].filter(o=>(!o.show||o.show(s))&&(!o.hide||!o.hide(s)))

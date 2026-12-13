@@ -35,7 +35,7 @@ function horse(x,y,frame){
 }
 
 function prop(o){
-  const x=Math.round(o.x*TILE),y=Math.round(o.y*TILE);
+  const x=Math.round(o.x*TILE*4)/4,y=Math.round(o.y*TILE*4)/4;
   switch(o.type){
     case 'tracks':case 'post':case 'boots':case 'letter':case 'basket':case 'pot':case 'mug':curiosity(o);break;
     case 'npc':person(x,y,cast[o.role??o.id]?.coat??o.coat,o.face,o.frame,false,o.role??o.id);break;
@@ -51,7 +51,7 @@ function prop(o){
     case 'bell':patches(x,y,[[1,1,2,14,'#655449'],[13,1,2,14,'#655449'],[1,1,14,2,'#b29971'],[6,3,4,6,'#bd9353'],[5,8,6,2,'#e6bb63'],[7,10,1,4,'#655449']]);break;
     case 'well':patches(x,y,[[1,5,14,10,'#526063'],[2,4,12,4,'#b1aea0'],[4,5,8,3,'#37464a'],[3,10,10,1,'#83817e'],[2,13,12,1,'#6b7778']]);break;
     case 'sign':patches(x,y,[[7,2,2,13,'#6f513d'],[2,3,12,6,'#ad825d'],[3,4,10,1,'#d5af78'],[4,6,6,1,'#6f513d']]);break;
-    case 'window':patches(x,y,[[1,2,14,12,'#5e4038'],[2,3,12,9,'#638581'],[7,3,1,10,'#9e7358'],[2,7,12,1,'#9e7358'],[1,12,14,2,'#c49d74']]);break;
+    case 'window':break;
     case 'bed':patches(x,y,[[2,1,12,14,'#684638'],[3,2,10,4,'#eeeece'],[3,6,10,7,'#7d8a66'],[3,7,10,1,'#b4b486'],[3,14,2,2,'#513b32'],[11,14,2,2,'#513b32']]);break;
     case 'fire':patches(x,y,[[0,0,16,15,'#625451'],[2,2,12,10,'#3e3334'],[4,8,8,3,'#bd5740'],[6,5,4,6,'#ec8d49'],[7,8,3,3,'#f6ce71'],[1,12,14,2,'#a28c78']]);break;
     case 'markedLamp':patches(x,y,[[3,12,10,2,'#735143'],[4,5,8,7,'#d19866'],[5,3,6,2,'#77523f'],[7,6,2,1,'#563c33'],[6,7,1,1,'#563c33'],[9,7,1,1,'#563c33'],[5,8,6,1,'#563c33']]);break;
@@ -97,9 +97,9 @@ function drawFixture({type,x:tx,y:ty,w:tw,h:th}){
   }
 }
 function viewFor(area){
-  if(area==='town')return {scale:2,x:0,y:0};
+  if(area==='town')return {scale:4,x:0,y:0};
   const [l,t,w,h]=bounds[area];
-  const scale=4;
+  const scale=8;
   return {scale,x:(canvas.width-w*TILE*scale)/2-l*TILE*scale,y:(canvas.height-h*TILE*scale)/2-t*TILE*scale};
 }
 function highlight(o){
@@ -112,7 +112,7 @@ function highlight(o){
 }
 let backdrop;
 function drawWorld(area,state,pos,face,step,target,shot){
-  const height=area==='town'?ROWS*TILE*2:832;
+  const height=area==='town'?ROWS*TILE*4:1664;
   if(canvas.height!==height)canvas.height=height;
   ink.setTransform(1,0,0,1,0,0);
   box(0,0,canvas.width,canvas.height,area==='cellar'?'#252824':'#30352b');
@@ -130,14 +130,15 @@ function drawWorld(area,state,pos,face,step,target,shot){
   ink.setTransform(1,0,0,1,0,0);
   ink.drawImage(backdrop.surface,0,0);
   ink.setTransform(view.scale,0,0,view.scale,view.x,view.y);
+  if(area==='innUp')drawRoomDoors(pos);
   const actors=activeObjects(area,state).filter(o=>!shot?.hide?.includes(o.id));
   const hero={x:pos[0],y:pos[1],hero:true};
   const layers=[...(fixtures[area]??[]),...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])].sort((a,b)=>a.y-b.y);
   for(const o of layers){
-    if(o.hero)person(Math.round(o.x*16),Math.round(o.y*16),'#5a745f',face,step,true,'hero');
-    else if(o.w)drawFixture(o);
+    if(o.hero)person(o.x*16,o.y*16,'#5a745f',face,step,true,'hero');
+    else if(o.w){if(!['bench','planter','crate'].includes(o.type))drawFixture(o);}
     else prop(o);
-    if(!o.hero&&!['npc','horse','facade','beast','monster'].includes(o.type))furnishingDetail(o);
+    if(!o.hero&&!['npc','horse','facade','beast','monster'].includes(o.type)){furnishingDetail(o);smallDetails(o);}
   }
   if(state.phase===1||state.phase===2){
     ink.setTransform(1,0,0,1,0,0);
@@ -156,7 +157,7 @@ function drawWorld(area,state,pos,face,step,target,shot){
     for(const b of buildings)lightPool(b.door*16,(b.y+b.h)*16-10,state.phase===1||state.phase===2?32:17);
   }else{
     const [l,t,w]=bounds[area];
-    for(let i=0;i<w;i+=4)lightPool((l+i)*16+4,t*16,32);
+    for(const i of wallLamps(area,w))lightPool((l+i)*16+8,t*16,32);
     for(const o of actors)if(o.type==='fire')lightPool(o.x*16+8,o.y*16+9,43);
   }
   ink.save();

@@ -77,6 +77,7 @@ function house(b){
     }
     for(let j=0;j<w;j+=32){
       if(Math.abs(j+16-door)<12)continue;
+      if(b.kind==='inn'&&j+16===door+32)continue;
       if(j>0&&j<w-32)gothicWindow(j+16,h-31);
       else{box(j+13,front,6,h-front-5,edge);box(j+14,front,1,h-front-5,trim);}
     }
@@ -86,7 +87,7 @@ function house(b){
       box(inset,y,w-2*inset,7,dark);
       for(let x=inset+1;x<w-inset-2;x+=10){
         const a=Math.min(9,w-inset-x-1);
-        box(x,y,a,5,shade(roof,r(26)-22));box(x+1,y+4,a-1,1,shade(trim,-16));
+        box(x,y,a,5,shade(roof,r(26)-22));box(x+1,y+.5,Math.max(1,a-2),.5,shade(roof,-26));box(x+1,y+2,.5,2,trim);box(x+1,y+4,a-1,1,shade(trim,-16));
         box(x,y,1,4,edge);
       }
     }
@@ -129,29 +130,21 @@ function terrain(area){
       stones(l*32-9,t*32-32,w*32+18,h*32+40,stone?'#494653':'#65505a',25);
       for(let i=0;i<w;i++){
         const a=(l+i)*32;
-        if(i%3===1&&!stone&&!yard)gothicWindow(a+16,t*32-28);
-        if(i%4===0)lantern(a+8,t*32-16);
+        if(i%3===1&&!stone&&!yard&&!(area==='innUp'&&l+i===23))gothicWindow(a+16,t*32-28);
+        if(wallLamps(area,w).includes(i))lantern(a+16,t*32-17);
       }
     }
     for(let y=t;y<t+h;y++)for(let x=l;x<l+w;x++){
       const a=x*32,b=y*32;
-      const trail=town&&((x>=15&&x<=19)||(y>=12&&y<=14&&x>=3&&x<=31)||(y>=8&&y<=9&&x>=14&&x<=29)||(y===6&&x>=4&&x<=15)||(y===19&&x>=4&&x<=31));
-      if(stone||town&&x>=13&&x<=21&&y>=10&&y<=14){
-        stones(a,b,32,32,stone?'#5a5360':'#8c807a',a*19+b);
-      }else if(town||yard){
-        box(a,b,32,32,trail?'#ad926f':yard?'#69694b':'#4d664c');
-        for(let i=0;i<70;i++){
-          const u=a+r(31),v=b+r(32);
-          box(u,v,r(3)+1,1,trail?['#876e5c','#cbb185','#9c815f'][r(3)]:['#394f42','#60794c','#778151'][r(3)]);
-          if(!trail&&i%7===0)linePixels(u,v,u-1,v-3,'#869359');
-        }
-        if(!trail&&r(4)===0)for(let i=0;i<6;i++)box(a+9+r(12),b+8+r(12),2,2,i%2?'#dbb06d':'#aa7470');
-        if(trail&&r(3)===0){ellipse(a+8,b+21,5,2,'#83715f');ellipse(a+7,b+20,4,1,'#c3a586');}
+      if(town||yard){
+        grassTile(a,b,r,yard);
+      }else if(stone){
+        stones(a,b,32,32,'#5a5360',a*19+b);
       }else{
         for(let k=0;k<4;k++){
           const v=b+k*8;
           box(a,v,32,8,'#52393a');box(a,v,32,7,shade('#885d48',r(16)-8));
-          box(a,v,32,1,'#af7c55');box(a+(k%2)*16,v,1,7,'#69473f');
+          box(a,v,32,.5,'#af7c55');box(a+2,v+1,.5,.5,dark);box(a+2,v+5,.5,.5,dark);box(a+(k%2)*16,v,1,7,'#69473f');
           for(let i=0;i<6;i++)box(a+r(25),v+2+r(5),r(6)+1,1,i%2?'#714638':'#a37151');
         }
       }
@@ -167,6 +160,7 @@ function terrain(area){
       }
     }
     if(town){
+      roads();
       for(const x of [14,20]){stones(x*32,64,29,59,'#696676',x);lantern(x*32+14,82);}
     }
   });
@@ -175,88 +169,11 @@ function terrain(area){
     for(let j=1;j<ROWS;j++){tree(0,j*16,j%2);tree(528,j*16,(j+1)%2);}
     for(const [x,y] of woods)tree(x*16,y*16,(x+y)%2);
     for(const b of buildings)house(b);
+    gardens();
   }
 }
 const accents={hero:'#c55842',ron:'#7eabc5',mayor:'#daa354',gardener:'#bb8fa3',stranger:'#59516c',veteran:'#d5bf92',keeper:'#dfc48e',barkeep:'#b56649',hunter:'#6f96ab',guard:'#98aeb0',patron:'#bb8048',witness:'#dfcfa6',villager:'#a77150',refugee:'#da8661',potter:'#d58751',scribe:'#718aa4',dyer:'#a980ac',cobbler:'#bf9466',ferryman:'#628d89',carver:'#90a76b'};
 let gesture=null;
-function person(x,y,coat,face='down',step=0,hero=false,role){
-  const model=cast[role]??cast.hero;
-  const {shape,hair,trim}=model,accent=accents[role]??trim;
-  const reach=gesture?.role===role?gesture.amount:gesture?.reply===role?gesture.response:0;
-  const side=face==='left'||face==='right', back=face==='up';
-  const swing=[0,2,4,2,0,-2,-4,-2][step%8], lift=Math.round(Math.abs(swing)/2);
-  localArt(x,y,()=>{
-    ellipse(16,29,12,3,'#1b182b88');
-    if(face==='left'){ink.translate(32,0);ink.scale(-1,1);}
-    for(const sign of [-1,1]){
-      const bx=side?14+sign*swing:13+sign*4,by=22+(side?0:Math.round(sign*swing/2));
-      box(bx-1,by-2,6,10,dark);box(bx,by,4,6,'#624338');box(bx,by+1,4,1,'#b47c50');
-      box(bx-1,by+6,side?8:6,2,dark);box(bx,by+6,4,1,'#937158');
-    }
-    ink.translate(0,-lift);
-    const shadeCoat=shade(coat,-32);
-    for(let j=0;j<15;j++){
-      const w=(side?5:7)+Math.floor(j/6);
-      box(16-w,9+j,w*2,1,dark);box(17-w,9+j,w*2-2,1,shadeCoat);
-      box(17-w,9+j,w,1,coat);
-    }
-    box(10,11,3,10,shade(coat,23));box(9,21,14,1,trim);
-    box(9,17,14,3,'#473036');box(15,17,3,2,gold);
-    if(shape==='apron'){box(12,11,9,12,'#c8ad85');box(13,17,7,4,'#856452');box(14,17,5,1,ivory);}
-    if(shape==='hat'||shape==='sword'){box(8,10,16,2,trim);box(15,11,2,6,gold);}
-    if(shape==='spear'||shape==='helm'){box(8,11,16,4,'#798492');box(9,11,14,1,'#d9d4b9');box(13,13,6,3,'#53556a');}
-    if(role==='hero'||role==='stranger'){
-      for(let i=0;i<10;i++)box(8-i+(swing>0?1:0),10+i,5,2,i<8?accent:shade(accent,-35));
-    }
-    const hx=side?18:16;
-    ellipse(hx,3,9,9,dark);ellipse(hx,3,8,8,hair);
-    if(!back){
-      box(hx-5,2,12,7,'#aa6f56');box(hx-4,2,10,6,'#efb986');
-      for(const a of side?[hx+4]:[hx-3,hx+3]){box(a-1,3,3,1,'#653d39');box(a,4,2,2,dark);box(a,4,1,1,'#fff2cc');}
-      box(hx,7,2,1,'#94543d');
-      if(['veteran','mayor','ferryman','barkeep'].includes(role)){box(hx-4,7,10,2,hair);box(hx-2,9,6,2,hair);}
-    }
-    if(shape==='hood'||shape==='helm'){
-      const c=shape==='helm'?'#8795a1':role==='hero'?'#47645b':'#403747';
-      for(let i=0;i<8;i++){box(hx-3-i,-6+i,7+i*2,1,dark);box(hx-2-i,-6+i,5+i*2,1,c);}
-      box(hx-8,1,3,7,c);box(hx-7,-2,2,5,shade(c,35));
-      if(back)box(hx-6,1,13,7,c);
-    }else{
-      box(hx-6,-2,13,3,shade(hair,18));box(hx-5,0,3,3,hair);
-      if(shape==='hat'||shape==='cap'){box(hx-7,-7,14,7,shade(coat,-22));box(hx-10,-1,21,2,dark);box(hx-7,-3,14,2,accent);}
-      if(shape==='wrap'||role==='keeper')box(hx-8,-1,17,3,accent);
-    }
-    if(role==='ron'){
-      for(let i=0;i<5;i++)box(9+i*2,-4-i%2*2,3,6,'#774737');
-      box(7,10,5,4,'#adc4cc');box(8,10,4,1,ivory);box(20,11,4,3,iron);
-      box(17,14,3,3,gold);box(18,15,1,1,'#97443e');
-    }
-    if(role==='keeper'||role==='dyer'){
-      ellipse(9,1,4,4,hair);box(6,0,6,1,accent);box(11,-4,9,2,trim);
-    }
-    if(role==='veteran'||role==='ferryman')box(10,1,2,7,'#b7aa99');
-    if(role==='scribe'||role==='mayor'){
-      linePixels(21,-2,25,-9,ivory);linePixels(22,-4,26,-8,gold);
-    }
-    if(role==='gardener'||role==='refugee')for(let i=0;i<4;i++)box(8+i%2,6+i*3,3,3,hair);
-    if(role==='villager'||role==='carver')box(18,14,4,4,'#b8914f');
-    if(role==='potter'||role==='cobbler')box(13,19,5,2,accent);
-    if(role==='hunter'||role==='guard')box(13,12,5,2,accent);
-    box(9,9,14,2,accent);box(10,9,4,1,shade(accent,38));
-    if(back||role==='hero'){box(9,13,5,7,'#68463a');box(9,13,5,2,'#bb8050');box(11,15,1,2,gold);}
-    for(const sign of [-1,1]){
-      const start=side?13:16+sign*7;
-      const active=sign===1&&reach>0;
-      const dx=active?(side?Math.round(14*reach):3):side?sign*swing:sign;
-      const dy=active?Math.round(7+(back?-20:side?-8:7)*reach):7+(side?0:Math.round(sign*swing/2));
-      if(side&&sign<0)continue;
-      for(let i=0;i<=8;i++){
-        const ax=start+Math.round(dx*i/8),ay=12+Math.round(dy*i/8);
-        box(ax-2,ay-2,5,5,dark);box(ax-1,ay-1,3,3,i===8?'#f0b887':i===7?trim:coat);
-      }
-    }
-  });
-}
 function furnishingDetail(o){
   const w=(o.w??1)*32,h=(o.h??1)*32;
   localArt(o.x*16,o.y*16,()=>{
@@ -306,7 +223,13 @@ function furnishingDetail(o){
       for(let i=0;i<13;i++){const a=Math.floor(i/4);box(12-a,6+i,8+2*a,1,'#bd8046');box(13-a,6+i,2,1,ivory);}
       box(8,17,16,2,gold);box(9,19,14,1,dark);
     }
-    if(o.type==='window')gothicWindow(16,5);
+    if(o.type==='window'){
+      gothicWindow(16,-27);
+      box(5,-7,23,3,'#362531');box(6,-7,21,1,'#d7ad73');
+      box(4,-22,3,28,'#763644');box(25,-22,3,28,'#763644');
+      box(3,4,5,2,gold);box(24,4,5,2,gold);
+      for(let i=0;i<12;i++)box(8-i/2,i,16+i,1,'#f2b64c20');
+    }
     if(['exit','stairs','hatch'].includes(o.type)){
       for(let i=0;i<3;i++){box(4,7+i*7,24,1,'#ecc17e');box(4,9+i*7,24,1,'#643d37');}
       box(4,5,2,21,dark);box(26,5,2,21,dark);
