@@ -2,7 +2,7 @@
 // can act. A command issued during a player step, dialogue or cutscene is deferred
 // to the caller (false); no command queue survives a scene change.
 function availableNpc(id){
-  if(onTitle||cinematic||open||moving||npcWalking||$('journal').open||state.phase===4)return null;
+  if(reaching||onTitle||cinematic||open||moving||npcWalking||$('journal').open||state.phase===4)return null;
   return activeObjects(area,state).find(o=>o.type==='npc'&&o.id===id);
 }
 async function walkNpc(npc,goals){
@@ -24,7 +24,7 @@ async function walkNpc(npc,goals){
             if(!valid()){resolve();return;}
             start??=now;
             const t=Math.min(1,(now-start)/stepTime);
-            const sprite={...walker,x:walker.x+dx*t,y:walker.y+dy*t,frame:Math.min(3,Math.floor(t*4))};
+            const sprite={...walker,x:walker.x+dx*t,y:walker.y+dy*t,frame:Math.min(7,Math.floor(t*8))};
             drawWorld(room,state,pos,face,0,null,{hide:[npc.id],actors:[sprite]});
             if(t===1)resolve();else requestAnimationFrame(frame);
           }
@@ -53,6 +53,6 @@ window.ashfordNPC=Object.freeze({
     if(!npc||!await walkNpc(npc,sides({x:pos[0],y:pos[1]})))return false;
     const here=availableNpc(id);
     if(!here||Math.abs(here.x-pos[0])+Math.abs(here.y-pos[1])!==1)return false;
-    interact(here);return true;
+    await interact(here);return true;
   }
 });

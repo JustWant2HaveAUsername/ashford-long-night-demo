@@ -22,7 +22,7 @@ async function animateActors(moves,duration){
         started??=now;
         const elapsed=now-started, t=Math.min(elapsed/duration,1);
         for(const [a,x,y,dx,dy] of starting){
-          a.x=x+dx*t;a.y=y+dy*t;a.frame=Math.floor(elapsed/85)%4;
+          a.x=x+dx*t;a.y=y+dy*t;a.frame=Math.floor(elapsed/48)%8;
         }
         frameShot();
         if(t<1)requestAnimationFrame(frame);
@@ -49,7 +49,7 @@ async function followShotRoute(a,route){
         const [x,y]=points[i], [nx,ny]=points[i+1], f=distance-i;
         a.x=x+(nx-x)*f;a.y=y+(ny-y)*f;
         a.face=nx>x?'right':nx<x?'left':ny>y?'down':'up';
-        a.frame=Math.floor((now-start)/80)%4;
+        a.frame=Math.floor((now-start)/48)%8;
         frameShot();
         if(distance===route.length)resolve();else requestAnimationFrame(frame);
       }
@@ -198,8 +198,8 @@ async function eliteDuel(){
   finally{$('dayCard').hidden=true;}
 }
 function paintRoad(t){
-  const w=canvas.width,h=canvas.height;
-  ink.setTransform(1,0,0,1,0,0);
+  const w=canvas.width/2,h=canvas.height/2;
+  ink.setTransform(2,0,0,2,0,0);
   box(0,0,w,h,'#465d50');
   const track=Math.round(h*.79);
   box(0,track-16,w,47,'#b29a78');box(0,track-16,w,3,'#877953');

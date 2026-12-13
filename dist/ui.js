@@ -6,6 +6,8 @@ const keyMoves={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a
 let state=fresh(), area='inn', pos=[...start.inn], face='up', open=false, final=false, stride=0;
 let moving=false, pending=null, sceneVersion=0;
 let heldKey=null, repeatTimer=null;
+let reaching=false;
+const opposite={left:'right',right:'left',up:'down',down:'up'};
 const stepTime=135, holdDelay=260, repeatDelay=140;
 try {
   const saved=JSON.parse(localStorage.getItem(key));
@@ -125,9 +127,31 @@ function enter(o){
   face='up';
   render();canvas.focus({preventScroll:true});
 }
-function interact(o=adjacent()){
+async function interact(o=adjacent()){
   if(!o||open||onTitle||cinematic||state.phase===4)return;
   stopInput();
+  facePoint(o.x,o.y);
+  const version=sceneVersion;
+  if(!motionPreference.matches){
+    reaching=true;
+    try{
+      await new Promise(resolve=>{
+        let began;
+        function frame(now){
+          if(onTitle||version!==sceneVersion||$('journal').open){resolve();return;}
+          began??=now;
+          const t=Math.min(1,(now-began)/290);
+          const amount=Math.sin(t*Math.PI);
+          gesture={role:'hero',amount,reply:o.type==='npc'?(o.role??o.id):null,response:Math.sin(Math.max(0,(t-.2)/.8)*Math.PI)*.8};
+          const other=o.type==='npc'?{...o,face:opposite[face]}:null;
+          drawWorld(area,state,pos,face,0,o,other?{hide:[o.id],actors:[other]}:null);
+          if(t===1)resolve();else requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      });
+    }finally{gesture=null;reaching=false;}
+  }
+  if(onTitle||version!==sceneVersion||$('journal').open)return;
   if(o.door){enter(o);return;}
   if(o.note&&!state.notes.includes(o.note))state={...state,notes:[...state.notes,o.note]};
   const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id)]);
@@ -179,7 +203,7 @@ async function takeStep(next){
         if(version!==sceneVersion){resolve();return;}
         began??=now;
         const fraction=Math.min(1,(now-began)/stepTime);
-        const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%4;
+        const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
         drawWorld(area,state,[from[0]+dx*fraction,from[1]+dy*fraction],face,frameIndex,null);
         if(fraction===1)resolve();
         else requestAnimationFrame(frame);
@@ -189,7 +213,7 @@ async function takeStep(next){
   }
   if(version!==sceneVersion)return false;
 
-  pos=next;stride=(stride+2)%4;render();
+  pos=next;stride=(stride+4)%8;render();
   return true;
 }
 function stopHold(){
@@ -213,7 +237,7 @@ async function followPath(request){
   }
   if(pending===request&&target){
     facePoint(x,y);
-    interact(target);
+    await interact(target);
   }
 }
 async function processInput(){
@@ -228,7 +252,7 @@ async function processInput(){
         await takeStep([pos[0]+dx,pos[1]+dy]);
       }else if(request.interact){
         pending=null;
-        interact();
+        await interact();
       }else{
         await followPath(request);
         if(pending===request)pending=null;
@@ -239,7 +263,7 @@ async function processInput(){
   }
 }
 function submitInput(request){
-  if(npcWalking)return;
+  if(npcWalking||reaching)return;
   pending=request;
   void processInput();
 }
@@ -282,7 +306,7 @@ document.addEventListener('keydown',e=>{
   }
   if(dir){
     e.preventDefault();
-    if(e.repeat||heldKey===k)return;
+    if(reaching||e.repeat||heldKey===k)return;
     stopHold();
     heldKey=k;
     submitInput({dir});
