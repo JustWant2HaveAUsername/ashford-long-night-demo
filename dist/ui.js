@@ -8,7 +8,7 @@ let moving=false, pending=null, sceneVersion=0;
 let heldKey=null;
 let reaching=false;
 const opposite={left:'right',right:'left',up:'down',down:'up'};
-const stepTime=155;
+const stepTime=118;
 try {
   const saved=JSON.parse(localStorage.getItem(key));
   if(saved && places[saved.place] && times[saved.phase] && saved.flags && Array.isArray(saved.notes) && Array.isArray(saved.loot)){
@@ -24,13 +24,15 @@ function button(label,onClick){
   b.type='button';b.textContent=label;b.onclick=onClick;
   return b;
 }
-function list(id,items,empty){
-  $(id).replaceChildren(...(items.length?items:[empty]).map(text=>{
-    const li=document.createElement('li');li.textContent=text;return li;
-  }));
+let saveTimer;
+function saveJourney(){
+  clearTimeout(saveTimer);
+  try{localStorage.setItem(key,JSON.stringify({...state,area,pos}));}catch{}
 }
+window.addEventListener('pagehide',()=>{if(!onTitle&&!cinematic)saveJourney();});
 function render(){
-  try {localStorage.setItem(key,JSON.stringify({...state,area,pos}));} catch {}
+  clearTimeout(saveTimer);
+  if(moving)saveTimer=setTimeout(saveJourney,180);else saveJourney();
   $('location').textContent=areaName[area];
   $('phase').textContent=times[state.phase];
   $('count').textContent=state.notes.length||'';
@@ -67,13 +69,14 @@ function showTitle(){
   stopInput();
   onTitle=true;open=false;final=false;
   $('tools').hidden=true;$('controls').hidden=true;$('sceneDialog').hidden=true;
-  $('titleScreen').hidden=false;$('continueGame').hidden=!hasJourney();
+  $('titleScreen').hidden=false;$('continueGame').disabled=!hasJourney();
+  $('pauseButton').hidden=true;animateCover();
   $('location').textContent=areaName.town;$('phase').textContent='';
-  $('endingCount').textContent=unlocked.length||'';
-  drawWorld('town',{...state,phase:0},[17,15],'up',0,null);
+
+  $('newGame').focus({preventScroll:true});
 }
 function showGame(){
-  onTitle=false;
+  onTitle=false;cancelAnimationFrame(coverFrame);$('pauseButton').hidden=false;
   $('titleScreen').hidden=true;$('tools').hidden=false;$('controls').hidden=false;
 }
 async function begin(){
@@ -101,26 +104,6 @@ function rememberEnding(){
   unlocked.unshift({title,story:state.story,loot:[...new Set(state.loot.filter(item=>item!=='分账单'))]});
   try{localStorage.setItem(endingKey,JSON.stringify(unlocked));}catch{}
 }
-function openGallery(){
-  const cards=unlocked.map(entry=>{
-    const details=document.createElement('details');
-    const summary=document.createElement('summary');summary.textContent=entry.title;
-    const tale=document.createElement('p');tale.textContent=entry.story;
-    details.append(summary,tale,button('播放片尾',async()=>{
-      $('endingGallery').close();showGame();
-      await runCutscene(()=>roadCredits(entry.story));showTitle();openGallery();
-    }));
-    if(entry.loot?.length){
-      const rewards=document.createElement('p');rewards.textContent='获得：'+entry.loot.join('、');details.append(rewards);
-    }
-    return details;
-  });
-  if(!cards.length){
-    const blank=document.createElement('p');blank.textContent='还没有解锁结局。离开灰渡镇后，可以在这里回看这一夜的后续。';cards.push(blank);
-  }
-  $('endingList').replaceChildren(...cards);
-  $('endingGallery').showModal();
-}
 function enter(o){
   area=o.door;
   pos=[...o.spawn];
@@ -140,14 +123,14 @@ async function interact(o=adjacent()){
         function frame(now){
           if(onTitle||version!==sceneVersion||$('journal').open){resolve();return;}
           began??=now;
-          const t=Math.min(1,(now-began)/290);
+          const t=Math.min(1,(now-began)/185);
           const amount=Math.sin(t*Math.PI);
           gesture={role:'hero',amount,reply:o.type==='npc'?(o.role??o.id):null,response:Math.sin(Math.max(0,(t-.2)/.8)*Math.PI)*.8};
           const other=o.type==='npc'?{...o,face:opposite[face]}:null;
           drawWorld(area,state,pos,face,0,o,other?{hide:[o.id],actors:[other]}:null);
-          if(t===1)resolve();else requestAnimationFrame(frame);
+          if(t===1)resolve();else gameFrame(frame);
         }
-        requestAnimationFrame(frame);
+        gameFrame(frame);
       });
     }finally{gesture=null;reaching=false;}
   }
@@ -198,16 +181,16 @@ async function takeStep(next){
   const from=pos, dx=next[0]-from[0], dy=next[1]-from[1];
   if(!motionPreference.matches){
     await new Promise(resolve=>{
-      const began=performance.now();
+      const began=gameNow();
       function frame(now){
         if(version!==sceneVersion){resolve();return;}
         const fraction=Math.max(0,Math.min(1,(now-began)/stepTime));
         const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
         drawWorld(area,state,[from[0]+dx*fraction,from[1]+dy*fraction],face,frameIndex,null);
         if(fraction===1)resolve();
-        else requestAnimationFrame(frame);
+        else gameFrame(frame);
       }
-      requestAnimationFrame(frame);
+      gameFrame(frame);
     });
   }
   if(version!==sceneVersion)return false;
@@ -222,20 +205,6 @@ function stopHold(){
 function stopInput(){
   stopHold();
   pending=null;
-}
-async function followPath(request){
-  const {x,y}=request;
-  const target=activeObjects(area,state).find(o=>o.x===x&&o.y===y);
-  const path=pathTo(area,pos,target?sides(target):[[x,y]],state);
-  if(path===null)return;
-  for(const next of path){
-    // New input replaces the remaining route after the current tile is committed.
-    if(pending!==request||!await takeStep(next))return;
-  }
-  if(pending===request&&target){
-    facePoint(x,y);
-    await interact(target);
-  }
 }
 async function processInput(){
   if(moving)return;
@@ -256,9 +225,7 @@ async function processInput(){
       }else if(request.interact){
         pending=null;
         await interact();
-      }else{
-        await followPath(request);
-        if(pending===request)pending=null;
+
       }
     }
   }finally{
@@ -270,19 +237,16 @@ function submitInput(request){
   pending=request;
   void processInput();
 }
-canvas.addEventListener('click',e=>{
-  if(open||onTitle||cinematic||state.phase===4)return;
-  const rect=canvas.getBoundingClientRect(), view=viewFor(area);
-  const x=Math.floor(((e.clientX-rect.left)*canvas.width/rect.width-view.x)/view.scale/TILE);
-  const y=Math.floor(((e.clientY-rect.top)*canvas.height/rect.height-view.y)/view.scale/TILE);
-  stopHold();
-  submitInput({x,y});
-});
-for(const b of document.querySelectorAll('[data-move]'))b.onclick=()=>{
-  if(open||onTitle||cinematic||state.phase===4)return;
-  stopHold();
-  submitInput({dir:b.dataset.move});
-};
+for(const b of document.querySelectorAll('[data-move]')){
+  const dir=b.dataset.move;
+  const key=Object.keys(keyMoves).find(k=>keyMoves[k]===dir);
+  b.onpointerdown=e=>{
+    if(open||onTitle||cinematic||reaching||pauseStart!==null)return;
+    e.preventDefault();b.setPointerCapture(e.pointerId);
+    stopHold();heldKey=key;submitInput({dir});
+  };
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{if(heldKey===key)stopHold();};
+}
 function requestInteraction(){
   stopHold();
   submitInput({interact:true});
@@ -290,16 +254,35 @@ function requestInteraction(){
 $('interact').onclick=requestInteraction;
 const readKey=e=>e.key.length===1?e.key.toLowerCase():e.key;
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey||$('journal').open||$('endingGallery').open||onTitle)return;
-  if(cinematic){
-    if(lineAdvance&&!e.repeat&&['Escape','Enter','e','E',' '].includes(e.key)){
-      e.preventDefault();closeLine();
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=readKey(e), dir=keyMoves[k];
+  if($('journal').open){
+    if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();turnPage(k==='ArrowLeft'?-1:1);}
+    return;
+  }
+  if(k==='Escape'&&!onTitle){
+    e.preventDefault();if(!e.repeat)pauseStart===null?pauseGame():resumeGame();return;
+  }
+  if(dir&&(onTitle||$('pause').open||open)){
+    const root=onTitle?$('titleScreen'):$('pause').open?$('pause'):$('choices');
+    const items=[...root.querySelectorAll('button:not(:disabled)')];
+    if(items.length){
+      e.preventDefault();
+      const i=items.indexOf(document.activeElement);
+      items[i<0?0:(i+(['up','left'].includes(dir)?-1:1)+items.length)%items.length].focus();
     }
     return;
   }
-  const k=readKey(e), dir=keyMoves[k];
-  if(open){
-    if(k==='Escape'){e.preventDefault();closeScene();}
+  if(onTitle||$('pause').open)return;
+  if(cinematic||open){
+    if(!e.repeat&&['Enter','e',' ','E'].includes(e.key)){
+      e.preventDefault();
+      if(lineAdvance)closeLine();
+      else if(open&&!cinematic){
+        const choice=$('choices').contains(document.activeElement)?document.activeElement:$('choices').firstElementChild;
+        choice?.click();
+      }
+    }
     return;
   }
   if(dir){
@@ -318,16 +301,29 @@ window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)stopInput();
 });
-$('journalButton').onclick=()=>{
-  stopInput();
-  list('notes',state.notes,'尚未记下见闻。');
-  list('loot',state.loot,'随身行囊里没有新的物品。');
-  $('journal').showModal();
+$('pauseButton').onclick=pauseGame;
+$('pause').oncancel=e=>{e.preventDefault();resumeGame();};
+$('resume').onclick=resumeGame;
+$('journalButton').onclick=()=>openBook(false);
+$('closeBook').onclick=()=>$('journal').close();
+$('prev').onclick=()=>turnPage(-1);
+$('next').onclick=()=>turnPage(1);
+$('endingButton').onclick=()=>openBook(true);
+$('titleButton').onclick=()=>{
+  if(!cinematic)saveJourney();
+  if(cinematic||moving||reaching){location.reload();return;}
+  resumeGame();showTitle();
 };
-$('titleButton').onclick=showTitle;
-$('endingButton').onclick=openGallery;
 $('newGame').onclick=()=>{if(!hasJourney()||confirm('从头开始这一晚？'))void begin();};
 $('continueGame').onclick=()=>{showGame();render();canvas.focus({preventScroll:true});};
-$('reset').onclick=()=>{if(state.phase===4||confirm('重新开始这一晚？'))void begin();};
+$('reset').onclick=()=>{
+  if(!confirm('重新开始这一晚？'))return;
+  if(cinematic||moving||reaching){
+    sessionStorage.setItem('ashford-restart','1');location.reload();return;
+  }
+  resumeGame();void begin();
+};
 if(state.phase===4)rememberEnding();
-showTitle();
+let restart=false;
+try{restart=sessionStorage.getItem('ashford-restart')==='1';sessionStorage.removeItem('ashford-restart');}catch{}
+if(restart)void begin();else showTitle();

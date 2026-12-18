@@ -25,10 +25,10 @@ async function animateActors(moves,duration){
           a.x=x+dx*t;a.y=y+dy*t;a.frame=Math.floor(elapsed/48)%8;
         }
         frameShot();
-        if(t<1)requestAnimationFrame(frame);
+        if(t<1)gameFrame(frame);
         else resolve();
       }
-      requestAnimationFrame(frame);
+      gameFrame(frame);
     });
   }
   for(const [a,x,y] of moves){a.x=x;a.y=y;a.frame=0;}
@@ -51,9 +51,9 @@ async function followShotRoute(a,route){
         a.face=nx>x?'right':nx<x?'left':ny>y?'down':'up';
         a.frame=Math.floor((now-start)/48)%8;
         frameShot();
-        if(distance===route.length)resolve();else requestAnimationFrame(frame);
+        if(distance===route.length)resolve();else gameFrame(frame);
       }
-      requestAnimationFrame(frame);
+      gameFrame(frame);
     });
   }
   [a.x,a.y]=route[route.length-1];
@@ -194,7 +194,7 @@ async function eliteDuel(){
   await animateActors([[beast,16,4],[h,17,7]],390);
   await animateActors([[beast,16,-2]],720);
   $('dayCard').hidden=false;
-  try{await new Promise(resolve=>setTimeout(resolve,1400));}
+  try{await new Promise(resolve=>{const t=gameNow();function tick(now){if(now-t>=1400)resolve();else gameFrame(tick);}gameFrame(tick);});}
   finally{$('dayCard').hidden=true;}
 }
 function paintRoad(t){
@@ -212,7 +212,7 @@ function paintRoad(t){
   horse(Math.floor(w*.39),track-12,Math.floor(t/115)%4);
 }
 async function roadCredits(story){
-  $('credits').hidden=false;$('creditText').textContent=story;
+  fitCredits();$('credits').hidden=false;$('creditText').textContent=story;
   $('location').textContent='通往王都的旧路';$('phase').textContent='尾声';
   const text=$('creditText'), viewport=$('creditWindow');
   let finish=false;
@@ -227,9 +227,9 @@ async function roadCredits(story){
         const progress=Math.min(1,t/duration);
         paintRoad(motionPreference.matches?0:t);
         text.style.transform='translateY('+Math.round(viewport.clientHeight*.72-progress*(viewport.clientHeight*.72+text.offsetHeight+4))+'px)';
-        if(finish||progress===1)resolve();else requestAnimationFrame(frame);
+        if(finish||progress===1)resolve();else gameFrame(frame);
       }
-      requestAnimationFrame(frame);
+      gameFrame(frame);
     });
   }finally{$('credits').hidden=true;$('finishCredits').onclick=null;}
 }

@@ -110,13 +110,27 @@ function highlight(o){
     box(a,Math.min(b,b+dy*3),1,4,c);
   }
 }
-let backdrop;
+let backdrop,previousField;
 function drawWorld(area,state,pos,face,step,target,shot){
   const height=area==='town'?ROWS*TILE*4:1664;
   if(canvas.height!==height)canvas.height=height;
   ink.setTransform(1,0,0,1,0,0);
-  box(0,0,canvas.width,canvas.height,area==='cellar'?'#252824':'#30352b');
+  positionCamera(area,pos,shot);
   const view=viewFor(area);
+  const tile=view.scale*TILE;
+  // The camera moves the canvas itself. Only the old and new hero neighbourhoods
+  // need repainting while the rest of the scene is stationary.
+  const previous=previousField;
+  previousField=shot?null:{area,state,pos};
+  const partial=previous?.area===area&&previous.state===state&&!shot&&
+    Math.abs(previous.pos[0]-pos[0])+Math.abs(previous.pos[1]-pos[1])<=1;
+  ink.save();
+  if(partial){
+    ink.beginPath();
+    ink.rect(Math.floor(view.x+(pos[0]-3)*tile),Math.floor(view.y+(pos[1]-3)*tile),7*tile,7*tile);
+    ink.clip();
+  }
+  box(0,0,canvas.width,canvas.height,area==='cellar'?'#252824':'#30352b');
   ink.setTransform(view.scale,0,0,view.scale,view.x,view.y);
   if(backdrop?.area!==area){
     const surface=document.createElement('canvas');
@@ -135,6 +149,7 @@ function drawWorld(area,state,pos,face,step,target,shot){
   const hero={x:pos[0],y:pos[1],hero:true};
   const layers=[...(fixtures[area]??[]),...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])].sort((a,b)=>a.y-b.y);
   for(const o of layers){
+    if(partial&&(o.x>pos[0]+4||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+5||o.y+(o.h??1)<pos[1]-4))continue;
     if(o.hero)person(o.x*16,o.y*16,'#5a745f',face,step,true,'hero');
     else if(o.w){if(!['bench','planter','crate'].includes(o.type))drawFixture(o);}
     else prop(o);
@@ -167,5 +182,6 @@ function drawWorld(area,state,pos,face,step,target,shot){
   box(0,0,canvas.width,height,vignette);
   ink.restore();
   if(target)highlight(target);
+  ink.restore();
   ink.setTransform(1,0,0,1,0,0);
 }

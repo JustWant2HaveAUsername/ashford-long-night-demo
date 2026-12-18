@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="在通往王都的路上，于灰渡镇留宿一夜。">
 <title>灰渡镇：长夜</title>
 <link rel="stylesheet" href="./style.css">
@@ -15,18 +15,17 @@
 <script defer src="./scenery.js"></script>
 <script defer src="./pixels.js"></script>
 <script defer src="./cutscenes.js"></script>
+<script defer src="./interface.js"></script>
 <script defer src="./ui.js"></script>
 <script defer src="./npc-control.js"></script>
 </head>
 <body>
 <main class="game">
-  <header class="bar">
-    <div><p class="eyebrow">王国边境</p><h1>灰渡镇<span> · </span>长夜</h1></div>
-    <div class="tools" id="tools" hidden><button id="titleButton">标题</button><button id="journalButton">见闻簿 <span id="count"></span></button><button id="reset">重玩</button></div>
-  </header>
-  <section class="console" aria-label="灰渡镇游戏">
+  <header id="tools" hidden>
     <div class="status"><span id="location"></span><span id="phase"></span></div>
-    <div class="screen">
+  </header>
+  <button id="pauseButton" aria-label="暂停游戏" hidden>Ⅱ <kbd>Esc</kbd></button>
+  <section class="screen">
       <canvas width="2176" height="1408" id="world" aria-label="灰渡镇像素地图" tabindex="0"></canvas>
       <div id="sceneDialog" class="scene-dialog" role="region" aria-labelledby="title" hidden>
         <div class="speaker"><canvas id="portrait" width="40" height="44" aria-hidden="true" hidden></canvas><h2 id="title" tabindex="-1"></h2></div>
@@ -35,34 +34,37 @@
       </div>
       <div id="dayCard" hidden>第二天</div>
       <section id="credits" hidden aria-label="结局字幕"><div id="creditWindow"><p id="creditText"></p></div><button id="finishCredits">结束片尾</button></section>
-      <section class="title-screen" id="titleScreen" aria-labelledby="coverTitle" hidden>
-        <div class="title-inner">
-          <p class="eyebrow">王国边境</p><h2 id="coverTitle">灰渡镇<span> · </span>长夜</h2>
-          <div class="title-actions"><button id="newGame">开始游戏</button><button id="continueGame" hidden>继续游戏</button><button id="endingButton">已解锁结局 <span id="endingCount"></span></button></div>
-        </div>
-      </section>
-    </div>
-    <div class="foot" id="controls">
-      <div class="pad" aria-label="方向控制">
-        <button data-move="up" aria-label="向上">▲</button>
-        <button data-move="left" aria-label="向左">◀</button>
-        <button data-move="down" aria-label="向下">▼</button>
-        <button data-move="right" aria-label="向右">▶</button>
-      </div>
-      <p id="hint"></p>
-      <button id="interact" disabled>交互 <kbd>E</kbd></button>
+  </section>
+  <section id="titleScreen" hidden>
+    <canvas id="dusk" width="480" height="300" aria-hidden="true"></canvas>
+    <div class="menu">
+      <div class="seal">DEMO</div>
+      <h1>灰渡镇<span>长夜</span></h1>
+      <nav><button id="newGame">开始游戏</button><button id="continueGame">继续游戏</button><button id="endingButton">异闻录</button></nav>
     </div>
   </section>
-  <p class="guide">方向键或 WASD 移动，E 交互。也可以点击地图上的位置、人物或物件。</p>
+  <div id="controls" hidden>
+    <div class="pad" aria-label="方向控制">
+      <button data-move="up" aria-label="向上">▲</button>
+      <button data-move="left" aria-label="向左">◀</button>
+      <button data-move="down" aria-label="向下">▼</button>
+      <button data-move="right" aria-label="向右">▶</button>
+    </div>
+    <p id="hint"></p><button id="interact" disabled>交互 <kbd>E</kbd></button>
+    <small>WASD / 方向键 移动</small>
+  </div>
 </main>
+<dialog id="pause"><h2>暂停</h2><nav>
+  <button id="resume">继续游戏</button><button id="journalButton">见闻簿 <span id="count"></span></button>
+  <button id="titleButton">返回标题</button><button id="reset">重新开始</button>
+</nav></dialog>
 <dialog id="journal">
-  <header><h2>见闻簿</h2><form method="dialog"><button aria-label="关闭见闻簿">关闭</button></form></header>
-  <h3>线索</h3><ul id="notes"></ul>
-  <h3>随身物品与奖励</h3><ul id="loot"></ul>
+  <div class="paper">
+    <header><h2 id="bookName"></h2><button id="closeBook" aria-label="合上书页">合上</button></header>
+    <article id="page"><canvas id="plate" width="152" height="68" aria-hidden="true"></canvas>
+      <h3 id="pageTitle"></h3><p id="pageText"></p><p id="rewards"></p><button id="replay">播放片尾</button>
+    </article>
+    <footer><button id="prev">上一页</button><span id="folio"></span><button id="next">下一页</button></footer>
+  </div>
 </dialog>
-<dialog id="endingGallery">
-  <header><h2>已解锁结局</h2><form method="dialog"><button aria-label="关闭结局记录">关闭</button></form></header>
-  <div id="endingList"></div>
-</dialog>
-</body>
-</html>
+</body></html>
