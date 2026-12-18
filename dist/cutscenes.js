@@ -39,12 +39,17 @@ async function animateActors(moves,duration){
 async function followShotRoute(a,route){
   if(!route.length)return;
   const points=[[a.x,a.y],...route];
+  let steps=0;
   if(!motionPreference.matches){
     await new Promise(resolve=>{
       let start;
       function frame(now){
         start??=now;
         const distance=Math.min(route.length,(now-start)*movementRate/105);
+        if(Math.floor(distance)>steps){
+          steps=Math.floor(distance);
+          sound.fx('step',shot.area);
+        }
         const i=Math.min(route.length-1,Math.floor(distance));
         const [x,y]=points[i], [nx,ny]=points[i+1], f=distance-i;
         a.x=x+(nx-x)*f;a.y=y+(ny-y)*f;
@@ -71,6 +76,7 @@ async function threshold(a,id,leave=true){
   const path=pathTo(shot.area,[a.x,a.y],sides(door),sceneState,null,shot.hide);
   if(!path)throw new Error('Unreachable doorway: '+id);
   await followShotRoute(a,path);
+  sound.fx('door');
   await animateActors([[a,door.x,door.y]],130);
   if(leave){shot.actors=shot.actors.filter(other=>other!==a);frameShot();}
 }
@@ -83,13 +89,13 @@ function closeLine(){
   if(!lineAdvance)return;
   const advance=lineAdvance;
   lineAdvance=null;
-  $('sceneDialog').hidden=true;
+  endDialogue();
   advance();
 }
 function line(role,text,other){
   $('title').textContent=cast[role]?.name??'灰渡镇';
+  writeStory(text);
   drawPortrait(role,other);
-  $('story').textContent=text;
   $('choices').replaceChildren(button('继续',closeLine));
   $('sceneDialog').hidden=false;
   $('title').focus({preventScroll:true});
@@ -98,11 +104,11 @@ function line(role,text,other){
 async function runCutscene(sequence){
   stopInput();
   cinematic=true;open=true;
-  $('tools').hidden=true;$('controls').hidden=true;$('sceneDialog').hidden=true;
+  $('tools').hidden=true;$('controls').hidden=true;endDialogue();
   try{await sequence();}
   finally{
     shot=null;cinematic=false;open=false;lineAdvance=null;
-    $('sceneDialog').hidden=true;$('tools').hidden=false;$('controls').hidden=false;
+    endDialogue();$('tools').hidden=false;$('controls').hidden=false;
     render();
     canvas.focus({preventScroll:true});
   }
@@ -154,16 +160,19 @@ async function attackOnTown(){
   const civilian=actor('refugee',7,11);
   const giant=actor(null,16,-2,'beast'), hero=actor('hero',pos[0],pos[1]);
   setShot('town',[...prowlers,hero],['beast','skirmishA','skirmishB','packA','packB','refugee'],1);
+  sound.fx('growl');
   await animateActors([[prowlers[0],16,2],[prowlers[1],18,2]],600);
   await line('guard','林子边上全是影子……它们在围着镇子走。快，敲钟！');
+  sound.sync(2);sound.fx('bell');
   shot.phase=2;shot.flash='#eae2b34d';frameShot();
   await animateActors([[prowlers[0],16,4],[prowlers[1],18,4]],310);
   shot.flash=null;shot.actors.push(giant,hunters[0],civilian);
   await walkShot(hunters[0],23,8);
-  shot.actors.push(hunters[1]);
+  shot.actors.push(hunters[1]);sound.fx('roar');
   await Promise.all([walkShot(hunters[0],15,6),walkShot(hunters[1],19,6),walkShot(civilian,16,8),animateActors([[giant,16,5]],750)]);
   await line('hunter','站住！举矛！堵住缺口，别让它们过去！','guard');
   await animateActors([[hunters[0],15,7],[hunters[1],19,7],[giant,17,6],[prowlers[0],15,6],[prowlers[1],19,6]],460);
+  sound.fx('impact');
   await line('hunter','队长呢？他不来我们撑不住啊！','guard');
   await line('guard','先把街上的人带进石屋！我还能再挡一下！','hunter');
   await walkShot(hero,17,7);
@@ -173,6 +182,7 @@ async function rescueOpening(){
   const hunters=[actor('hunter',15,7),actor('guard',19,7)];
   const prowlers=[actor(null,15,6,'monster'),actor(null,19,6,'monster')];
   setShot('town',[hero,civilian,...hunters,...prowlers],['skirmishA','skirmishB','packA','packB','refugee'],2);
+  sound.fx('growl');
   await line('hunter','它们压过来了！剩下的人在石屋前，你去清出一条路！');
   await threshold(civilian,'yard');
   await Promise.all([northExit(prowlers[0],16),northExit(prowlers[1],18)]);
@@ -182,17 +192,23 @@ async function eliteDuel(){
   const h=actor('hero',pos[0],pos[1]), beast=actor(null,17,6,'beast');
   setShot('town',[h,beast],['beast','skirmishA','skirmishB'],2);
   await walkShot(h,17,8);
+  sound.fx('roar');
   await animateActors([[beast,17,7.8],[h,18,8.4]],370);
   await animateActors([[h,18,7],[beast,17,8]],260);
+  sound.fx('slash');
   shot.slash=[17.4,7.1];
   await animateActors([[h,17.7,7],[beast,16.5,7.7]],210);
+  sound.fx('impact');
   shot.slash=null;
   await animateActors([[beast,17.6,7],[h,17.9,8.2]],350);
+  sound.fx('slash');
   shot.slash=[17,6.9];
   await animateActors([[h,17.3,7.6],[beast,16.9,6.4]],260);
+  sound.fx('impact');
   shot.slash=null;
   await animateActors([[beast,16,4],[h,17,7]],390);
   await animateActors([[beast,16,-2]],720);
+  sound.sync(3);
   $('dayCard').hidden=false;
   try{await new Promise(resolve=>{const t=gameNow();function tick(now){if(now-t>=1400)resolve();else gameFrame(tick);}gameFrame(tick);});}
   finally{$('dayCard').hidden=true;}
@@ -212,6 +228,8 @@ function paintRoad(t){
   horse(Math.floor(w*.39),track-12,Math.floor(t/115)%4);
 }
 async function roadCredits(story){
+  sound.sync(4);
+  let hoof=-1;
   fitCredits();$('credits').hidden=false;$('creditText').textContent=story;
   $('location').textContent='通往王都的旧路';$('phase').textContent='尾声';
   const text=$('creditText'), viewport=$('creditWindow');
@@ -225,6 +243,8 @@ async function roadCredits(story){
       function frame(now){
         start??=now;const t=now-start;
         const progress=Math.min(1,t/duration);
+        const beat=Math.floor(t*movementRate/230);
+        if(!motionPreference.matches&&beat!==hoof){hoof=beat;sound.fx('hoof');}
         paintRoad(motionPreference.matches?0:t*movementRate);
         text.style.transform='translateY('+Math.round(viewport.clientHeight*.72-progress*(viewport.clientHeight*.72+text.offsetHeight+4))+'px)';
         if(finish||progress===1)resolve();else gameFrame(frame);

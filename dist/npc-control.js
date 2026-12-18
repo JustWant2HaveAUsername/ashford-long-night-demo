@@ -32,6 +32,7 @@ async function walkNpc(npc,goals){
         });
       }
       if(!valid())return false;
+      sound.fx('step',room);
       walker={...walker,x,y,frame:0};
       const byPhase=(state.npcs??={})[state.phase]??={};
       (byPhase[room]??={})[npc.id]={x,y,face:walker.face};

@@ -56,9 +56,57 @@ function adjacent(){
   const [dx,dy]=directions[face], [x,y]=pos, objects=activeObjects(area,state);
   return objects.find(o=>o.x===x+dx&&o.y===y+dy)??objects.find(o=>Math.abs(o.x-x)+Math.abs(o.y-y)===1);
 }
+// Keep the full line laid out while the pen moves, including on small screens.
+let writing=null;
+function finishWriting(){
+  if(!writing)return false;
+  $('written').textContent=writing.text;
+  $('unwritten').textContent='';
+  $('reveal').hidden=true;
+  $('choices').hidden=false;
+  writing=null;
+  return true;
+}
+function endDialogue(){
+  finishWriting();
+  $('sceneDialog').hidden=true;
+  sound.duck(pauseStart!==null);
+}
+function writeStory(text){
+  const job=writing={text,speaking:false};
+  const chars=Array.from(text);
+  let index=0,offset=0,next=gameNow();
+  $('written').textContent='';
+  $('unwritten').textContent=text;
+  $('transcript').textContent=text;
+  $('choices').hidden=true;
+  $('reveal').hidden=false;
+  sound.duck(true);
+  if(motionPreference.matches||!text){finishWriting();return;}
+  function tick(now){
+    if(job!==writing)return;
+    if(now>=next){
+      let ink=false;
+      do{
+        const char=chars[index++];
+        offset+=char.length;
+        job.speaking=!/[\s，、。！？…：；“”‘’—·]/u.test(char);
+        ink||=job.speaking;
+        next+=/[。！？…\n]/u.test(char)?195:/[，、；：]/u.test(char)?115:48;
+      }while(index<chars.length&&now>=next);
+      if(ink)sound.fx('pen');
+      if(index===chars.length){finishWriting();return;}
+      $('written').textContent=text.slice(0,offset);
+      $('unwritten').textContent=text.slice(offset);
+    }
+    gameFrame(tick);
+  }
+  gameFrame(tick);
+}
+$('reveal').onclick=$('story').onclick=finishWriting;
 function showScene(title,story,options=[],isFinal=false,role){
   stopInput();open=true;final=isFinal;
-  $('title').textContent=title;$('story').textContent=story;drawPortrait(role);
+  $('title').textContent=title;writeStory(story);drawPortrait(role);
   const buttons=options.map(([label,fn])=>button(label,fn));
   if(!isFinal)buttons.push(button(options.length?'先离开':'继续',closeScene));
   $('choices').replaceChildren(...buttons);
@@ -66,7 +114,7 @@ function showScene(title,story,options=[],isFinal=false,role){
 }
 function closeScene(){
   if(final)return;
-  open=false;$('sceneDialog').hidden=true;render();canvas.focus({preventScroll:true});
+  open=false;endDialogue();render();canvas.focus({preventScroll:true});
 }
 function hasJourney(){
   return state.phase!==4&&(state.begun||state.phase>0||Object.keys(state.flags).length>0);
@@ -74,7 +122,7 @@ function hasJourney(){
 function showTitle(){
   stopInput();
   onTitle=true;open=false;final=false;
-  $('tools').hidden=true;$('controls').hidden=true;$('sceneDialog').hidden=true;
+  $('tools').hidden=true;$('controls').hidden=true;endDialogue();sound.sync(0);
   $('titleScreen').hidden=false;$('continueGame').disabled=!hasJourney();
   $('pauseButton').hidden=true;animateCover();
   $('location').textContent=areaName.town;$('phase').textContent='';
@@ -82,7 +130,7 @@ function showTitle(){
   $('newGame').focus({preventScroll:true});
 }
 function showGame(){
-  onTitle=false;cancelAnimationFrame(coverFrame);$('pauseButton').hidden=false;
+  onTitle=false;sound.sync(state.phase);cancelAnimationFrame(coverFrame);$('pauseButton').hidden=false;
   $('titleScreen').hidden=true;$('tools').hidden=false;$('controls').hidden=false;
 }
 async function begin(){
@@ -111,6 +159,7 @@ function rememberEnding(){
   try{localStorage.setItem(endingKey,JSON.stringify(unlocked));}catch{}
 }
 function enter(o){
+  sound.fx(o.type==='stairs'?'step':'door',area);
   area=o.door;
   pos=[...o.spawn];
   face='up';
@@ -120,6 +169,7 @@ async function interact(o=adjacent()){
   if(!o||open||onTitle||cinematic||state.phase===4)return;
   stopInput();
   facePoint(o.x,o.y);
+  if(!o.door)sound.fx(o.id==='cage'?'cub':o.id==='beast'?'growl':'touch');
   const version=sceneVersion;
   if(!motionPreference.matches){
     reaching=true;
@@ -154,12 +204,14 @@ async function interact(o=adjacent()){
 async function perform(o,id){
   if(cinematic)return;
   const previous=state.phase;
+  sound.fx(id==='return'?'cub':id==='night'?'door':'touch');
   if(id==='scout')await runCutscene(strangerAtInn);
   if(id==='ledger')await runCutscene(strangerEscapes);
   if(id==='alarm')await runCutscene(attackOnTown);
   if(id==='evacuate')await runCutscene(rescueOpening);
   if(id==='fight')await runCutscene(eliteDuel);
   state=act({...state,place:o.place},id);
+  sound.sync(state.phase);
   if(state.phase===4){
     rememberEnding();
     await runCutscene(()=>roadCredits(state.story));
@@ -208,7 +260,7 @@ async function takeStep(next){
   currentStep=null;
   if(version!==sceneVersion)return false;
 
-  pos=next;stride=(stride+4)%8;render();
+  pos=next;sound.fx('step',area);stride=(stride+4)%8;render();
   return true;
 }
 function pushDirection(key){
@@ -302,6 +354,8 @@ document.addEventListener('keydown',e=>{
   if(k==='Escape'&&!onTitle){
     e.preventDefault();if(!e.repeat)pauseStart===null?pauseGame():resumeGame();return;
   }
+  if($('pause').open&&e.target?.type==='range')return;
+  if(dir&&writing&&!$('pause').open){e.preventDefault();return;}
   if(dir&&(onTitle||$('pause').open||open)){
     const root=onTitle?$('titleScreen'):$('pause').open?$('pause'):$('choices');
     const items=[...root.querySelectorAll('button:not(:disabled)')];
@@ -314,8 +368,9 @@ document.addEventListener('keydown',e=>{
   }
   if(onTitle||$('pause').open)return;
   if(cinematic||open){
-    if(!e.repeat&&['Enter','e',' ','E'].includes(e.key)){
+    if(['Enter','e',' ','E'].includes(e.key)){
       e.preventDefault();
+      if(e.repeat||finishWriting())return;
       if(lineAdvance)closeLine();
       else if(open&&!cinematic){
         const choice=$('choices').contains(document.activeElement)?document.activeElement:$('choices').firstElementChild;
@@ -337,6 +392,12 @@ window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)stopInput();
 });
+for(const channel of ['music','effects']){
+  const input=$(channel);
+  input.value=sound.levels[channel];
+  input.oninput=()=>sound.set(channel,input.value);
+  if(channel==='effects')input.onchange=()=>sound.fx('page');
+}
 $('pauseButton').onclick=pauseGame;
 $('pause').oncancel=e=>{e.preventDefault();resumeGame();};
 $('resume').onclick=resumeGame;

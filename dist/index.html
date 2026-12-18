@@ -18,6 +18,7 @@
 <script defer src="./rider.js"></script>
 <script defer src="./interface.js"></script>
 <script defer src="./portraits.js"></script>
+<script defer src="./audio.js"></script>
 <script defer src="./ui.js"></script>
 <script defer src="./npc-control.js"></script>
 </head>
@@ -40,7 +41,8 @@
         </div>
         <div class="dialogPaper">
         <h2 id="title" tabindex="-1"></h2>
-        <p id="story"></p>
+        <button id="reveal" hidden>显示全文 <kbd>E</kbd></button>
+        <p id="story"><span id="written" aria-hidden="true"></span><span id="unwritten" aria-hidden="true"></span></p><span id="transcript"></span>
         <div id="choices"></div></div>
       </div>
       <div id="dayCard" hidden>第二天</div>
@@ -68,7 +70,11 @@
 <dialog id="pause"><h2>暂停</h2><nav>
   <button id="resume">继续游戏</button><button id="journalButton">见闻簿 <span id="count"></span></button>
   <button id="titleButton">返回标题</button><button id="reset">重新开始</button>
-</nav></dialog>
+</nav>
+<div class="volume">
+  <label>音乐<input type="range" min="0" max="100" id="music"></label>
+  <label>音效<input type="range" min="0" max="100" id="effects"></label>
+</div></dialog>
 <dialog id="journal">
   <div class="paper">
     <header><h2 id="bookName"></h2><button id="closeBook" aria-label="合上书页">合上</button></header>

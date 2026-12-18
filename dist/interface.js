@@ -82,12 +82,13 @@ function gameFrame(callback){
 function gameNow(){return (pauseStart??performance.now())-pausedTime;}
 function pauseGame(){
   if(onTitle||$('pause').open||$('journal').open)return;
-  stopInput();pauseStart=performance.now();$('pause').showModal();$('resume').focus();
+  stopInput();sound.duck(true);pauseStart=performance.now();$('pause').showModal();$('resume').focus();
 }
 function resumeGame(){
   $('pause').close();
   if(pauseStart!==null)pausedTime+=performance.now()-pauseStart;
   pauseStart=null;
+  sound.duck(!$('sceneDialog').hidden);
 }
 let bookIndex=0,bookEndings=false;
 function pagePicture(text){
@@ -106,6 +107,7 @@ function pagePicture(text){
   }finally{ink.restore();ink=original;}
 }
 function turnPage(delta=0){
+  sound.fx('page');
   const entries=bookEndings?unlocked:state.notes;
   bookIndex=Math.max(0,Math.min(bookIndex+delta,entries.length-1));
   const item=entries[bookIndex];

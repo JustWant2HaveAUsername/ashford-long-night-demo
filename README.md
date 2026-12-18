@@ -25,3 +25,11 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ## 项目结构
 
 `dist/` 包含可直接运行和托管的完整游戏。剧情规则在 `game.js`，地图与居民在 `world.js` 和 `residents.js`，像素绘制与过场在 `pixels.js` 和 `cutscenes.js`。
+
+## 声音与对白
+
+首次点击、轻触或按键后开启声音。暂停菜单可单独调节音乐和音效，音量会保存在本机。对白会随钢笔声逐字浮现，按 E、空格、回车或轻触正文可先显示整句，再按一次确认键才会继续。启用系统的减少动态效果设置时，直接显示整句。
+
+配乐采用公版乐谱片段，由浏览器合成和循环播放。标题、小镇与旅途使用巴赫 [《C 大调前奏曲》BWV 846](https://imslp.org/wiki/Prelude_and_Fugue_in_C_major%2C_BWV_846_%28Bach%2C_Johann_Sebastian%29) 开头的简化改编（Kroll 编订，1866 年）。入夜使用贝多芬 [《月光奏鸣曲》第一乐章](https://imslp.org/wiki/Moonlight_sonata) 开头的三连音和低音改编（Cappi，1802 年），魔物潮时加快速度并改变音色。
+
+脚步、门闩、翻页、钢笔、警钟、兽吼和战斗等音效均由 Web Audio 即时合成。音频逻辑在 `dist/audio.js`，无需外部录音或音频服务。

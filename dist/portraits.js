@@ -78,10 +78,9 @@ function drawPortrait(role,other=role==='hero'?'mayor':'hero'){
     const tick=Math.floor(age/92);
     if(tick!==last||!portraitSheet.naturalWidth){
       last=portraitSheet.naturalWidth?tick:-1;
-      const length=Math.max(12,$('story').textContent.length*1.7);
       surfaces.forEach((surface,i)=>{
         if(surface.hidden)return;
-        const speaking=pair[i]===role&&tick<length;
+        const speaking=pair[i]===role&&writing?.speaking;
         const mouth=speaking?[0,2,1,3,1,0,1,2,0,0,2,1,0][tick%13]:0;
         paintBust(surface,pair[i],mouth,(tick+13*i)%43===29,speaking?Math.round(Math.sin(tick*.55)+1):0);
       });
