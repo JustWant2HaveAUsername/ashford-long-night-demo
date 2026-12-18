@@ -28,7 +28,8 @@ button:disabled{opacity:.45;cursor:default}
 #dusk{position:absolute;right:0;top:0;width:78%;height:100%;object-fit:cover;object-position:65% 70%;z-index:-2}
 #titleScreen:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--night) 0 25%,#131920ed 31%,#13192080 45%,transparent 65%)}
 .menu{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-left:clamp(2rem,9vw,12rem);gap:clamp(1rem,4vh,3rem)}
-.seal{letter-spacing:.32em;color:#e7bf85;border:1px solid #a97747;padding:.2rem .45rem .2rem .7rem;font:600 .75rem/1.35 Georgia,serif}
+.seal{display:flex;align-items:center;gap:.7rem;letter-spacing:.32em;color:#e7bf85;border:1px solid #a97747;padding-right:.5rem;font:600 .75rem/1.35 Georgia,serif}
+.seal img{width:clamp(1.5rem,4.8dvh,2.5rem);height:auto;border-right:1px solid #a97747}
 h1{font-size:clamp(3rem,min(7.3vw,11vh),8rem);line-height:1.15;letter-spacing:.09em;font-weight:800;color:#f6e6c4;text-shadow:0 3px #6e4832}
 h1 span{display:block;font-size:.7em;color:var(--gold);letter-spacing:.7em;margin-top:.14em}
 nav{display:grid;width:clamp(13rem,22vw,22rem);gap:.3rem}
