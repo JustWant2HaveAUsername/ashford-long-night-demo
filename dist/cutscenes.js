@@ -1,4 +1,25 @@
 let shot=null, cinematic=false, lineAdvance=null;
+// Every animation and dialogue wait belongs to just one run. Cancelling the
+// run also stops simultaneous routes, without leaving callbacks in the next shot.
+let playingScene=null;
+const skipped=Symbol('skipped');
+function sceneWait(start){
+  const run=playingScene;
+  return new Promise((resolve,reject)=>{
+    const cancel=()=>reject(skipped);
+    run.waits.add(cancel);
+    const done=()=>{run.waits.delete(cancel);resolve();};
+    const frame=fn=>gameFrame(now=>{
+      if(run===playingScene&&run.waits.has(cancel))fn(now);
+    });
+    start(done,frame);
+  });
+}
+function skipScene(){
+  if(!playingScene||pauseStart!==null)return;
+  for(const cancel of playingScene.waits)cancel();
+  playingScene.waits.clear();
+}
 const actor=(role,x,y,type='npc')=>({role,x,y,type,face:'down',frame:0});
 function frameShot(){
   if(shot)drawWorld(shot.area,{...state,phase:shot.phase??state.phase},pos,face,0,null,shot);
@@ -16,7 +37,7 @@ async function animateActors(moves,duration){
     return [a,a.x,a.y,dx,dy];
   });
   if(!motionPreference.matches){
-    await new Promise(resolve=>{
+    await sceneWait((resolve,schedule)=>{
       let started;
       function frame(now){
         started??=now;
@@ -25,10 +46,10 @@ async function animateActors(moves,duration){
           a.x=x+dx*t;a.y=y+dy*t;a.frame=Math.floor(elapsed/48)%8;
         }
         frameShot();
-        if(t<1)gameFrame(frame);
+        if(t<1)schedule(frame);
         else resolve();
       }
-      gameFrame(frame);
+      schedule(frame);
     });
   }
   for(const [a,x,y] of moves){a.x=x;a.y=y;a.frame=0;}
@@ -41,7 +62,7 @@ async function followShotRoute(a,route){
   const points=[[a.x,a.y],...route];
   let steps=0;
   if(!motionPreference.matches){
-    await new Promise(resolve=>{
+    await sceneWait((resolve,schedule)=>{
       let start;
       function frame(now){
         start??=now;
@@ -56,9 +77,9 @@ async function followShotRoute(a,route){
         a.face=nx>x?'right':nx<x?'left':ny>y?'down':'up';
         a.frame=Math.floor((now-start)*movementRate/48)%8;
         frameShot();
-        if(distance===route.length)resolve();else gameFrame(frame);
+        if(distance===route.length)resolve();else schedule(frame);
       }
-      gameFrame(frame);
+      schedule(frame);
     });
   }
   [a.x,a.y]=route[route.length-1];
@@ -99,17 +120,23 @@ function line(role,text,other){
   $('choices').replaceChildren(button('继续',closeLine));
   $('sceneDialog').hidden=false;
   $('title').focus({preventScroll:true});
-  return new Promise(resolve=>{lineAdvance=resolve;});
+  return sceneWait(resolve=>{lineAdvance=resolve;});
 }
-async function runCutscene(sequence){
+async function runCutscene(sequence,{preview=false}={}){
+  playingScene={waits:new Set()};
+  $('skipScene').hidden=false;$('quickBook').hidden=true;
+  clearNotice();
   stopInput();
   cinematic=true;open=true;
   $('tools').hidden=true;$('controls').hidden=true;endDialogue();
   try{await sequence();}
+  catch(error){if(error!==skipped)throw error;}
   finally{
+    playingScene=null;
+    $('skipScene').hidden=true;$('quickBook').hidden=false;
     shot=null;cinematic=false;open=false;lineAdvance=null;
     endDialogue();$('tools').hidden=false;$('controls').hidden=false;
-    render();
+    if(!preview)render();
     canvas.focus({preventScroll:true});
   }
 }
@@ -136,12 +163,20 @@ async function opening(){
   await line('keeper','把钥匙收好。夜里冷，床上给你多放了一条毯子。');
   await threshold(mayor,'out');
 }
+const encounterLines={
+  scout:[
+    ['stranger','刚进镇的那位猎魔人，住的是哪一间？我是替商队捎话的。','keeper'],
+    ['keeper','楼上靠街。你把话留给我，我转告。','stranger']
+  ],
+  ledger:[
+    ['stranger','屋里的门闩怎么换了？……啧，有人跟着！']
+  ]
+};
 async function strangerAtInn(){
   const stranger=actor('stranger',12,16);
   setShot('inn',[stranger],[],state.phase);
   await walkShot(stranger,17,9);
-  await line('stranger','刚进镇的那位猎魔人，住的是哪一间？我是替商队捎话的。','keeper');
-  await line('keeper','楼上靠街。你把话留给我，我转告。','stranger');
+  for(const args of encounterLines.scout)await line(...args);
   await threshold(stranger,'out');
 }
 async function strangerEscapes(){
@@ -149,7 +184,7 @@ async function strangerEscapes(){
   setShot('town',[stranger],[],state.phase);
   await walkShot(stranger,8,12);
   shot.actors.push(hero);await walkShot(hero,7,12);
-  await line('stranger','屋里的门闩怎么换了？……啧，有人跟着！');
+  for(const args of encounterLines.ledger)await line(...args);
   await walkShot(stranger,8,13);
   shot.actors.push({type:'book',x:8,y:13});
   await Promise.all([northExit(stranger,16),walkShot(hero,8,14)]);
@@ -210,7 +245,7 @@ async function eliteDuel(){
   await animateActors([[beast,16,-2]],720);
   sound.sync(3);
   $('dayCard').hidden=false;
-  try{await new Promise(resolve=>{const t=gameNow();function tick(now){if(now-t>=1400)resolve();else gameFrame(tick);}gameFrame(tick);});}
+  try{await sceneWait((resolve,schedule)=>{const t=gameNow();function tick(now){if(now-t>=1400)resolve();else schedule(tick);}schedule(tick);});}
   finally{$('dayCard').hidden=true;}
 }
 function paintRoad(t){
@@ -233,12 +268,9 @@ async function roadCredits(story){
   fitCredits();$('credits').hidden=false;$('creditText').textContent=story;
   $('location').textContent='通往王都的旧路';$('phase').textContent='尾声';
   const text=$('creditText'), viewport=$('creditWindow');
-  let finish=false;
-  $('finishCredits').onclick=()=>{finish=true;};
-  $('finishCredits').focus({preventScroll:true});
   const duration=Math.max(13000,story.length*160);
   try{
-    await new Promise(resolve=>{
+    await sceneWait((resolve,schedule)=>{
       let start;
       function frame(now){
         start??=now;const t=now-start;
@@ -247,9 +279,9 @@ async function roadCredits(story){
         if(!motionPreference.matches&&beat!==hoof){hoof=beat;sound.fx('hoof');}
         paintRoad(motionPreference.matches?0:t*movementRate);
         text.style.transform='translateY('+Math.round(viewport.clientHeight*.72-progress*(viewport.clientHeight*.72+text.offsetHeight+4))+'px)';
-        if(finish||progress===1)resolve();else gameFrame(frame);
+        if(progress===1)resolve();else schedule(frame);
       }
-      gameFrame(frame);
+      schedule(frame);
     });
-  }finally{$('credits').hidden=true;$('finishCredits').onclick=null;}
+  }finally{$('credits').hidden=true;}
 }

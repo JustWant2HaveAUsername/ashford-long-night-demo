@@ -25,6 +25,7 @@
 <script defer src="./interface.js"></script>
 <script defer src="./portraits.js"></script>
 <script defer src="./audio.js"></script>
+<script defer src="./journal.js"></script>
 <script defer src="./ui.js"></script>
 <script defer src="./npc-control.js"></script>
 </head>
@@ -37,7 +38,12 @@
       <p id="objective"></p>
     </section>
   </header>
-  <button id="pauseButton" aria-label="暂停游戏" hidden>Ⅱ <kbd>Esc</kbd></button>
+  <div id="shortcuts">
+    <button id="quickBook" aria-keyshortcuts="J" hidden>见闻簿 <kbd>J</kbd></button>
+    <button id="skipScene" aria-keyshortcuts="K" hidden>跳过 <kbd>K</kbd></button>
+    <button id="pauseButton" aria-label="暂停游戏" hidden>Ⅱ <kbd>Esc</kbd></button>
+  </div>
+  <div id="notice" role="status" aria-live="polite" hidden><span>新见闻</span><strong id="noticeTitle"></strong></div>
   <section class="screen">
       <canvas width="2176" height="1408" id="world" aria-label="灰渡镇像素地图" tabindex="0"></canvas>
       <div id="sceneDialog" class="scene-dialog" role="region" aria-labelledby="title" hidden>
@@ -52,7 +58,7 @@
         <div id="choices"></div></div>
       </div>
       <div id="dayCard" hidden>第二天</div>
-      <section id="credits" hidden aria-label="结局字幕"><div id="creditWindow"><p id="creditText"></p></div><button id="finishCredits">结束片尾</button></section>
+      <section id="credits" hidden aria-label="结局字幕"><div id="creditWindow"><p id="creditText"></p></div></section>
   </section>
   <section id="titleScreen" hidden>
     <canvas id="dusk" width="960" height="600" aria-hidden="true"></canvas>
@@ -74,20 +80,32 @@
   </div>
 </main>
 <dialog id="pause"><h2>暂停</h2><nav>
-  <button id="resume">继续游戏</button><button id="journalButton">见闻簿 <span id="count"></span></button>
+  <button id="resume">继续游戏</button><button id="journalButton">见闻簿 <kbd>J</kbd> <span id="count"></span></button>
   <button id="titleButton">返回标题</button><button id="reset">重新开始</button>
 </nav>
 <div class="volume">
   <label>音乐<input type="range" min="0" max="100" id="music"></label>
   <label>音效<input type="range" min="0" max="100" id="effects"></label>
 </div></dialog>
-<dialog id="journal">
+<dialog id="journal" aria-labelledby="bookName">
   <div class="paper">
-    <header><h2 id="bookName"></h2><button id="closeBook" aria-label="合上书页">合上</button></header>
+    <header><h2 id="bookName"></h2><button id="closeBook">合上</button></header>
+    <section id="notebook" hidden>
+      <div id="noteList"></div>
+      <p id="emptyNotes">还没有记下见闻。</p>
+    </section>
+    <section id="memory" hidden>
+      <div id="memoryCast" aria-hidden="true" hidden>
+        <canvas id="memoryLeft" width="256" height="256"></canvas>
+        <canvas id="memoryRight" width="256" height="256"></canvas>
+      </div>
+      <div id="memoryWords"><h3 id="memoryName"></h3><p id="memoryText"></p></div>
+      <div id="memoryBar"><span id="memoryCount"></span><button id="memoryNext"></button></div>
+    </section>
     <article id="page"><canvas id="plate" width="152" height="68" aria-hidden="true"></canvas>
       <h3 id="pageTitle"></h3><p id="pageText"></p><p id="rewards"></p><button id="replay">播放片尾</button>
     </article>
-    <footer><button id="prev">上一页</button><span id="folio"></span><button id="next">下一页</button></footer>
+    <footer id="bookFooter"><button id="prev">上一页</button><span id="folio"></span><button id="next">下一页</button></footer>
   </div>
 </dialog>
 </body></html>

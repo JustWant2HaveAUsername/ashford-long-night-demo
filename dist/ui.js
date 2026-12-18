@@ -74,17 +74,24 @@ function endDialogue(){
 }
 function writeStory(text){
   const job=writing={text,speaking:false};
-  const chars=Array.from(text);
-  let index=0,offset=0,next=gameNow();
   $('written').textContent='';
   $('unwritten').textContent=text;
   $('transcript').textContent=text;
   $('choices').hidden=true;
   $('reveal').hidden=false;
   sound.duck(true);
-  if(motionPreference.matches||!text){finishWriting();return;}
+  typeLine(job,()=>job===writing,offset=>{
+    $('written').textContent=text.slice(0,offset);
+    $('unwritten').textContent=text.slice(offset);
+  },finishWriting,gameFrame,gameNow());
+}
+// Recollections use the same cadence, but their clock runs while the world is paused.
+function typeLine(job,active,reveal,finish,schedule,next){
+  const chars=Array.from(job.text);
+  let index=0,offset=0;
+  if(motionPreference.matches||!chars.length){finish();return;}
   function tick(now){
-    if(job!==writing)return;
+    if(!active())return;
     if(now>=next){
       let ink=false;
       do{
@@ -95,13 +102,12 @@ function writeStory(text){
         next+=/[。！？…\n]/u.test(char)?195:/[，、；：]/u.test(char)?115:48;
       }while(index<chars.length&&now>=next);
       if(ink)sound.fx('pen');
-      if(index===chars.length){finishWriting();return;}
-      $('written').textContent=text.slice(0,offset);
-      $('unwritten').textContent=text.slice(offset);
+      if(index===chars.length){finish();return;}
+      reveal(offset);
     }
-    gameFrame(tick);
+    schedule(tick);
   }
-  gameFrame(tick);
+  schedule(tick);
 }
 $('reveal').onclick=$('story').onclick=finishWriting;
 function showScene(title,story,options=[],isFinal=false,role){
@@ -124,17 +130,17 @@ function showTitle(){
   onTitle=true;open=false;final=false;
   $('tools').hidden=true;$('controls').hidden=true;endDialogue();sound.sync(0);
   $('titleScreen').hidden=false;$('continueGame').disabled=!hasJourney();
-  $('pauseButton').hidden=true;animateCover();
+  clearNotice();$('quickBook').hidden=true;$('pauseButton').hidden=true;animateCover();
   $('location').textContent=areaName.town;$('phase').textContent='';
 
   $('newGame').focus({preventScroll:true});
 }
 function showGame(){
-  onTitle=false;sound.sync(state.phase);cancelAnimationFrame(coverFrame);$('pauseButton').hidden=false;
+  $('quickBook').hidden=false;onTitle=false;sound.sync(state.phase);cancelAnimationFrame(coverFrame);$('pauseButton').hidden=false;
   $('titleScreen').hidden=true;$('tools').hidden=false;$('controls').hidden=false;
 }
 async function begin(){
-  stopInput();sceneVersion++;
+  clearNotice();stopInput();sceneVersion++;
   state=fresh();area='inn';pos=[...start.inn];face='up';final=false;
   showGame();
   await runCutscene(opening);
@@ -192,16 +198,23 @@ async function interact(o=adjacent()){
   }
   if(onTitle||version!==sceneVersion||$('journal').open)return;
   if(o.door){enter(o);return;}
-  if(o.note&&!state.notes.includes(o.note))state={...state,notes:[...state.notes,o.note]};
-  const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id)]);
+  const first=objectLine(o,area,state.phase);
+  if(o.note&&!state.notes.includes(o.note)){
+    state={...state,notes:[...state.notes,o.note]};
+    recordMemory(o.note,objectTitle(o),[first]);
+  }
+  const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id,first)]);
+  showScene(first.name,first.text,options,false,first.role);
+}
+function objectLine(o,room,phase){
   const role=o.role??o.id;
   const inBattle=o.id.startsWith('skirmish');
-  const ron=role==='ron'&&area==='cellar'?'别站在门口……外面的声音你也听见了吧？':null;
+  const ron=role==='ron'&&room==='cellar'?'别站在门口……外面的声音你也听见了吧？':null;
   const intro=o.type==='npc'?(inBattle?o.say:ron??prompts[role]??o.say):
-    o.id==='bell'&&state.phase===1?'钟绳猛地抖起来。门缝间掠过一片火光。':o.say;
-  showScene(o.name,intro,options,false,o.type==='npc'?role:null);
+    o.id==='bell'&&phase===1?'钟绳猛地抖起来。门缝间掠过一片火光。':o.say;
+  return {name:o.name,text:intro,role:o.type==='npc'?role:null};
 }
-async function perform(o,id){
+async function perform(o,id,first=objectLine(o,area,state.phase)){
   if(cinematic)return;
   const previous=state.phase;
   sound.fx(id==='return'?'cub':id==='night'?'door':'touch');
@@ -210,7 +223,13 @@ async function perform(o,id){
   if(id==='alarm')await runCutscene(attackOnTown);
   if(id==='evacuate')await runCutscene(rescueOpening);
   if(id==='fight')await runCutscene(eliteDuel);
+  const before=state;
   state=act({...state,place:o.place},id);
+  const result=actionLine(o,id,state);
+  if(state.notes.length>before.notes.length){
+    const note=state.notes[state.notes.length-1];
+    recordMemory(note,actionTitles[id],memoryLines(id,first,result));
+  }
   sound.sync(state.phase);
   if(state.phase===4){
     rememberEnding();
@@ -222,9 +241,7 @@ async function perform(o,id){
     area='town';pos=state.phase===2?[17,7]:[17,14];face='up';
   }
   if(id==='fight'){closeScene();return;}
-  const voice=voicedAction(id,state);
-  if(voice)showScene(cast[voice[0]].name,voice[1],[],false,voice[0]);
-  else showScene(o.name,state.story);
+  showScene(result.name,result.text,[],false,result.role);
 }
 function facePoint(x,y){
   const dx=x-pos[0],dy=y-pos[1];
@@ -347,9 +364,12 @@ const readKey=e=>e.key.length===1?e.key.toLowerCase():e.key;
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=readKey(e), dir=keyMoves[k];
-  if($('journal').open){
-    if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();turnPage(k==='ArrowLeft'?-1:1);}
-    return;
+  if($('journal').open){bookKey(e,k);return;}
+  if(k==='j'&&!onTitle&&(!cinematic||$('pause').open)){
+    e.preventDefault();if(!e.repeat)openBook(false);return;
+  }
+  if(k==='k'&&cinematic&&!$('pause').open){
+    e.preventDefault();if(!e.repeat)skipScene();return;
   }
   if(k==='Escape'&&!onTitle){
     e.preventDefault();if(!e.repeat)pauseStart===null?pauseGame():resumeGame();return;
@@ -368,6 +388,7 @@ document.addEventListener('keydown',e=>{
   }
   if(onTitle||$('pause').open)return;
   if(cinematic||open){
+    if($('shortcuts').contains(e.target)&&(k==='Enter'||k===' '))return;
     if(['Enter','e',' ','E'].includes(e.key)){
       e.preventDefault();
       if(e.repeat||finishWriting())return;
@@ -401,8 +422,11 @@ for(const channel of ['music','effects']){
 $('pauseButton').onclick=pauseGame;
 $('pause').oncancel=e=>{e.preventDefault();resumeGame();};
 $('resume').onclick=resumeGame;
-$('journalButton').onclick=()=>openBook(false);
-$('closeBook').onclick=()=>$('journal').close();
+$('quickBook').onclick=$('journalButton').onclick=()=>openBook(false);
+$('skipScene').onclick=skipScene;
+$('closeBook').onclick=backInBook;
+$('journal').oncancel=e=>{e.preventDefault();backInBook();};
+$('memoryNext').onclick=$('memoryWords').onclick=advanceMemory;
 $('prev').onclick=()=>turnPage(-1);
 $('next').onclick=()=>turnPage(1);
 $('endingButton').onclick=()=>openBook(true);

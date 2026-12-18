@@ -82,54 +82,16 @@ function gameFrame(callback){
 function gameNow(){return (pauseStart??performance.now())-pausedTime;}
 function pauseGame(){
   if(onTitle||$('pause').open||$('journal').open)return;
-  stopInput();sound.duck(true);pauseStart=performance.now();$('pause').showModal();$('resume').focus();
+  freezeGame();$('pause').showModal();$('resume').focus();
+}
+function freezeGame(){
+  stopInput();sound.duck(true);pauseStart=performance.now();
 }
 function resumeGame(){
-  $('pause').close();
+  if($('pause').open)$('pause').close();
   if(pauseStart!==null)pausedTime+=performance.now()-pauseStart;
   pauseStart=null;
   sound.duck(!$('sceneDialog').hidden);
-}
-let bookIndex=0,bookEndings=false;
-function pagePicture(text){
-  const c=$('plate'), original=ink;
-  ink=c.getContext('2d');
-  ink.clearRect(0,0,c.width,c.height);
-  ink.save();
-  try{
-    if(bookEndings){
-      ink.translate(32,3);ink.scale(.74,.74);house(buildings[0]);return;
-    }
-    const ref=[[/钟/,'bell'],[/幼|笼|母兽/,'cage'],[/北门|巡|队长|猎魔/,'rack'],[/窗|房号/,'window'],[/三角|灯/,'markedLamp'],[/靴/,'boots'],[/毛|手车|轮/,'cart'],[/渡|路|桥/,'sign'],[/酒/,'mug']];
-    const type=ref.find(([re])=>re.test(text))?.[1]??'book';
-    ink.translate(43,type==='window'?65:4);ink.scale(4,4);
-    const item={type,x:0,y:0};prop(item);furnishingDetail(item);smallDetails(item);
-  }finally{ink.restore();ink=original;}
-}
-function turnPage(delta=0){
-  sound.fx('page');
-  const entries=bookEndings?unlocked:state.notes;
-  bookIndex=Math.max(0,Math.min(bookIndex+delta,entries.length-1));
-  const item=entries[bookIndex];
-  $('bookName').textContent=bookEndings?'异闻录':'见闻簿';
-  $('pageTitle').textContent=bookEndings?item?.title??'':item?'灰渡镇 · 见闻':'';
-  $('pageText').textContent=bookEndings?item?.story??'离开灰渡镇后，结局将记在这里。':item??'还没有记下见闻。';
-  const loot=bookEndings?item?.loot:state.loot;
-  $('rewards').textContent=loot?.length&&(!bookIndex||bookEndings)?'行囊 · '+loot.join('、'):'';
-  $('plate').hidden=!item;
-  if(item)pagePicture($('pageText').textContent);
-  $('prev').disabled=bookIndex===0;$('next').disabled=bookIndex>=entries.length-1;
-  $('folio').textContent=entries.length?(bookIndex+1)+' / '+entries.length:'';
-  $('page').scrollTop=0;
-  $('replay').hidden=!(bookEndings&&item);
-  $('replay').onclick=async()=>{
-    $('journal').close();showGame();
-    await runCutscene(()=>roadCredits(item.story));
-    showTitle();openBook(true,bookIndex);
-  };
-}
-function openBook(endings,index=0){
-  bookEndings=endings;bookIndex=index;turnPage();$('journal').showModal();
 }
 let lastCamera=null;
 function positionCamera(room,point,shot){

@@ -24,7 +24,7 @@ const faces={
 };
 const portraitSheet=new Image();
 portraitSheet.src='./portraits.webp';
-let portraitLoop=0;
+let portraitLoop=0,memoryLoop=0;
 function paintBust(surface,id,opening,blink,bob){
   const [left,top,width,height,mx,my,ex,ey,fx,fy]=faces[id];
   const p=surface.getContext('2d');
@@ -58,34 +58,39 @@ function paintBust(surface,id,opening,blink,bob){
   }
   p.restore();
 }
-function drawPortrait(role,other=role==='hero'?'mayor':'hero'){
-  cancelAnimationFrame(portraitLoop);
-  const strip=$('portraits');
+function drawPortrait(role,other=role==='hero'?'mayor':'hero',recall=false){
+  cancelAnimationFrame(recall?memoryLoop:portraitLoop);
+  const strip=$(recall?'memoryCast':'portraits');
   strip.hidden=!faces[role];
   if(strip.hidden)return;
   const left=role==='hero'||role==='stranger'&&other==='keeper'||role==='hunter'&&other==='guard';
   const pair=left?[role,other]:[other,role];
-  const surfaces=[$('portraitLeft'),$('portraitRight')];
+  const surfaces=recall?[$('memoryLeft'),$('memoryRight')]:[$('portraitLeft'),$('portraitRight')];
   surfaces.forEach((surface,i)=>{
     surface.hidden=!faces[pair[i]];
     surface.className=pair[i]===role?'talking':'listening';
   });
-  const start=gameNow();
+  const clock=recall?()=>performance.now():gameNow;
+  const start=clock();
+  function schedule(){
+    if(recall)memoryLoop=requestAnimationFrame(update);
+    else portraitLoop=requestAnimationFrame(update);
+  }
   let last=-1;
   function update(){
-    if($('sceneDialog').hidden||onTitle)return;
-    const age=motionPreference.matches?0:gameNow()-start;
+    if(recall ? !memory : $('sceneDialog').hidden||onTitle)return;
+    const age=motionPreference.matches?0:clock()-start;
     const tick=Math.floor(age/92);
     if(tick!==last||!portraitSheet.naturalWidth){
       last=portraitSheet.naturalWidth?tick:-1;
       surfaces.forEach((surface,i)=>{
         if(surface.hidden)return;
-        const speaking=pair[i]===role&&writing?.speaking;
+        const speaking=pair[i]===role&&(recall?memory.job:writing)?.speaking;
         const mouth=speaking?[0,2,1,3,1,0,1,2,0,0,2,1,0][tick%13]:0;
         paintBust(surface,pair[i],mouth,(tick+13*i)%43===29,speaking?Math.round(Math.sin(tick*.55)+1):0);
       });
     }
-    if(!motionPreference.matches||!portraitSheet.complete)portraitLoop=requestAnimationFrame(update);
+    if(!motionPreference.matches||!portraitSheet.complete)schedule();
   }
-  portraitLoop=requestAnimationFrame(update);
+  schedule();
 }
