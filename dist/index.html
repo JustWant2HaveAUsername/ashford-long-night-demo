@@ -15,7 +15,9 @@
 <script defer src="./scenery.js"></script>
 <script defer src="./pixels.js"></script>
 <script defer src="./cutscenes.js"></script>
+<script defer src="./rider.js"></script>
 <script defer src="./interface.js"></script>
+<script defer src="./portraits.js"></script>
 <script defer src="./ui.js"></script>
 <script defer src="./npc-control.js"></script>
 </head>
@@ -28,15 +30,20 @@
   <section class="screen">
       <canvas width="2176" height="1408" id="world" aria-label="灰渡镇像素地图" tabindex="0"></canvas>
       <div id="sceneDialog" class="scene-dialog" role="region" aria-labelledby="title" hidden>
-        <div class="speaker"><canvas id="portrait" width="40" height="44" aria-hidden="true" hidden></canvas><h2 id="title" tabindex="-1"></h2></div>
+        <div id="portraits" aria-hidden="true" hidden>
+          <canvas id="portraitLeft" width="256" height="256"></canvas>
+          <canvas id="portraitRight" width="256" height="256"></canvas>
+        </div>
+        <div class="dialogPaper">
+        <h2 id="title" tabindex="-1"></h2>
         <p id="story"></p>
-        <div id="choices"></div>
+        <div id="choices"></div></div>
       </div>
       <div id="dayCard" hidden>第二天</div>
       <section id="credits" hidden aria-label="结局字幕"><div id="creditWindow"><p id="creditText"></p></div><button id="finishCredits">结束片尾</button></section>
   </section>
   <section id="titleScreen" hidden>
-    <canvas id="dusk" width="480" height="300" aria-hidden="true"></canvas>
+    <canvas id="dusk" width="960" height="600" aria-hidden="true"></canvas>
     <div class="menu">
       <div class="seal">DEMO</div>
       <h1>灰渡镇<span>长夜</span></h1>

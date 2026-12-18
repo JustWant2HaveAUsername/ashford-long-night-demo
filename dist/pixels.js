@@ -3,30 +3,6 @@ let ink=canvas.getContext('2d');
 ink.imageSmoothingEnabled=false;
 const box=(x,y,w,h,c)=>{ink.fillStyle=c;ink.fillRect(x,y,w,h);};
 function patches(x,y,points){for(const [dx,dy,w,h,c] of points)box(x+dx,y+dy,w,h,c);}
-function drawPortrait(id){
-  const portrait=document.getElementById('portrait'), model=cast[id];
-  portrait.hidden=!model;
-  if(!model)return;
-  const p=portrait.getContext('2d'), shape=model.shape;
-  const rect=(x,y,w,h,c='#423a37')=>{p.fillStyle=c;p.fillRect(x,y,w,h);};
-  p.clearRect(0,0,40,44);
-  rect(5,35,30,9);rect(9,31,22,13);rect(16,25,9,11);rect(13,10,15,19);rect(16,7,10,5);
-  if(shape==='hat'){rect(10,8,20,9);rect(5,16,31,4);rect(10,16,20,2,model.trim);}
-  if(shape==='hood'){rect(10,12,5,18);rect(26,12,5,18);rect(11,8,19,7);rect(10,30,19,5,model.coat);}
-  if(shape==='helm'){rect(9,10,21,8);rect(11,18,3,9);rect(28,18,3,9);rect(11,13,19,2,model.trim);}
-  if(shape==='spear'){rect(33,7,2,36);rect(32,5,4,8);rect(33,2,2,4);}
-  if(shape==='wrap')rect(12,14,17,3,model.trim);
-  if(shape==='cap')rect(10,10,22,6);
-  if(shape==='apron'){rect(14,32,3,12,model.trim);rect(24,32,3,12,model.trim);}
-  rect(4,42,32,2,model.coat);
-  rect(10,38,20,2,model.trim);
-  if(id==='hero'||id==='stranger'){rect(8,28,23,4,accents[id]);rect(9,32,6,7,accents[id]);}
-  if(id==='ron'||id==='mayor'||id==='scribe'){
-    for(let i=0;i<9;i++)rect(25+i,12-i,2,4,model.trim);
-  }
-  if(id==='veteran'||id==='ferryman'||id==='barkeep'){rect(14,25,14,4,model.hair);rect(16,29,9,3,model.hair);}
-  if(shape==='sword'){rect(9,36,6,3,model.trim);rect(26,34,6,3,model.trim);}
-}
 function horse(x,y,frame){
   const stride=[0,2,0,-2][frame]??0;
   patches(x,y,[[1,18,22,3,'#3d473c'],[2,8,15,8,'#69483b'],[4,8,13,4,'#a17151'],[15,5,4,8,'#81573e'],[17,3,5,6,'#9e6d49'],[18,2,2,3,'#513b34'],[21,6,2,3,'#533d32'],[1,10,3,7,'#523a34'],[4+stride,14,3,6,'#624439'],[13-stride,14,3,6,'#624439'],[8,9,4,7,'#a98b52']]);

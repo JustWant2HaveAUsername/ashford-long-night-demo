@@ -8,7 +8,10 @@ let moving=false, pending=null, sceneVersion=0;
 let heldKey=null;
 let reaching=false;
 const opposite={left:'right',right:'left',up:'down',down:'up'};
-const stepTime=118;
+const movementRate=.8;
+const stepTime=118/movementRate;
+const pressedDirections=new Map();
+let currentStep=null;
 try {
   const saved=JSON.parse(localStorage.getItem(key));
   if(saved && places[saved.place] && times[saved.phase] && saved.flags && Array.isArray(saved.notes) && Array.isArray(saved.loot)){
@@ -182,9 +185,15 @@ async function takeStep(next){
   if(!motionPreference.matches){
     await new Promise(resolve=>{
       const began=gameNow();
+      currentStep={turnAt:null};
       function frame(now){
         if(version!==sceneVersion){resolve();return;}
-        const fraction=Math.max(0,Math.min(1,(now-began)/stepTime));
+        let fraction=Math.max(0,Math.min(1,(now-began)/stepTime));
+        if(currentStep.turnAt!==null){
+          const atTurn=(currentStep.turnAt-began)/stepTime;
+          const finish=Math.min(1,Math.max(0,(now-currentStep.turnAt)/45));
+          fraction=Math.max(fraction,atTurn+(1-atTurn)*finish);
+        }
         const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
         drawWorld(area,state,[from[0]+dx*fraction,from[1]+dy*fraction],face,frameIndex,null);
         if(fraction===1)resolve();
@@ -193,12 +202,39 @@ async function takeStep(next){
       gameFrame(frame);
     });
   }
+  currentStep=null;
   if(version!==sceneVersion)return false;
 
   pos=next;stride=(stride+4)%8;render();
   return true;
 }
+function pushDirection(key){
+  if(reaching||npcWalking||pressedDirections.has(key))return;
+  const dir=keyMoves[key];
+  pressedDirections.set(key,dir);
+  heldKey=key;
+  if(currentStep&&face!==dir){
+    face=dir;
+    currentStep.turnAt??=gameNow();
+  }
+  submitInput({dir});
+}
+function releaseDirection(key){
+  pressedDirections.delete(key);
+  if(heldKey!==key)return;
+  heldKey=Array.from(pressedDirections.keys()).pop()??null;
+  if(pending?.repeat)pending=null;
+  if(heldKey&&!pending){
+    const dir=keyMoves[heldKey];
+    if(currentStep&&face!==dir){
+      face=dir;
+      currentStep.turnAt??=gameNow();
+    }
+    submitInput({dir,repeat:true});
+  }
+}
 function stopHold(){
+  pressedDirections.clear();
   heldKey=null;
   if(pending?.repeat)pending=null;
 }
@@ -219,8 +255,8 @@ async function processInput(){
         if(advanced&&heldKey&&motionPreference.matches){
           await new Promise(resolve=>setTimeout(resolve,stepTime));
         }
-        if(advanced&&heldKey&&!pending&&keyMoves[heldKey]===request.dir){
-          pending={dir:request.dir,repeat:true};
+        if(heldKey&&!pending&&(advanced||keyMoves[heldKey]!==request.dir)){
+          pending={dir:keyMoves[heldKey],repeat:true};
         }
       }else if(request.interact){
         pending=null;
@@ -243,9 +279,9 @@ for(const b of document.querySelectorAll('[data-move]')){
   b.onpointerdown=e=>{
     if(open||onTitle||cinematic||reaching||pauseStart!==null)return;
     e.preventDefault();b.setPointerCapture(e.pointerId);
-    stopHold();heldKey=key;submitInput({dir});
+    pushDirection(key);
   };
-  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{if(heldKey===key)stopHold();};
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>releaseDirection(key);
 }
 function requestInteraction(){
   stopHold();
@@ -287,15 +323,12 @@ document.addEventListener('keydown',e=>{
   }
   if(dir){
     e.preventDefault();
-    if(reaching||e.repeat||heldKey===k)return;
-    stopHold();
-    heldKey=k;
-    submitInput({dir});
+    if(!e.repeat)pushDirection(k);
   }
   if(k==='e'&&!e.repeat){e.preventDefault();requestInteraction();}
 });
 document.addEventListener('keyup',e=>{
-  if(readKey(e)===heldKey)stopHold();
+  if(keyMoves[readKey(e)])releaseDirection(readKey(e));
 });
 window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{

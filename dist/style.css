@@ -1,4 +1,4 @@
-.scene-dialog{position:absolute;inset:auto .55rem .55rem;padding:.65rem .85rem;background:var(--paper);color:#33291f;border:2px solid #6c5942;border-radius:.3rem;box-shadow:0 0 0 2px #211e16a0;max-height:calc(100% - 1.1rem);overflow:auto}
+.dialogPaper{position:relative;padding:1rem 1.25rem;background:var(--paper);color:#33291f;border:2px solid #6c5942;border-radius:.3rem;box-shadow:0 0 0 2px #211e16a0;max-height:50dvh;overflow:auto}
 .scene-dialog h2{font-size:1.16rem;color:#633f2f;margin-bottom:.24rem}
 .scene-dialog p{white-space:pre-line;font-size:1rem;line-height:1.55}
 #choices{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.52rem}
@@ -25,7 +25,7 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;borde
 button:focus-visible,button:hover:enabled{outline:2px solid #d29d60;outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
 #titleScreen{background:var(--night);z-index:5;isolation:isolate}
-#dusk{position:absolute;right:0;top:0;width:78%;height:100%;object-fit:cover;object-position:65% 50%;z-index:-2}
+#dusk{position:absolute;right:0;top:0;width:78%;height:100%;object-fit:cover;object-position:65% 70%;z-index:-2}
 #titleScreen:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--night) 0 25%,#131920ed 31%,#13192080 45%,transparent 65%)}
 .menu{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-left:clamp(2rem,9vw,12rem);gap:clamp(1rem,4vh,3rem)}
 .seal{letter-spacing:.32em;color:#e7bf85;border:1px solid #a97747;padding:.2rem .45rem .2rem .7rem;font:600 .75rem/1.35 Georgia,serif}
@@ -46,8 +46,15 @@ nav button:focus-visible:before,nav button:hover:enabled:before,nav:not(:focus-w
 #controls small{position:absolute;left:var(--safe)}
 #hint{max-width:48vw}
 .pad{display:none}
-.scene-dialog{z-index:4;width:min(46rem,94vw);left:50%;transform:translateX(-50%);bottom:var(--bottom);padding:1rem 1.25rem;max-height:72dvh;overscroll-behavior:contain}
-#portrait{width:48px;height:52px;background:#ddc99f;border:1px solid #af9566}
+.scene-dialog{position:absolute;z-index:4;width:min(54rem,94vw);left:50%;transform:translateX(-50%);bottom:var(--bottom);overscroll-behavior:contain}
+#portraits{display:flex;align-items:end;justify-content:space-between;pointer-events:none;margin:0 1% -3px}
+#portraits canvas{width:min(43%,34dvh,288px);height:auto;filter:drop-shadow(0 0 5px #130f18aa)}
+#portraitRight{transform:scaleX(-1)}
+#portraits .listening{filter:brightness(.7) saturate(.78) drop-shadow(0 0 4px #130f18aa)}
+.screen:has(.scene-dialog:not([hidden])):before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(transparent 15%,#07061094)}
+main:has(.scene-dialog:not([hidden])) #controls{visibility:hidden}
+
+
 #title:focus{outline:0}
 #choices{padding-bottom:.2rem}
 #dayCard,#credits{z-index:4}
@@ -76,7 +83,7 @@ footer{border-top:1px solid #89653d;padding-top:.6rem}
   .status{font-size:.85rem}
 }
 @media(orientation:portrait){
-  #dusk{width:100%;height:63%;object-position:68% center}
+  #dusk{width:100%;height:63%;object-position:65% center}
   #titleScreen:before{background:linear-gradient(0deg,var(--night) 0 38%,transparent 62%)}
   .menu{justify-content:flex-end;align-items:center;padding:0 0 max(5dvh,var(--bottom));gap:1.3dvh}
   h1{font-size:clamp(2rem,9vw,5rem);white-space:nowrap}
@@ -88,5 +95,5 @@ footer{border-top:1px solid #89653d;padding-top:.6rem}
   .menu{gap:2vh}h1{font-size:10vh}nav button{padding:.3em 1.5em}
   .paper{height:80dvh}#plate{float:right;width:34%;margin-left:.8rem}
   #pause{padding:.8rem}#pause h2{margin-bottom:.3rem}
-  .scene-dialog{padding:.55rem .9rem}
+  .dialogPaper{padding:.55rem .9rem;max-height:46dvh}
 }

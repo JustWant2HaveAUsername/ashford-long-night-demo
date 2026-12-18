@@ -20,7 +20,7 @@ async function animateActors(moves,duration){
       let started;
       function frame(now){
         started??=now;
-        const elapsed=now-started, t=Math.min(elapsed/duration,1);
+        const elapsed=(now-started)*movementRate, t=Math.min(elapsed/duration,1);
         for(const [a,x,y,dx,dy] of starting){
           a.x=x+dx*t;a.y=y+dy*t;a.frame=Math.floor(elapsed/48)%8;
         }
@@ -44,12 +44,12 @@ async function followShotRoute(a,route){
       let start;
       function frame(now){
         start??=now;
-        const distance=Math.min(route.length,(now-start)/105);
+        const distance=Math.min(route.length,(now-start)*movementRate/105);
         const i=Math.min(route.length-1,Math.floor(distance));
         const [x,y]=points[i], [nx,ny]=points[i+1], f=distance-i;
         a.x=x+(nx-x)*f;a.y=y+(ny-y)*f;
         a.face=nx>x?'right':nx<x?'left':ny>y?'down':'up';
-        a.frame=Math.floor((now-start)/48)%8;
+        a.frame=Math.floor((now-start)*movementRate/48)%8;
         frameShot();
         if(distance===route.length)resolve();else gameFrame(frame);
       }
@@ -86,9 +86,9 @@ function closeLine(){
   $('sceneDialog').hidden=true;
   advance();
 }
-function line(role,text){
+function line(role,text,other){
   $('title').textContent=cast[role]?.name??'灰渡镇';
-  drawPortrait(role);
+  drawPortrait(role,other);
   $('story').textContent=text;
   $('choices').replaceChildren(button('继续',closeLine));
   $('sceneDialog').hidden=false;
@@ -134,8 +134,8 @@ async function strangerAtInn(){
   const stranger=actor('stranger',12,16);
   setShot('inn',[stranger],[],state.phase);
   await walkShot(stranger,17,9);
-  await line('stranger','刚进镇的那位猎魔人，住的是哪一间？我是替商队捎话的。');
-  await line('keeper','楼上靠街。你把话留给我，我转告。');
+  await line('stranger','刚进镇的那位猎魔人，住的是哪一间？我是替商队捎话的。','keeper');
+  await line('keeper','楼上靠街。你把话留给我，我转告。','stranger');
   await threshold(stranger,'out');
 }
 async function strangerEscapes(){
@@ -162,10 +162,10 @@ async function attackOnTown(){
   await walkShot(hunters[0],23,8);
   shot.actors.push(hunters[1]);
   await Promise.all([walkShot(hunters[0],15,6),walkShot(hunters[1],19,6),walkShot(civilian,16,8),animateActors([[giant,16,5]],750)]);
-  await line('hunter','站住！举矛！堵住缺口，别让它们过去！');
+  await line('hunter','站住！举矛！堵住缺口，别让它们过去！','guard');
   await animateActors([[hunters[0],15,7],[hunters[1],19,7],[giant,17,6],[prowlers[0],15,6],[prowlers[1],19,6]],460);
-  await line('hunter','队长呢？他不来我们撑不住啊！');
-  await line('guard','先把街上的人带进石屋！我还能再挡一下！');
+  await line('hunter','队长呢？他不来我们撑不住啊！','guard');
+  await line('guard','先把街上的人带进石屋！我还能再挡一下！','hunter');
   await walkShot(hero,17,7);
 }
 async function rescueOpening(){
@@ -225,7 +225,7 @@ async function roadCredits(story){
       function frame(now){
         start??=now;const t=now-start;
         const progress=Math.min(1,t/duration);
-        paintRoad(motionPreference.matches?0:t);
+        paintRoad(motionPreference.matches?0:t*movementRate);
         text.style.transform='translateY('+Math.round(viewport.clientHeight*.72-progress*(viewport.clientHeight*.72+text.offsetHeight+4))+'px)';
         if(finish||progress===1)resolve();else gameFrame(frame);
       }

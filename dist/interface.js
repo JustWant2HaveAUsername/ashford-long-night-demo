@@ -2,6 +2,8 @@
 let coverFrame=0;
 function landscape(t){
   const sky=$('dusk'), ctx=sky.getContext('2d');
+  ctx.setTransform(2,0,0,2,0,0);
+  t*=movementRate;
   const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
   const random=rng(930);
   const horizon=ctx.createLinearGradient(0,0,0,190);
@@ -22,13 +24,21 @@ function landscape(t){
       rect(x,y,1,230-y,['#975566','#623f54','#353248'][layer]);
     }
   }
-  const castleX=218-Math.floor(t*.003)%580;
-  for(const shift of [castleX,castleX+580]){
-    for(const [x,y,w] of [[0,143,16],[15,151,47],[23,120,14],[39,137,10],[57,132,15]]){
-      rect(shift+x,y,w,180-y,'#463246');
-      for(let j=0;j<w;j++)rect(shift+x+Math.floor((w-j)/2),y-w*2+2*j,j+1,2,'#413046');
-      for(let j=0;j<w-3;j+=6)rect(shift+x+j+2,y+5,2,4,'#ffbc67');
-    }
+  // Keep the fort and its rocky spur in one distant layer.
+  const castleX=218-Math.round(6*Math.sin(t/18000));
+  for(let x=-56;x<123;x++){
+    const top=159+Math.floor(Math.max(0,Math.abs(x-33)-34)*.62+2*Math.sin(x*.26));
+    rect(castleX+x,top,1,213-top,'#483448');
+    if(x%5===0)rect(castleX+x,top+4,2,8+random(17),'#3f3044');
+  }
+  for(const [x,y,w] of [[0,143,16],[15,151,47],[23,120,14],[39,137,10],[57,132,15]]){
+    const left=castleX+x;
+    rect(left,y,w,167-y,'#493044');rect(left,y,2,167-y,'#593748');
+    if(w<20){
+      for(let j=0;j<w;j++)rect(left+Math.floor((w-j)/2),y-w*2+2*j,j+1,2,'#38293d');
+      rect(left+Math.floor(w/2),y-w*2-4,1,7,'#332438');
+    }else for(let j=0;j<w;j+=6)rect(left+j,y-3,3,4,'#493044');
+    for(let j=0;j<w-3;j+=6)rect(left+j+2,y+5,2,4,'#ffbc67');
   }
   function pine(x,y,h,color){
     rect(x-1,y-h,3,h,color);
@@ -41,33 +51,15 @@ function landscape(t){
   rect(0,211,480,90,'#282332');
   for(let y=0;y<34;y++)rect(0,219+y,480,1,y%3?'#a8644b':'#885142');
   for(let j=0;j<270;j++)rect((random(500)+500-Math.floor(t*.075)%500)%500-10,220+random(30),random(8)+1,1,j%3?'#d49261':'#583948');
-  // Side-on rider, saddle, mane and four alternating leg strokes.
-  const phase=Math.floor(t/95)%8;
-  ctx.save();ctx.translate(310,225);ctx.scale(2,2);
-  const bob=[0,-1,-2,-1,0,-1,-2,-1][phase],hide='#251d2c';
-  rect(-20,6,39,2,'#552e39');
-  for(const side of [-1,1])for(const pair of [-1,1]){
-    const swing=Math.round(Math.sin(phase*Math.PI/4+pair*.8)*side*4);
-    const x=pair*8;
-    for(let j=0;j<11;j++)rect(x+swing*j/10,-5+j,2,2,hide);
-    rect(x+swing,5-(swing>1?2:0),3,2,hide);
-  }
-  ctx.translate(0,bob);
-  rect(-13,-12,26,10,hide);rect(-11,-13,20,3,'#49303c');rect(-10,-10,20,5,'#663b39');
-  for(let j=0;j<8;j++){rect(7+j,-9-j,6,5,hide);rect(-14-j,-11+Math.floor(j*.75),4,4,hide);}
-  rect(13,-18,7,6,hide);rect(18,-16,4,5,hide);rect(15,-20,2,4,hide);rect(18,-16,1,1,'#ffc278');
-  rect(-7,-14,13,5,'#a44d38');rect(-6,-10,11,1,'#ecaa55');
-  rect(-5,-25,9,13,hide);rect(-4,-25,6,10,'#415555');rect(-3,-31,7,7,hide);rect(-2,-32,5,2,hide);rect(2,-29,3,3,'#d68d53');
-  for(let j=0;j<17;j++)rect(-4-j,-25+Math.round(j*.33+Math.sin(j*.35+phase*.7)),2,3,'#b44e36');
-  for(let j=0;j<11;j++)rect(1+j,-22+Math.floor(j*.6),3,2,hide);
-  rect(0,-14,4,11,hide);rect(2,-5,4,2,hide);
-  ctx.restore();
+  for(let i=0;i<6;i++)pine(510-i*111-Math.floor(t*.034)%111,216,76+Math.round(Math.sin(i)*31),'#232234');
+  ctx.setTransform(1,0,0,1,0,0);
+  ride(ctx,t);
+  ctx.setTransform(2,0,0,2,0,0);
   for(let i=0;i<560;i++){
     const x=(random(512)+512-Math.floor(t*.12)%512)%512;
     rect(x,251+random(26),random(4)+1,random(12)+1,'#181a27');
   }
   rect(0,270,480,30,'#181a27');
-  for(let i=0;i<6;i++)pine(510-i*111-Math.floor(t*.034)%111,216,76+Math.round(Math.sin(i)*31),'#232234');
 }
 function animateCover(){
   cancelAnimationFrame(coverFrame);
