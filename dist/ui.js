@@ -39,13 +39,16 @@ function render(){
   $('location').textContent=areaName[area];
   $('phase').textContent=times[state.phase];
   $('count').textContent=state.notes.length||'';
+  const quest=mainQuest(state,area);
+  $('mainQuest').hidden=!quest||onTitle||cinematic||open;
+  if(quest){
+    const [name,objective]=quest;
+    if($('questName').textContent!==name)$('questName').textContent=name;
+    if($('objective').textContent!==objective)$('objective').textContent=objective;
+  }
   const target=adjacent();
-  $('hint').textContent=target?.name??(
-    state.phase===0?'天色渐暗。你的床铺在旅店二楼。':
-    state.phase===1?'镇北传来一声低吼。':
-    state.phase===2?'北门外的兽群已经冲进镇子。':
-    '从南边的旧路可以继续前往王都。'
-  );
+  $('hint').hidden=!target;
+  $('hint').textContent=target?.name??'';
   $('interact').disabled=!target||open;
   drawWorld(area,state,pos,face,0,open?null:target);
 }

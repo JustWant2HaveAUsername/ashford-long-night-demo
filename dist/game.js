@@ -8,6 +8,28 @@ const places = {
 const times = ['傍晚', '入夜', '深夜', '翌日', '数月后'];
 const fresh = () => ({phase:0, place:'inn', flags:{}, notes:[], loot:[], title:'入住灰渡镇', story:'离王都还有三日路程。你赶在天黑前走进灰渡镇，镇长亲自在旅店门口迎你。他替你付了房钱，说这条路晚上不太平。'});
 const ready = s => s.flags.witness && (s.flags.ledger || s.flags.old && s.flags.scout);
+// Derive the objective from committed story events, including older saves.
+// NPC commands have no API for selecting or completing a main quest.
+function mainQuest({phase,flags},room){
+  switch(phase){
+    case 0:
+      if(room==='inn')return ['旅店落脚','从右上方的楼梯前往二楼'];
+      if(room==='innUp')return ['旅店落脚','到右侧客房的床边休息'];
+      return ['旅店落脚','回到镇西的渡鸦旅店休息'];
+    case 1:
+      if(room==='innUp')return ['夜半异响','下楼出门，前往北门警钟处'];
+      return ['夜半异响','前往镇北，查看北门警钟'];
+    case 2:
+      return flags.evacuated
+        ? ['守住北门','迎战北门的银灰巨兽']
+        : ['救援镇民','到北门附近救出被困的镇民'];
+    case 3:
+      return flags.thanked
+        ? ['启程王都','前往镇南的王都路牌，离开小镇']
+        : ['清晨的谢礼','与广场石井西侧的镇民交谈'];
+    default:return null;
+  }
+}
 function actions(s) {
   const {phase:p, place:l, flags:f}=s, a=[];
   const add=(id,label,story,change={},note='',loot='')=>a.push({id,label,story,change,note,loot});
