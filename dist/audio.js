@@ -215,6 +215,13 @@ const sound=(()=>{
       case 'touch':
         burst('noise',1250,640,.085,.14);
         burst('sine',330,130,.075,.08);break;
+      case 'discovery':
+        // One brass clasp snapping shut against the covers of the journal.
+        burst('noise',2900,730,.095,.13,0,.006);
+        burst('sine',235,92,.115,.12);
+        for(const [hz,level,tail] of [[1320,.079,.74],[2871,.036,.42],[4620,.016,.21]])
+          burst('sine',hz,hz*.995,tail,level,.025,.003);
+        break;
       case 'page':
         burst('noise',450,2800,.32,.18,0,.06);
         burst('noise',2600,530,.21,.13,.075,.035);break;

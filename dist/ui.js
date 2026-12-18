@@ -154,14 +154,17 @@ function readEndings(){
   }catch{return [];}
 }
 const unlocked=readEndings();
-function rememberEnding(){
-  const f=state.flags;
+function endingEntry({flags:f,story,loot}){
   const night=f.returned==='early'?'钟未响起':f.returned==='late'?'林间止战':'守住北门';
   const town=f.deposed?(f.guard||f.mentor?(f.raid?'商路重开':'夜巡归来'):(f.raid?'渡口重开':'盗贼占镇')):(f.raid?'渡口平息':'镇长仍在');
   const ron=f.mentor?'王都重逢':f.fled?'罗恩远走':'';
   const title=[night,town,ron].filter(Boolean).join(' · ');
-  if(unlocked.some(entry=>entry.title===title&&entry.story===state.story))return;
-  unlocked.unshift({title,story:state.story,loot:[...new Set(state.loot.filter(item=>item!=='分账单'))]});
+  return {title,story,loot:[...new Set(loot.filter(item=>item!=='分账单'))]};
+}
+function rememberEnding(journey=state){
+  const entry=endingEntry(journey);
+  if(unlocked.some(item=>item.title===entry.title&&item.story===entry.story))return;
+  unlocked.unshift(entry);
   try{localStorage.setItem(endingKey,JSON.stringify(unlocked));}catch{}
 }
 function enter(o){

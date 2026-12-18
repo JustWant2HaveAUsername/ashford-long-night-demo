@@ -94,6 +94,6 @@ function act(s,id) {
   const a=actions(s).find(x=>x.id===id);
   if(!a)return s;
   const {phase=s.phase,place=s.place,...flags}=a.change;
-  return {...s,phase,place,flags:{...s.flags,...flags},title:a.label,story:a.story,notes:a.note?[...s.notes,a.note]:s.notes,loot:a.loot?[...s.loot,a.loot]:s.loot};
+  return {...s,phase,place,flags:{...s.flags,...flags},title:a.label,story:a.story,notes:a.note&&!s.notes.includes(a.note)?[...s.notes,a.note]:s.notes,loot:a.loot?[...s.loot,a.loot]:s.loot};
 }
 if(typeof module!=='undefined')module.exports={fresh,places,actions,act};

@@ -57,6 +57,7 @@ function recordMemory(note,title,lines){
   clearNotice();
   $('noticeTitle').textContent=title;
   $('notice').hidden=false;
+  sound.fx('discovery');
   noticeTimer=setTimeout(clearNotice,3400);
 }
 
