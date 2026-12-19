@@ -12,16 +12,23 @@ const movementRate=.8;
 const stepTime=118/movementRate;
 const pressedDirections=new Map();
 let currentStep=null;
-try {
-  const saved=JSON.parse(localStorage.getItem(key));
-  if(saved && places[saved.place] && times[saved.phase] && saved.flags && Array.isArray(saved.notes) && Array.isArray(saved.loot)){
-    state=saved;
-    area=scenes[saved.area]?saved.area:scenes[saved.place]?saved.place:'town';
-    const candidate=saved.pos;
-    pos=Array.isArray(candidate)&&candidate.length===2&&candidate.every(Number.isInteger)&&!tileBlocked(area,...candidate,state)?candidate:
-      [...start[area]];
-  }
-} catch {}
+let accountSave=null;
+function readGuest(){
+  try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
+}
+function restoreJourney(saved){
+  state=fresh();area='inn';pos=[...start.inn];face='up';
+  try{
+    if(saved && places[saved.place] && times[saved.phase] && saved.flags && Array.isArray(saved.notes) && Array.isArray(saved.loot)){
+      state=saved;
+      area=scenes[saved.area]?saved.area:scenes[saved.place]?saved.place:'town';
+      const candidate=saved.pos;
+      pos=Array.isArray(candidate)&&candidate.length===2&&candidate.every(Number.isInteger)&&!tileBlocked(area,...candidate,state)?candidate:
+        [...start[area]];
+    }
+  }catch{state=fresh();area='inn';pos=[...start.inn];}
+}
+restoreJourney(readGuest());
 function button(label,onClick){
   const b=document.createElement('button');
   b.type='button';b.textContent=label;b.onclick=onClick;
@@ -30,7 +37,9 @@ function button(label,onClick){
 let saveTimer;
 function saveJourney(){
   clearTimeout(saveTimer);
-  try{localStorage.setItem(key,JSON.stringify({...state,area,pos}));}catch{}
+  const journey={...state,area,pos};
+  if(accountSave){accountSave(journey,unlocked);return;}
+  try{localStorage.setItem(key,JSON.stringify(journey));}catch{}
 }
 window.addEventListener('pagehide',()=>{if(!onTitle&&!cinematic)saveJourney();});
 function render(){
@@ -134,6 +143,7 @@ function showTitle(){
   $('location').textContent=areaName.town;$('phase').textContent='';
 
   $('newGame').focus({preventScroll:true});
+  window.dispatchEvent?.(new Event('ashford:title'));
 }
 function showGame(){
   $('quickBook').hidden=false;onTitle=false;sound.sync(state.phase);cancelAnimationFrame(coverFrame);$('pauseButton').hidden=false;
@@ -165,6 +175,7 @@ function rememberEnding(journey=state){
   const entry=endingEntry(journey);
   if(unlocked.some(item=>item.title===entry.title&&item.story===entry.story))return;
   unlocked.unshift(entry);
+  if(accountSave){saveJourney();return;}
   try{localStorage.setItem(endingKey,JSON.stringify(unlocked));}catch{}
 }
 function enter(o){
@@ -365,7 +376,7 @@ function requestInteraction(){
 $('interact').onclick=requestInteraction;
 const readKey=e=>e.key.length===1?e.key.toLowerCase():e.key;
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.ctrlKey||e.metaKey||e.altKey||$('accountDialog')?.open)return;
   const k=readKey(e), dir=keyMoves[k];
   if($('journal').open){bookKey(e,k);return;}
   if(k==='j'&&!onTitle&&(!cinematic||$('pause').open)){

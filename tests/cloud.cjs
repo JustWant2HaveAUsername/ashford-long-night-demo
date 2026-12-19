@@ -1,0 +1,108 @@
+// Browser regression for the production bundle. The network boundary is fake:
+// no real user is created, no email is sent, and no token reaches Supabase.
+const http=require('node:http'), fs=require('node:fs'), path=require('node:path');
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const server=http.createServer((req,res)=>{
+  const f=path.basename(req.url)==='/'?'index.html':path.basename(req.url)||'index.html';
+  if(!fs.existsSync('dist/'+f)||!fs.statSync('dist/'+f).isFile()){res.writeHead(404);res.end();return;}
+  const type={js:'text/javascript',html:'text/html',css:'text/css',png:'image/png',webp:'image/webp',webmanifest:'application/manifest+json'};
+  res.writeHead(200,{'Content-Type':type[f.split('.').pop()]||'application/octet-stream'});
+  res.end(fs.readFileSync('dist/'+f));
+});
+const db=new Map(),errors=[];
+const uid='00000000-0000-4000-8000-000000000001';
+const email='test@example.invalid';
+const user={id:uid,email,role:'authenticated',aud:'authenticated',user_metadata:{},app_metadata:{provider:'email'},created_at:new Date().toISOString()};
+const token=['{"alg":"HS256","typ":"JWT"}',JSON.stringify({sub:uid,exp:Math.floor(Date.now()/1000)+3600,role:user.role}),"local-test"].map(s=>Buffer.from(s).toString('base64url')).join('.');
+const mock=async route=>{
+  const r=route.request(),url=new URL(r.url()),method=r.method();
+  const reply=(status,body)=>route.fulfill({status,json:body,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,PATCH,OPTIONS'}});
+  if(method==='OPTIONS')return reply(200,{});
+  if(url.pathname.endsWith('/token'))return reply(200,{access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'fake',user});
+  if(url.pathname.endsWith('/logout'))return reply(200,{});
+  if(url.pathname.endsWith('/user')||url.pathname.endsWith('/signup'))return reply(200,user);
+  if(url.pathname.endsWith('/recover'))return reply(200,{});
+  assert.equal(url.pathname,'/rest/v1/ashford_saves');
+  assert.equal(r.headers().authorization,'Bearer '+token);
+  const row=db.get(uid);
+  if(method==='GET')return reply(200,row?[row]:[]);
+  const body=r.postDataJSON();
+  if(method==='POST'){
+    assert.equal(body.user_id,uid);
+    if(row)return reply(409,{code:'23505'});
+  }else{
+    assert.equal(method,'PATCH');
+    if('eq.'+row?.revision!==url.searchParams.get('revision'))return reply(200,[]);
+  }
+  const revision=(row?.revision||0)+1;
+  db.set(uid,{revision,payload:body.payload,updated_at:new Date().toISOString()});
+  return reply(200,[{revision}]);
+};
+(async()=>{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+server.address().port+'/';
+ const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
+ try{
+ async function device(size){
+   const p=await b.newPage({viewport:size,reducedMotion:'reduce'});
+   p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
+   await p.route('https://**/*',mock);
+   p.setDefaultTimeout(9000);
+   await p.goto(base);
+   await p.waitForSelector('#accountButton');
+   return p;
+ }
+ async function login(p){
+   await p.click('#accountButton');await p.fill('#authEmail',email);
+   await p.fill('#authPassword','local-only-fixture');await p.click('#authSubmit');
+   await p.waitForSelector('#signOut');
+ }
+ const synced=p=>p.waitForFunction(()=>document.getElementById('accountButton').textContent==='云端已同步');
+ const a=await device({width:1240,height:800});
+ await a.click('#accountButton');await a.click('#changeAuth');
+ await a.fill('#authEmail',email);await a.fill('#authPassword','register-fixture');
+ await a.click('#authSubmit');await a.getByText(/请在邮箱中确认/).waitFor();
+ await a.click('#forgot');await a.click('#authSubmit');await a.getByText(/重置链接/).waitFor();
+ await a.click('#closeAccount');
+ assert.equal(db.size,0);
+ await a.evaluate(()=>{state={...fresh(),begun:true,notes:['guest']};saveJourney();showTitle()});
+ await login(a);
+ await a.waitForSelector('#chooseLocal');
+ assert.equal(db.size,0);
+ await a.click('#chooseLocal');await synced(a);await a.click('#closeAccount');
+ assert.deepEqual(db.get(uid).payload.journey.notes,['guest']);
+ const second=await device({width:390,height:844});
+ await login(second);await synced(second);await second.click('#closeAccount');
+ assert.equal(await second.evaluate('state.notes[0]'),'guest');
+ await a.click('#continueGame');await a.evaluate("state.notes.push('A');saveJourney()");
+ await synced(a);
+ await second.click('#continueGame');
+ await second.evaluate("state.notes.push('B');saveJourney()");
+ await second.waitForFunction(()=>document.getElementById('accountButton').textContent.includes('冲突'));
+ assert.deepEqual(db.get(uid).payload.journey.notes,['guest','A']);
+ await second.keyboard.press('Escape');await second.click('#titleButton');
+ await second.waitForSelector('#chooseServer');await second.click('#chooseServer');
+ assert.deepEqual(await second.evaluate('state.notes'),['guest','A']);
+ await second.click('#closeAccount');await second.reload();await synced(second);
+ assert.deepEqual(await second.evaluate('state.notes'),['guest','A']);
+ await second.click('#continueGame');
+ await second.context().setOffline(true);
+ await second.evaluate("state.notes.push('offline');saveJourney()");
+ await second.context().setOffline(false);await synced(second);
+ assert.equal(db.get(uid).payload.journey.notes.at(-1),'offline');
+ await a.keyboard.press('Escape');await a.click('#titleButton');
+ await a.click('#accountButton');await a.click('#signOut');await a.waitForSelector('#authForm');
+ assert.deepEqual(await a.evaluate('state.notes'),['guest']);
+ await second.evaluate("state.phase=4;state.story='demo ending';rememberEnding();saveJourney()");
+ await synced(second);
+ assert.equal(db.get(uid).payload.endings.length,1);
+ assert.equal(db.get(uid).payload.journey.phase,4);
+ for(const [width,height] of [[390,844],[844,390],[320,568]]){
+   await a.setViewportSize({width,height});
+   assert(await a.evaluate("document.getElementById('accountDialog').scrollWidth<=document.getElementById('accountDialog').clientWidth+1"));
+ }
+ assert.deepEqual(errors,[]);
+ console.log('PASS guest import, two-device restore, write conflicts, retry, reload, guest isolation');
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

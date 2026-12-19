@@ -28,6 +28,10 @@
 <script defer src="./journal.js"></script>
 <script defer src="./ui.js"></script>
 <script defer src="./npc-control.js"></script>
+<!-- online-only -->
+<script defer src="./supabase.js"></script>
+<script defer src="./cloud.js"></script>
+<!-- /online-only -->
 </head>
 <body>
 <main class="game">
@@ -61,6 +65,9 @@
       <section id="credits" hidden aria-label="结局字幕"><div id="creditWindow"><p id="creditText"></p></div></section>
   </section>
   <section id="titleScreen" hidden>
+    <!-- online-only -->
+    <button id="accountButton" hidden>登录 · 云存档</button>
+    <!-- /online-only -->
     <canvas id="dusk" width="960" height="600" aria-hidden="true"></canvas>
     <div class="menu">
       <div class="seal"><img src="./icon-192.png" width="36" height="36" alt="">DEMO</div>
@@ -86,7 +93,11 @@
 <div class="volume">
   <label>音乐<input type="range" min="0" max="100" id="music"></label>
   <label>音效<input type="range" min="0" max="100" id="effects"></label>
-</div></dialog>
+</div>
+<!-- online-only -->
+<button id="pauseCloud" hidden></button>
+<!-- /online-only -->
+</dialog>
 <dialog id="journal" aria-labelledby="bookName">
   <div class="paper">
     <header><h2 id="bookName"></h2><button id="closeBook">合上</button></header>
@@ -108,4 +119,26 @@
     <footer id="bookFooter"><button id="prev">上一页</button><span id="folio"></span><button id="next">下一页</button></footer>
   </div>
 </dialog>
+<!-- online-only -->
+<dialog id="accountDialog" aria-labelledby="accountHeading">
+  <header><h2 id="accountHeading">旅行者账号</h2><button id="closeAccount">关闭</button></header>
+  <p id="accountWho"></p>
+  <form id="authForm">
+    <label id="emailRow">邮箱<input id="authEmail" type="email" required autocomplete="email" maxlength="254" placeholder="name@example.com"></label>
+    <label id="passwordRow">密码<input id="authPassword" type="password" required autocomplete="current-password" maxlength="128" minlength="6"></label>
+    <button class="primary" id="authSubmit">登录</button>
+    <div class="accountActions"><button type="button" id="changeAuth">注册账号</button><button type="button" id="forgot">忘记密码</button></div>
+  </form>
+  <section id="cloudAccount" hidden>
+    <div id="saveChoice" hidden>
+      <h3>选择要使用的进度</h3>
+      <button id="chooseServer"></button>
+      <button id="chooseLocal"></button>
+      <small id="choiceHint"></small>
+    </div>
+    <div class="accountActions"><button id="syncNow">立即同步</button><button id="signOut">退出账号</button></div>
+  </section>
+  <p id="accountMessage" role="status" aria-live="polite"></p>
+</dialog>
+<!-- /online-only -->
 </body></html>

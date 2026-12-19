@@ -184,3 +184,24 @@ dialog::backdrop{background:#060912ac}
   #pause h2{grid-column:1/-1}
   .volume{border:0;margin:0;padding:0}
 }
+
+/* Account controls are only mounted on the hosted edition. */
+#accountButton{position:absolute;right:max(16px,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));background:#111926ed;color:var(--gold);font-size:.94rem;letter-spacing:.05em}
+#pauseCloud{width:100%;margin-top:.6rem;grid-column:1/-1;font-size:.88rem;color:var(--gold)}
+#accountDialog{width:min(25rem,92vw);background:linear-gradient(145deg,#232d3a,#121823);color:#f4e7cd}
+#accountDialog header,.accountActions{display:flex;gap:.65rem;align-items:center;justify-content:space-between}
+#accountDialog header{padding-bottom:.8rem;border-bottom:1px solid #8f7855}
+#accountHeading{font-size:1.25rem;letter-spacing:.12em;color:var(--gold)}
+#accountDialog button{font-size:.95rem;padding:.45rem .82rem}
+#accountDialog label{display:block;margin-top:.7rem;color:var(--gold)}
+#authForm input{display:block;width:100%;margin-top:.2rem;padding:.6rem .8rem;color:#fbf1dc;background:#0f1721;border:1px solid #897557;font:16px/1.4 system-ui;user-select:text}
+#authForm input:focus{outline:2px solid var(--gold)}
+#accountDialog .primary{width:100%;margin-top:1rem;background:#e9c687;color:#262023;font-weight:bold;letter-spacing:.12em}
+#accountDialog .accountActions{margin-top:.9rem}
+#accountDialog p,#saveChoice small{display:block;margin-top:.8rem;color:#e0c89b;font-size:.91rem;overflow-wrap:anywhere}
+#accountDialog p:empty{display:none}
+#saveChoice{padding-top:.85rem}
+#saveChoice h3{font-size:1.05rem}
+#saveChoice button{display:block;white-space:pre-line;text-align:left;width:100%;margin-top:.6rem;color:var(--gold)}
+#accountButton[data-warn=true],#pauseCloud[data-warn=true],#accountMessage[data-warn=true]{color:#ffd49f;border-color:#f89452}
+@media(max-height:480px){#accountDialog{padding:.8rem 1rem}#accountButton{top:8px;right:12px;padding:.4rem .65rem}}
