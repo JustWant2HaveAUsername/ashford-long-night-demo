@@ -150,10 +150,18 @@ function showGame(){
   $('titleScreen').hidden=true;$('tools').hidden=false;$('controls').hidden=false;
 }
 async function begin(){
-  clearNotice();stopInput();sceneVersion++;
+  clearNotice();stopInput();clearTimeout(saveTimer);
+  const version=++sceneVersion;
+  if(playingScene){
+    const finished=playingScene.finished;
+    skipScene();
+    await finished;
+  }
+  open=false;endDialogue();
   state=fresh();area='inn';pos=[...start.inn];face='up';final=false;
   showGame();
   await runCutscene(opening);
+  if(sceneVersion!==version)return;
   state.begun=true;
   render();
 }
@@ -230,13 +238,14 @@ function objectLine(o,room,phase){
 }
 async function perform(o,id,first=objectLine(o,area,state.phase)){
   if(cinematic)return;
-  const previous=state.phase;
+  const previous=state.phase,version=sceneVersion;
   sound.fx(id==='return'?'cub':id==='night'?'door':'touch');
   if(id==='scout')await runCutscene(strangerAtInn);
   if(id==='ledger')await runCutscene(strangerEscapes);
   if(id==='alarm')await runCutscene(attackOnTown);
   if(id==='evacuate')await runCutscene(rescueOpening);
   if(id==='fight')await runCutscene(eliteDuel);
+  if(version!==sceneVersion)return;
   const before=state;
   state=act({...state,place:o.place},id);
   const result=actionLine(o,id,state);
@@ -248,7 +257,7 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
   if(state.phase===4){
     rememberEnding();
     await runCutscene(()=>roadCredits(state.story));
-    showTitle();
+    if(version===sceneVersion)showTitle();
     return;
   }
   if(previous!==state.phase&&state.phase>=2){
@@ -320,6 +329,7 @@ function releaseDirection(key){
   }
 }
 function stopHold(){
+  for(const b of document.querySelectorAll('.pad .pressed'))b.classList.remove('pressed');
   pressedDirections.clear();
   heldKey=null;
   if(pending?.repeat)pending=null;
@@ -365,9 +375,13 @@ for(const b of document.querySelectorAll('[data-move]')){
   b.onpointerdown=e=>{
     if(open||onTitle||cinematic||reaching||pauseStart!==null)return;
     e.preventDefault();b.setPointerCapture(e.pointerId);
+    b.classList.add('pressed');
     pushDirection(key);
   };
-  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>releaseDirection(key);
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{
+    b.classList.remove('pressed');
+    releaseDirection(key);
+  };
 }
 function requestInteraction(){
   stopHold();
@@ -376,8 +390,19 @@ function requestInteraction(){
 $('interact').onclick=requestInteraction;
 const readKey=e=>e.key.length===1?e.key.toLowerCase():e.key;
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey||$('accountDialog')?.open)return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=readKey(e), dir=keyMoves[k];
+  if($('confirmBox').open){
+    if(dir||['e','Enter',' ','Escape'].includes(k)){
+      e.preventDefault();
+      if(e.repeat)return;
+      if(dir)$(dir==='left'||dir==='up'?'confirmCancel':'confirmAccept').focus();
+      else if(k==='Escape')$('confirmBox').close('cancel');
+      else (document.activeElement===$('confirmAccept')?$('confirmAccept'):$('confirmCancel')).click();
+    }
+    return;
+  }
+  if($('accountDialog')?.open)return;
   if($('journal').open){bookKey(e,k);return;}
   if(k==='j'&&!onTitle&&(!cinematic||$('pause').open)){
     e.preventDefault();if(!e.repeat)openBook(false);return;
@@ -449,16 +474,35 @@ $('titleButton').onclick=()=>{
   if(cinematic||moving||reaching){location.reload();return;}
   resumeGame();showTitle();
 };
-$('newGame').onclick=()=>{if(!hasJourney()||confirm('从头开始这一晚？'))void begin();};
+function askInGame(title,detail,accept){
+  const box=$('confirmBox');
+  if(box.open)return Promise.resolve(false);
+  stopInput();
+  $('confirmTitle').textContent=title;
+  $('confirmDetail').textContent=detail;
+  $('confirmAccept').textContent=accept;
+  box.returnValue='cancel';
+  sound.fx('page');
+  return new Promise(resolve=>{
+    box.onclose=()=>{
+      box.onclose=null;
+      sound.fx('touch');
+      resolve(box.returnValue==='accept');
+    };
+    box.showModal();
+    $('confirmCancel').focus({preventScroll:true});
+  });
+}
+async function restartNight(){
+  const journey=state;
+  if(!await askInGame('重新开始这一晚？','你将回到初入灰渡镇的傍晚。\n当前进度将重置，已解锁结局保留。','重新开始'))return;
+  // A different cloud save may have been loaded while the prompt was open.
+  if(state!==journey||$('accountDialog')?.open)return;
+  if($('pause').open)resumeGame();
+  await begin();
+}
+$('newGame').onclick=()=>hasJourney()?restartNight():begin();
 $('continueGame').onclick=()=>{showGame();render();canvas.focus({preventScroll:true});};
-$('reset').onclick=()=>{
-  if(!confirm('重新开始这一晚？'))return;
-  if(cinematic||moving||reaching){
-    sessionStorage.setItem('ashford-restart','1');location.reload();return;
-  }
-  resumeGame();void begin();
-};
+$('reset').onclick=restartNight;
 if(state.phase===4)rememberEnding();
-let restart=false;
-try{restart=sessionStorage.getItem('ashford-restart')==='1';sessionStorage.removeItem('ashford-restart');}catch{}
-if(restart)void begin();else showTitle();
+showTitle();

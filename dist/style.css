@@ -69,6 +69,23 @@ main:has(.scene-dialog:not([hidden])) #controls{visibility:hidden}
 #dayCard,#credits{z-index:4}
 dialog{color:inherit;padding:1.5rem;border:2px solid #bb995d;background:#171d24;box-shadow:0 0 0 5px #151113,0 0 0 6px #786240;max-height:90dvh;max-width:92vw}
 dialog::backdrop{background:#060912ac}
+#confirmBox{width:min(25rem,90vw);padding:0;background:#171d24;color:var(--paper);text-align:center}
+#confirmBox::backdrop{background:#070812ba}
+.nightStrip{display:block;width:100%;height:auto}
+#confirmTitle{margin:.55rem 0 .45rem;color:var(--gold);font-size:clamp(1.15rem,4.6vw,1.38rem);letter-spacing:.09em;text-shadow:0 2px #000}
+#confirmDetail{white-space:pre-line;font-size:clamp(.875rem,4.3vw,.96rem);line-height:1.75;padding:0 .85rem;color:#e2d6bd}
+#confirmBox form{display:grid;grid-template-columns:1fr 1fr;gap:.85rem;margin:1.15rem 1.25rem 1.3rem}
+#confirmBox button{min-height:44px;padding:.45rem;font-weight:bold;letter-spacing:.07em;color:#efcf98;background:#222c39;box-shadow:inset 0 0 0 2px #18202b,0 3px #0b1019}
+#confirmBox #confirmAccept{color:#342518;background:#e8c388;border-color:#ffdc99;box-shadow:inset 0 0 0 2px #ae804c,0 3px #0b1019}
+#confirmBox button:focus-visible{outline:2px solid #ffe3a1;outline-offset:3px}
+#confirmBox button:active{transform:translateY(2px);filter:brightness(.84)}
+#confirmBox button,#pause button,#titleScreen button{-webkit-tap-highlight-color:transparent}
+#pause button:active,#titleScreen button:active{color:#ffde99;background:#93682f66}
+@media(max-height:360px){
+  #confirmBox{width:min(22rem,90vw)}
+  #confirmBox form{margin:.65rem 1.1rem .9rem}
+  #confirmTitle{margin:.1rem 0}
+}
 #pause h2{text-align:center;color:var(--gold);letter-spacing:.28em;margin-bottom:1rem}
 #journal{width:min(38rem,92vw);padding:9px;background:#613d2d;border-color:#321f20}
 .paper{display:flex;flex-direction:column;height:min(76dvh,43rem);padding:clamp(.8rem,3vw,2rem);color:#442c24;background:linear-gradient(90deg,#95603955,transparent 6%,transparent 97%,#78452436),repeating-linear-gradient(#e7d3a7 0 29px,#dac59d 29px 30px);border:2px solid #aa8754;box-shadow:3px 3px #a18660}
@@ -133,11 +150,32 @@ dialog::backdrop{background:#060912ac}
 }
 @media(pointer:coarse),(max-width:760px){
   #controls small,kbd{display:none}
-  #controls{justify-content:space-between;padding:0 var(--safe);align-items:flex-end}
-  .pad{display:grid;grid-template-columns:repeat(3,var(--key));grid-template-rows:repeat(3,var(--key));--key:clamp(40px,7dvh,62px);touch-action:none}
-  .pad button{padding:0;background:#16212bcc;touch-action:none}
-  .pad button:active,#interact:active{background:#86613a}
-  [data-move=up]{grid-area:1/2}[data-move=left]{grid-area:2/1}[data-move=right]{grid-area:2/3}[data-move=down]{grid-area:3/2}
+  #controls{--key:clamp(44px,7dvh,62px);justify-content:space-between;align-items:flex-end;padding:0 max(14px,env(safe-area-inset-right)) 0 var(--safe)}
+  .pad{display:grid;grid-template:repeat(3,var(--key))/repeat(3,var(--key));touch-action:none;filter:drop-shadow(0 2px 1px #080d17aa)}
+  .pad:before,.pad:after{content:"";grid-area:2/2;place-self:center;pointer-events:none}
+  .pad:before{width:100%;height:100%;background:#111c29d9;box-shadow:inset 0 0 0 2px #302e33}
+  .pad:after{width:20%;aspect-ratio:1;transform:rotate(45deg);border:2px solid #c09b63;background:#614733;box-shadow:0 0 0 3px #111923,0 0 0 4px #776149}
+  .pad button{
+    appearance:none;display:grid;place-items:center;touch-action:none;padding:0;-webkit-tap-highlight-color:transparent;
+    background:linear-gradient(#263342ec 0 48%,#172230ed 48%);color:#ffe4a9;
+    border:2px solid #10141f;border-radius:0;box-shadow:inset 0 0 0 1px #bc9963,inset 0 3px #615242,inset 0 -4px #101721;
+    clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px)
+  }
+  /* One stepped arrow silhouette rotated in quarter turns, independent of system fonts. */
+  .pad button:before{
+    content:"";width:clamp(22px,3.5dvh,30px);aspect-ratio:1;transform:rotate(var(--turn));pointer-events:none;
+    background:linear-gradient(90deg,currentColor 0 50%,#d5a769 50%);
+    clip-path:polygon(40% 0,60% 0,60% 10%,70% 10%,70% 20%,80% 20%,80% 30%,90% 30%,90% 40%,100% 40%,100% 60%,70% 60%,70% 90%,30% 90%,30% 60%,0 60%,0 40%,10% 40%,10% 30%,20% 30%,20% 20%,30% 20%,30% 10%,40% 10%)
+  }
+  .pad button:hover:enabled{outline:none}
+  .pad button:focus-visible{outline:2px solid #ffdb8c;outline-offset:-5px}
+  .pad button:active,.pad button.pressed{background:#835635;color:#fff4d0;box-shadow:inset 0 0 0 2px #ffd890,inset 0 4px #523427}
+  .pad button.pressed:before{background:#fff2cb}
+  #interact:active{background:#86613a}
+  [data-move=up]{grid-area:1/2;--turn:0deg}
+  [data-move=left]{grid-area:2/1;--turn:-90deg}
+  [data-move=right]{grid-area:2/3;--turn:90deg}
+  [data-move=down]{grid-area:3/2;--turn:180deg}
   #interact{width:4.5rem;height:4.5rem;border-radius:50%;margin:0 1rem 1rem 0}
   #hint{font-size:.88rem;position:absolute;left:50%;transform:translateX(-50%);bottom:0;max-width:42vw}
   .status{font-size:.85rem}
@@ -149,7 +187,7 @@ dialog::backdrop{background:#060912ac}
   h1{font-size:clamp(2rem,9vw,5rem);white-space:nowrap}
   h1 span{display:inline;margin-left:.4em;letter-spacing:.08em;font-size:.9em}
   nav button{text-align:center;padding:.5em 1em}
-  #hint{bottom:calc(3 * clamp(40px,7dvh,62px) + 8px);max-width:92vw;width:max-content}
+  #hint{bottom:calc(3 * var(--key,0px) + 8px);max-width:92vw;width:max-content}
 }
 @media(max-height:520px){
   .menu{gap:2vh}h1{font-size:10vh}nav button{padding:.3em 1.5em}

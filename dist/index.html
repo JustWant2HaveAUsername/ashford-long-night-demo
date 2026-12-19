@@ -77,15 +77,47 @@
   </section>
   <div id="controls" hidden>
     <div class="pad" aria-label="方向控制">
-      <button data-move="up" aria-label="向上">▲</button>
-      <button data-move="left" aria-label="向左">◀</button>
-      <button data-move="down" aria-label="向下">▼</button>
-      <button data-move="right" aria-label="向右">▶</button>
+      <button data-move="up" aria-label="向上"></button>
+      <button data-move="left" aria-label="向左"></button>
+      <button data-move="down" aria-label="向下"></button>
+      <button data-move="right" aria-label="向右"></button>
     </div>
     <p id="hint"></p><button id="interact" disabled>交互 <kbd>E</kbd></button>
     <small>WASD / 方向键 移动</small>
   </div>
 </main>
+<dialog id="confirmBox" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmDetail">
+  <svg class="nightStrip" aria-hidden="true" viewBox="0 0 192 36" shape-rendering="crispEdges">
+    <defs>
+      <linearGradient id="twilight" x2="0" y2="1">
+        <stop stop-color="#19213a"/><stop offset=".58" stop-color="#5d435c"/><stop offset="1" stop-color="#c07856"/>
+      </linearGradient>
+      <path id="fir" d="M-1 0H1V3H2V5H3V7H2V8H3V10H4V12H3V13H4V15H5V17H1V20H-1V17H-5V15H-4V13H-3V12H-4V10H-3V8H-2V7H-3V5H-2V3H-1Z"/>
+    </defs>
+    <path fill="url(#twilight)" d="M0 0H192V36H0Z"/>
+    <path fill="#ffe6ab" d="M12 9h1v1h-1zM36 5h1v1h-1zM63 13h1v1h-1zM78 6h1v1h-1zM116 11h1v1h-1zM147 5h1v1h-1zM176 11h1v1h-1zM49 8h1v1h1v1h-1v1h-1v-1h-1V9h1zM131 6h1v1h1v1h-1v1h-1V8h-1V7h1z"/>
+    <path fill="#f7d591" d="M93 5H99V6H101V7H102V8H103V10H104V16H103V18H102V19H101V20H99V21H93V20H91V19H90V18H89V16H88V10H89V8H90V7H91V6H93Z"/>
+    <path fill="#ffe9b1" d="M93 6H98V7H100V8H101V10H102V14H101V16H100V17H98V18H92V17H90V15H89V10H90V8H91V7H93Z"/>
+    <path fill="#b77a78" d="M21 15h17v1H21zM55 18h17v1H55zM102 16h10v1h-10zM123 20h22v1h-22zM161 13h15v1h-15z"/>
+    <path fill="#44334e" d="M0 21L27 16L41 23L66 19L92 28L112 20L127 24L158 14L192 21V36H0Z"/>
+    <path fill="#2a263d" d="M0 21L21 29L42 24L68 29L79 24L105 30L128 25L139 27L164 20L192 29V36H0Z"/>
+    <g fill="#171d24">
+      <path d="M0 23L29 27L52 32L71 30L88 32H113L132 29L153 31L177 24L192 23V36H0Z"/>
+      <use href="#fir" x="3" y="7"/><use href="#fir" x="12" y="14"/><use href="#fir" x="23" y="9"/>
+      <use href="#fir" x="31" y="15"/><use href="#fir" x="41" y="18"/><use href="#fir" x="61" y="17"/>
+      <use href="#fir" x="125" y="17"/><use href="#fir" x="144" y="14"/><use href="#fir" x="154" y="19"/>
+      <use href="#fir" x="166" y="9"/><use href="#fir" x="174" y="16"/><use href="#fir" x="185" y="6"/><use href="#fir" x="191" y="13"/>
+      <path d="M72 32V28L77 24L82 28V32ZM84 33V26H83L87 21L91 26H90V33ZM93 33V24H92L96 16L100 24H99V33ZM99 33V28L103 24L107 28V33ZM109 32V26L114 21L119 26V32Z"/>
+    </g>
+    <path fill="#ffbc64" d="M76 28h2v2h-2zM86 27h1v2h-1zM95 24h2v3h-2zM102 28h2v2h-2zM112 26h1v2h-1zM115 26h1v2h-1z"/>
+  </svg>
+  <h2 id="confirmTitle"></h2>
+  <p id="confirmDetail"></p>
+  <form method="dialog">
+    <button id="confirmCancel" value="cancel" autofocus>取消</button>
+    <button id="confirmAccept" value="accept"></button>
+  </form>
+</dialog>
 <dialog id="pause"><h2>暂停</h2><nav>
   <button id="resume">继续游戏</button><button id="journalButton">见闻簿 <kbd>J</kbd> <span id="count"></span></button>
   <button id="titleButton">返回标题</button><button id="reset">重新开始</button>

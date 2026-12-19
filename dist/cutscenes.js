@@ -123,7 +123,9 @@ function line(role,text,other){
   return sceneWait(resolve=>{lineAdvance=resolve;});
 }
 async function runCutscene(sequence,{preview=false}={}){
-  playingScene={waits:new Set()};
+  let finish;
+  const version=sceneVersion;
+  playingScene={waits:new Set(),finished:new Promise(resolve=>{finish=resolve;})};
   $('skipScene').hidden=false;$('quickBook').hidden=true;
   clearNotice();
   stopInput();
@@ -136,8 +138,11 @@ async function runCutscene(sequence,{preview=false}={}){
     $('skipScene').hidden=true;$('quickBook').hidden=false;
     shot=null;cinematic=false;open=false;lineAdvance=null;
     endDialogue();$('tools').hidden=false;$('controls').hidden=false;
-    if(!preview)render();
-    canvas.focus({preventScroll:true});
+    finish();
+    if(version===sceneVersion){
+      if(!preview)render();
+      canvas.focus({preventScroll:true});
+    }
   }
 }
 async function opening(){

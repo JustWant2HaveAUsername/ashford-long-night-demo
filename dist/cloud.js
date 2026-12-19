@@ -116,7 +116,9 @@ $('closeAccount').onclick=()=>dialog.close();
   }
   $('signOut').onclick=async()=>{
     if(!player)return;
-    if(player.dirty&&!confirm('还有进度未同步。退出后将保存在本机该账号下，确定退出吗？'))return;
+    const current=player;
+    if(player.dirty&&!await askInGame('退出账号？','还有进度未同步。\n退出后，进度会保留在本机的当前账号下。','退出账号'))return;
+    if(current!==player)return;
     const {error}=await client.auth.signOut({scope:'local'});
     if(error)say('退出失败，请检查网络。',true);
   };

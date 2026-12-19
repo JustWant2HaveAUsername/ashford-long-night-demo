@@ -130,9 +130,10 @@ function showEnding(item){
   $('page').scrollTop=0;
   $('replay').hidden=!item;
   $('replay').onclick=async()=>{
+    const version=sceneVersion;
     $('journal').close();showGame();
     await runCutscene(()=>roadCredits(item.story),{preview:true});
-    showTitle();openBook(true,bookIndex);
+    if(version===sceneVersion){showTitle();openBook(true,bookIndex);}
   };
 }
 function recall(entry,position){
