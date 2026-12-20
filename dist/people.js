@@ -27,20 +27,28 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
   if(!wardrobe[role])role='hero';
   const [cloth,hair,cape,accent,height]=wardrobe[role];
   const is=(...ids)=>ids.includes(role);
-  const back=face==='up',side=face==='left'||face==='right';
+  const [vx,vy]=directions[face]??directions.down;
+  const back=vy<0,side=!vy,diagonal=!!(vx&&vy);
+  // Paint a three-quarter pose facing right, then mirror the completed
+  // figure for the left views. The near arm and leg swap sides on a rear view.
+  const near=back?1:-1,turn=diagonal?near:0;
   const heavy=is('mayor','barkeep','cobbler','guard'),skirt=is('dyer','gardener','keeper','villager');
   const apron=is('keeper','dyer','barkeep','patron','potter','cobbler');
   const military=is('guard','hunter','ron'),cloak=is('hero','stranger','veteran','mayor','carver','refugee','witness','villager');
   const reach=gesture?.role===role?gesture.amount:gesture?.reply===role?gesture.response:0;
   const stride=[0,7,12,8,0,-7,-12,-8][step%8],rise=Math.abs(stride)>>2;
   const shadow=shade(cloth,-34),hi=shade(cloth,45),skin='#e9a270',flesh='#a45642';
-  const width=(side?8:11)+(heavy?2:0);
+  const width=(side?8:diagonal?9:11)+(heavy?2:0);
   const locks=shade(hair,-34),hairLight=shade(hair,49);
   // Legs follow opposing arcs. Each boot remains planted through its support phase.
   function leg(s){
-    const hip=side?0:s*5,knee=hip+(side?Math.round(s*stride*.48)+2:s);
-    const foot=side?s*stride+s*3:s*7,sole=side?-Math.max(0,s*stride-4):Math.round(s*stride/3)-1;
-    const far=side&&s<0,k=-23-rise;
+    const swing=s*stride;
+    const hip=side?0:diagonal?s*near*4:s*5;
+    const knee=hip+(side?Math.round(swing*.48)+2:diagonal?Math.round(swing*.34)+2:s);
+    const foot=side?swing+s*3:diagonal?s*near*5+Math.round(swing*.71):s*7;
+    const sole=side?-Math.max(0,swing-4):diagonal?
+      s*2-2+Math.round(vy*swing*.32)-Math.max(0,-swing-8):Math.round(swing/3)-1;
+    const far=(side||diagonal)&&s<0,k=-23-rise-(far?2:0);
     poly(dark,hip-6,-50,hip+6,-50,knee+5,k,foot+4,sole-3,foot-5,sole,knee-5,k);
     poly(far?'#282337':'#464055',hip-4,-49,hip+4,-48,knee+3,k,knee-4,k);
     if(!far)poly('#76647a',hip-4,-43,hip,-33,knee-2,k,knee-3,k-2);
@@ -48,14 +56,26 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
     stroke(far?'#65433a':'#be7349',1,knee-3,k+2,foot-3,sole-6);
     rim(knee-5,k-1,10,5,far?'#54313a':'#8b4d38',far?'#99533a':gold);
     for(let j=0;j<3;j++)box(Math.round(.4*knee+.6*foot)-3,sole-8-j*3,5,1,'#321f2c');
-    const toe=foot+(side?10:s>0?7:4);
-    poly(dark,foot-5,sole-6,foot+3,sole-6,toe,sole-3,toe,sole+1,foot-(s<0&&!side?8:5),sole+1);
+    const toe=foot+(side?10:diagonal?8:s>0?7:4);
+    poly(dark,foot-5,sole-6,foot+3,sole-6,toe,sole-3,toe,sole+1,foot-(s<0&&!vx?8:5),sole+1);
     stroke(far?'#513039':'#935038',2,foot-3,sole-5,foot+2,sole-5,toe-3,sole-3);
     box(foot-2,sole-5,4,1,'#e2a367');
   }
   function mantle(){
     const length=is('hero','stranger','mayor')?56:is('villager','refugee')?28:41;
-    const offset=side?-9-Math.round(stride/3):Math.round(stride/4),d=length-76;
+    const offset=side?-9-Math.round(stride/3):diagonal?-7-Math.round(stride/4):Math.round(stride/4),d=length-76;
+    if(diagonal){
+      const end=offset-16;
+      poly(dark,-11,-78,9,-76,8,d-3,offset+10,d+3,offset-5,d,end-4,d+3,end,d-12,-15,-55);
+      poly(shade(cape,-25),-9,-76,7,-75,6,d-4,offset+10,d+1,offset-4,d-3,end-1,d+1,end+3,d-12);
+      for(const a of [-13,-5,3,9]){
+        const x=a+offset;
+        poly(cape,Math.floor(a*.61),-72,x-4,d-3,x+4,d-6);
+        stroke(shade(cape,42),1,Math.floor(a*.65),-66,x-2,d-6);
+      }
+      stroke(accent,2,end,d-3,offset-6,d-6,offset+8,d-2,6,d-7);
+      return;
+    }
     poly(dark,-12,-78,11,-79,14,-60,offset+19,d-1,offset+7,d+4,offset-6,d+1,offset-21,d+6,-15,-53);
     poly(shade(cape,-24),-10,-77,10,-76,offset+17,d-2,offset+6,d+1,offset-4,d-2,offset-19,d+3);
     for(const a of [-13,-4,6,13]){
@@ -65,13 +85,16 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
     stroke(accent,1,offset-18,d,offset-5,d-5,offset+6,d-2,offset+16,d-5);
   }
   function arm(s){
-    const active=reach&&s>0,shoulder=side?0:s*width;
-    const end=shoulder+(active?Math.round(reach*(side?28:5)):side?-s*stride:s*4);
-    const joint=shoulder+Math.round((end-shoulder)/2)+(side?-3:s*3);
-    const y=-44+(active?-Math.round(reach*(side?21:back?30:-6)):Math.round(s*stride*.4));
+    const active=reach&&s>0,shoulder=side?0:diagonal?s*near*width:s*width;
+    const swing=diagonal?s*(near*3-Math.round(stride*.68)):side?-s*stride:s*4;
+    const reachX=diagonal?23-shoulder:side?28:5;
+    const end=shoulder+(active?Math.round(reach*reachX):swing);
+    const joint=shoulder+Math.round((end-shoulder)/2)+(side?-3:diagonal?s*near*2:s*3);
+    const y=-44+(active?-Math.round(reach*(diagonal?(back?30:7):side?21:back?30:-6)):
+      diagonal?s*3-Math.round(vy*s*stride*.35):Math.round(s*stride*.4));
     const mid=-59+(active?Math.round((y+44)*.43):0);
     const sleeve=apron&&!skirt?'#d0a378':is('hunter','scribe')?'#cfaf8c':cloth;
-    const armColor=side&&s<0?shade(sleeve,-25):sleeve;
+    const armColor=vx&&s<0?shade(sleeve,-31):sleeve;
     stroke(dark,9,shoulder-4,-78,joint-4,mid-4,end-4,y-5);
     stroke(armColor,7,shoulder-3,-76,joint-3,mid-3);
     stroke(shade(armColor,43),2,shoulder-3,-74,joint-3,mid-3);
@@ -104,13 +127,18 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
       if(side){
         poly('#ffcb96',4,-88,9,-83,4,-82);box(-4,-85,3,4,skin);
       }
-      for(const i of side?[3]:[-4,2]){
+      if(diagonal){
+        poly(locks,-8,-89,-1,-88,-3,-80,-7,-82);
+        box(-5,-85,3,4,flesh);box(-4,-85,2,2,skin);
+        poly('#ffcb96',4,-86,8,-82,4,-82);
+      }
+      for(const i of side?[3]:diagonal?[-1,4]:[-4,2]){
         box(i,-86,3,1,locks);box(i,-84,3,1,ivory);box(i+1,-85,2,2,dark);
         if(role==='scribe'){ellipse(i+1,-84,3,3,gold);ellipse(i+1,-84,2,2,'#745353');box(i,-85,2,1,ivory);}
       }
-      box(side?5:0,-83,1,2,'#ffd699');box(side?4:0,-81,3,1,'#9a4532');
+      box(side?5:diagonal?3:0,-83,1,2,'#ffd699');box(side?4:diagonal?2:0,-81,3,1,'#9a4532');
       if(is('mayor','barkeep','patron','ferryman','veteran','cobbler','witness')){
-        const cx=side?3:0;
+        const cx=side?3:diagonal?2:0;
         poly(locks,cx-7,-84,cx,-80,cx+6,-83,cx+4,-77,cx,-75,cx-6,-78);
         stroke(hair,2,cx-5,-81,cx,-82,cx+4,-81);box(cx-3,-79,4,2,hairLight);
       }
@@ -124,10 +152,18 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
     }else{
       ellipse(0,-91,6,5,skin);box(-3,-95,5,2,'#ffc78e');
     }
+    if(diagonal&&back){
+      // A thin cheek and ear show past the swept hair on the far edge.
+      poly(flesh,4,-89,7,-87,8,-83,6,-80,3,-81);
+      box(5,-85,2,3,skin);stroke(hairLight,1,-6,-88,-1,-84,1,-86);
+      if(!is('barkeep','cobbler'))poly(hair,-7,-89,-4,-84,3,-87,2,-81,-4,-80);
+    }
     if(role==='guard'){
       ellipse(0,-91,9,9,dark);ellipse(0,-90,8,8,'#6e7080');
       box(-11,-90,23,4,dark);box(-10,-90,21,1,gold);box(-2,-99,2,9,'#e5bd88');box(-6,-95,3,3,'#e7e5dd');
-      if(!back)box(-4,-86,10,4,dark);for(const a of [-9,6])rim(a,-87,4,11,iron);
+      if(!back)box(diagonal?-1:-4,-86,10,4,dark);
+      for(const a of diagonal?[-7,8]:[-9,6])rim(a,-87,4,11,iron);
+      if(diagonal)stroke(gold,1,-5,-97,-1,-94,1,-91);
     }
     if(is('mayor','scribe','ferryman')){
       ellipse(-2,-94,11,6,dark);ellipse(-2,-95,10,5,cape);
@@ -142,19 +178,22 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
       poly(dark,-12,-78,-11,-94,0,-101,10,-94,12,-79,6,-82,4,-91,-5,-88,-6,-78);
       poly(c,-11,-80,-10,-93,0,-99,9,-94,10,-81,6,-87,4,-93,-7,-87,-7,-79);
       stroke(shade(c,49),2,-9,-92,-1,-98,5,-96);
-      if(back)poly(c,-8,-90,8,-93,9,-79,0,-74,-8,-80);
+      if(back){
+        poly(c,-8,-90,8,-93,diagonal?4:9,-79,0,-74,-8,-80);
+        if(diagonal)stroke(shade(c,35),1,-8,-92,-6,-83,0,-77);
+      }
       else if(role==='stranger')box(-5,-88,11,5,'#2414289c');
     }
     if(role==='witness'){stroke('#dbb78f',4,-8,-89,5,-92);box(-4,-90,4,3,'#a02930');}
   }
   at(Math.round(x*4)+32,Math.round(y*4)+58,()=>{
     ellipse(1,-1,20,5,'#100f23a1');
-    if(face==='left')ink.scale(-1,1);
+    if(vx<0)ink.scale(-1,1);
     // Scale around the planted feet so shorter villagers keep the same ground contact.
     ink.scale(1,height/100);
     if(cloak&&!back)at(0,-rise,mantle);
     leg(-1);leg(1);ink.translate(0,-rise);
-    if(side)arm(-1);
+    if(vx)at(0,diagonal?-3:0,()=>arm(-1));
     const hem=skirt?-7:role==='mayor'?-17:-38;
     poly(dark,-width,-78,0,-83,width,-78,width-1,-59,width+5,hem,0,hem+2,-width-5,hem,-width+1,-59);
     poly(shadow,-width+1,-76,width-1,-76,width-3,-59,width+3,hem-2,-width-3,hem-2,-width+3,-59);
@@ -162,6 +201,14 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
     for(const a of [-7,-2,4])poly(hi,a,-54,a-4,hem-3,a-2,hem-3);
     stroke(accent,1,-width-2,hem-4,2,hem-3,width+2,hem-5);
     box(-3,-83,7,9,flesh);
+    if(diagonal){
+      // The centre seam and buckle follow the turned ribcage, while the
+      // shoulder nearest the viewer comes forward over the strap.
+      poly(shadow,turn*width,-76,turn*2,-73,turn*4,-56,turn*(width+2),hem-3);
+      stroke(hi,1,-turn*(width-2),-72,-turn*(width-4),-60,-turn*(width+1),hem-5);
+    }
+    ink.save();
+    if(diagonal){ink.translate(-turn*4,0);ink.scale(.8,1);}
     if(apron&&!back){
       const c=cape;
       poly(c,-8,-73,8,-73,7,-57,12,hem-4,-11,hem-4,-7,-57);
@@ -175,50 +222,56 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
       stroke('#341e2b',5,-width,-78,6,-58);stroke('#b27648',2,-width,-77,8,-56);
       if(role==='ron')stroke(gold,2,-7,-71,0,-64,8,-71);
     }
+    ink.restore();
     rim(1-width,-57,width*2-1,6,'#442431','#b26b42');
-    rim(-2,-57,6,6,'#a65e39',ivory);box(0,-55,3,2,dark);
+    if(!back){rim(-2-turn*4,-57,6,6,'#a65e39',ivory);box(-turn*4,-55,3,2,dark);}
     if(is('hero','ron','hunter','guard','veteran')){
       stroke(dark,5,-9,-54,-18,-18);stroke('#83453c',2,-8,-54,-17,-18);
       stroke(gold,2,-16,-20,-13,-19);stroke(gold,2,-13,-55,-2,-52);stroke('#c3c6d0',3,-8,-55,-6,-66);
     }
-    if(!side)arm(-1);
+    if(!vx)arm(-1);
     if(cloak&&back)mantle();
     if(cloak){
       stroke(shade(cape,-26),6,-14,-77,-3,-72,9,-78);
       stroke(shade(cape,40),2,-13,-76,0,-72,11,-77);
     }
-    if(role==='mayor')for(let i=-9;i<=9;i+=3)ellipse(i,-64-Math.round(i*i/8),1,2,gold);
+    if(role==='mayor'&&!back)for(let i=-9;i<=9;i+=3)ellipse(i-turn*3,-64-Math.round(i*i/8),1,2,gold);
     if(is('hero','witness','veteran','stranger')){
-      if(side||back)poly(accent,-8,-80,-19,-73,-29,-64+rise,-21,-65,-23,-60+rise,-9,-68);
+      if(vx||back)poly(accent,-8,-80,-19,-73,-29,-64+rise,-21,-65,-23,-60+rise,-9,-68);
       stroke(shade(accent,-45),6,-9,-81,1,-76,6,-81);stroke(accent,3,-9,-80,2,-76,9,-80);
       ellipse(-8,-76,3,3,dark);ellipse(-8,-77,2,2,gold);box(-9,-78,2,1,ivory);
     }
     if(is('ferryman','witness'))for(let j=0;j<4;j++)stroke(j%2?'#a36a47':'#e1ae6d',2,-14+j,-41,-17+j,-71,-9+j,-79,0,-75);
-    arm(1);
+    at(0,diagonal?2:0,()=>arm(1));
     if(is('veteran','hunter','guard')&&!reach){
-      const x=side?8:19;
+      const x=side?8:diagonal?near*15:19;
       stroke(dark,3,x,-94,x-3,-3);stroke('#cb8c4c',1,x,-93,x-2,-5);
       poly('#7997b0',x-4,-89,x+1,-107,x+5,-89,x,-85);stroke(ivory,1,x+1,-105,x-3,-90,x,-87);
       box(x-2,-86,6,3,gold);
     }
-    at(side?3:0,0,head);
+    at(side?3:diagonal?2:0,0,head);
   });
 }
 
 function drawAnimal(o){
   const giant=o.type==='beast',c=giant?'#a0b3ce':'#905460',low=giant?'#495675':'#4e3046';
   const phase=[0,3,6,3,0,-3,-6,-3][o.frame||0];
+  const [vx,vy]=directions[o.face]??directions.down;
+  const diagonal=vx&&vy,away=diagonal<0;
   at(Math.round(o.x*64)+32,Math.round(o.y*64)+56,()=>{
     if(giant)ink.scale(1.65,1.65);else ink.translate(0,-11);
-    if(o.face==='left')ink.scale(-1,1);
+    if(vx<0)ink.scale(-1,1);
     ellipse(0,-2,29,6,'#100d2277');
-    poly(low,-19,-25,-36,-30,-49,-46,-35,-41,-18,-32);
-    stroke(c,2,-45,-43,-34,-33,-20,-31);
+    const tail=-46-diagonal*14;
+    poly(low,-19,-25,-36,-30,-49,tail,-35,tail+5,-18,-32);
+    stroke(c,2,-45,tail+3,-34,-33,-20,-31);
     for(const x of [-22,-12,11,21]){
       const dx=phase*(Math.abs(x)>16?1:-1);
+      const depth=diagonal*Math.sign(x)*6;
+      ink.save();ink.translate(0,depth);
       stroke(dark,7,x-4,-29,x-7,-19,x+dx-3,-6);
       stroke(c,4,x-2,-29,x-5,-17,x+dx-2,-6);
-      ellipse(x+dx,-4,5,3,low);box(x+dx,-5,5,2,ivory);
+      ellipse(x+dx,-4,5,3,low);box(x+dx,-5,5,2,ivory);ink.restore();
     }
     ink.translate(0,-Math.floor(Math.abs(phase)/3));
     poly(dark,-31,-31,-22,-42,-1,-42,9,-50,24,-45,31,-24,20,-12,-24,-13);
@@ -228,7 +281,7 @@ function drawAnimal(o){
       poly(c,x-8,y-6,x+8,y,x+12,y+14,x+7,y+10,x+8,y+20,x-4,y+7,x+3,y+9);
       stroke(shade(c,50),1,x-7,y-5,x+6,y+2,x+9,y+9);
     }
-    at(16,-32,()=>{
+    at(diagonal?19:16,-32+diagonal*9,()=>{
       for(const s of [-1,1]){
         poly(dark,s*3,-10,s*19,-24,s*15,-3,s*20,6,s*10,6,s*8,15,0,12);
         poly(c,s*4,-8,s*16,-20,s*12,-3,s*17,4,s*8,2,s*6,11,0,14,0,-12);
@@ -237,7 +290,13 @@ function drawAnimal(o){
           stroke(dark,4,s*7,-9,s*15,-24,s*18,-39);
           stroke(gold,2,s*8,-11,s*16,-24,s*19,-39);stroke(ivory,2,s*15,-23,s*24,-33);
         }
+        if(away)continue;
         stroke(dark,4,s*9-2,-4,s*3-2,-1);stroke('#ff4c23',2,s*8-1,-3,s*4-1,-1);box(s*6,-2,2,2,ivory);
+      }
+      if(away){
+        poly(low,-14,-4,-1,-12,10,-8,12,5,3,17,-2,12,-11,16,-8,7,-17,9);
+        stroke(c,2,-11,-4,-2,-8,7,-4,10,1);
+        stroke(c,2,-14,3,-8,2,-6,9,0,4,4,11);return;
       }
       poly(low,-5,1,0,-6,5,1,8,11,0,17,-8,11);
       ellipse(0,8,5,3,dark);box(-2,6,4,1,iron);box(-4,11,2,5,ivory);box(3,11,2,5,ivory);

@@ -121,17 +121,55 @@ function tileBlocked(area,x,y,s,hidden=[]){
   }
   return activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.type!=='tracks'&&o.x===x&&y>=o.y&&y<o.y+(o.h||1));
 }
+// Coordinates are in world tiles. A diagonal needs both side squares clear,
+// including any reserved position (the player during an NPC walk).
+const directions={
+  up:[0,-1],down:[0,1],left:[-1,0],right:[1,0],
+  upLeft:[-1,-1],upRight:[1,-1],downLeft:[-1,1],downRight:[1,1]
+};
+const compass=['right','downRight','down','downLeft','left','upLeft','up','upRight'];
+function heading(dx,dy){
+  if(!dx&&!dy)return null;
+  return compass[(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+}
+function clearCorner(x,y,dx,dy,blocked){
+  return !dx||!dy||(!blocked(x+dx,y)&&!blocked(x,y+dy));
+}
+function canStep(x,y,dx,dy,blocked){
+  return !blocked(x+dx,y+dy)&&clearCorner(x,y,dx,dy,blocked);
+}
+const edges=Object.values(directions).map(([dx,dy])=>[dx,dy,Math.hypot(dx,dy)]);
 function pathTo(area,from,goals,s,avoid,hidden=[]){
-  const queue=[[from,[]]], seen=new Set([from.join(',')]);
-  for(let i=0;i<queue.length;i++){
-    const [[x,y],path]=queue[i];
-    if(goals.some(([a,b])=>x===a&&y===b))return path;
-    for(const [dx,dy] of [[0,1],[1,0],[0,-1],[-1,0]]){
-      const next=[x+dx,y+dy], k=next.join(',');
-      if(avoid&&next[0]===avoid[0]&&next[1]===avoid[1])continue;
-      if(!seen.has(k)&&!tileBlocked(area,...next,s,hidden)){
-        seen.add(k);queue.push([next,[...path,next]]);
-      }
+  // A* with Euclidean estimates and true edge lengths. Cache collision only
+  // for this search so doors, story phases and moving actors stay current.
+  const solid=new Map(),best=new Map();
+  const blocked=(x,y)=>{
+    const id=y*COLS+x;
+    if(!solid.has(id))solid.set(id,(avoid?.[0]===x&&avoid[1]===y)||tileBlocked(area,x,y,s,hidden));
+    return solid.get(id);
+  };
+  const queue=[];
+  function enqueue(x,y,cost,prev){
+    const id=y*COLS+x;
+    if(cost>=(best.get(id)??Infinity)-1e-8)return;
+    best.set(id,cost);
+    const remaining=Math.min(...goals.map(([u,v])=>Math.hypot(u-x,v-y)));
+    const score=cost+remaining;
+    let i=queue.length;
+    while(i&&queue[i-1].score<=score)i--;
+    queue.splice(i,0,{x,y,id,cost,score,prev});
+  }
+  enqueue(...from,0,null);
+  while(queue.length){
+    const node=queue.pop(),{x,y,id,cost}=node;
+    if(best.get(id)!==cost)continue;
+    if(goals.some(([u,v])=>x===u&&y===v)){
+      const path=[];
+      for(let step=node;step.prev;step=step.prev)path.push([step.x,step.y]);
+      return path.reverse();
+    }
+    for(const [dx,dy,length] of edges){
+      if(canStep(x,y,dx,dy,blocked))enqueue(x+dx,y+dy,cost+length,node);
     }
   }
   return null;

@@ -1,3 +1,5 @@
+// Resize events can fire while the offline edition is still loading.
+const $=id=>document.getElementById(id);
 // The title and the field guide share the game's pixel palette.
 let coverFrame=0;
 function landscape(t){

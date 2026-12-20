@@ -16,6 +16,14 @@
 body,h1,h2,h3,p{margin:0}
 html,body,main,.screen,#titleScreen{width:100%;height:100%;overflow:hidden}
 body{height:100dvh;user-select:none;overscroll-behavior:none}
+@media(pointer:coarse),(any-pointer:coarse),(hover:none){
+  html,body,body *:not(input,textarea,select,[contenteditable=true]),body #page{
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent
+  }
+  input,textarea,[contenteditable=true]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+  select{-webkit-touch-callout:default}
+  canvas,img,svg{-webkit-user-drag:none}
+}
 main,.screen,#titleScreen{position:absolute;inset:0}
 canvas{image-rendering:pixelated;display:block}
 #world{position:absolute;left:0;top:0;will-change:transform;outline:none}
@@ -161,15 +169,26 @@ dialog::backdrop{background:#060912ac}
     border:2px solid #10141f;border-radius:0;box-shadow:inset 0 0 0 1px #bc9963,inset 0 3px #615242,inset 0 -4px #101721;
     clip-path:polygon(4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px),0 4px,4px 4px)
   }
-  /* One stepped arrow silhouette rotated in quarter turns, independent of system fonts. */
+  /* Axial and diagonal arrows use separate pixel silhouettes to keep edges crisp. */
   .pad button:before{
     content:"";width:clamp(22px,3.5dvh,30px);aspect-ratio:1;transform:rotate(var(--turn));pointer-events:none;
     background:linear-gradient(90deg,currentColor 0 50%,#d5a769 50%);
     clip-path:polygon(40% 0,60% 0,60% 10%,70% 10%,70% 20%,80% 20%,80% 30%,90% 30%,90% 40%,100% 40%,100% 60%,70% 60%,70% 90%,30% 90%,30% 60%,0 60%,0 40%,10% 40%,10% 30%,20% 30%,20% 20%,30% 20%,30% 10%,40% 10%)
   }
+  .pad button:is([data-move$=Left],[data-move$=Right]):not(.pressed){
+    background:linear-gradient(#1e2a37dc,#101c29e0);box-shadow:inset 0 0 0 1px #806748,inset 0 -3px #111924;color:#dbbf88
+  }
+  .pad button:is([data-move$=Left],[data-move$=Right]):before{
+    width:clamp(18px,2.85dvh,25px);
+    clip-path:polygon(20% 0,100% 0,100% 80%,80% 80%,80% 60%,70% 60%,70% 50%,60% 50%,60% 60%,50% 60%,50% 70%,40% 70%,40% 80%,30% 80%,30% 90%,20% 90%,20% 100%,10% 100%,10% 90%,0 90%,0 80%,10% 80%,10% 70%,20% 70%,20% 60%,30% 60%,30% 50%,40% 50%,40% 40%,50% 40%,50% 30%,40% 30%,40% 20%,20% 20%)
+  }
+  [data-move=upLeft]{grid-area:1/1;--turn:-90deg}
+  [data-move=upRight]{grid-area:1/3;--turn:0deg}
+  [data-move=downLeft]{grid-area:3/1;--turn:180deg}
+  [data-move=downRight]{grid-area:3/3;--turn:90deg}
   .pad button:hover:enabled{outline:none}
   .pad button:focus-visible{outline:2px solid #ffdb8c;outline-offset:-5px}
-  .pad button:active,.pad button.pressed{background:#835635;color:#fff4d0;box-shadow:inset 0 0 0 2px #ffd890,inset 0 4px #523427}
+  .pad button.pressed{background:#835635;color:#fff4d0;box-shadow:inset 0 0 0 2px #ffd890,inset 0 4px #523427}
   .pad button.pressed:before{background:#fff2cb}
   #interact:active{background:#86613a}
   [data-move=up]{grid-area:1/2;--turn:0deg}

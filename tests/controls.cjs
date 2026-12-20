@@ -35,7 +35,7 @@ const {pathToFileURL}=require('node:url');
         const {x,y,width,height}=b.getBoundingClientRect();
         return [b.textContent,width,height,x,y,getComputedStyle(b,'::before').clipPath];
       }));
-      assert.equal(result.length,4);
+      assert.equal(result.length,8);
       for(const [label,w,h,x,y,clip] of result){
         assert.equal(label,'');assert(w>=44&&h>=44&&x>=0&&y>=0&&x+w<=width&&y+h<=height+1);
         assert(clip.startsWith('polygon('));
@@ -63,7 +63,7 @@ const {pathToFileURL}=require('node:url');
     await page.waitForFunction(()=>pos[0]>=14);
     assert(await run("document.querySelector('[data-move=right]').classList.contains('pressed')"));
     await page.mouse.up();await page.waitForFunction(()=>!moving);
-    assert(await run("heldKey===null&&!document.querySelector('.pad .pressed')"));
+    assert(await run("heldDirection()===null&&!document.querySelector('.pad .pressed')"));
     await tap('#pauseButton');await tap('#reset');await key('ArrowRight');await key('Enter');
     await page.waitForFunction(()=>cinematic&&area==='inn');
     await key('k');await page.waitForFunction(()=>!cinematic&&state.begun);

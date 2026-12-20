@@ -35,7 +35,7 @@ const {pathToFileURL}=require('node:url');
           }
         }
       }
-      for(const k in cast)for(const dir of ['left','up','down','right'])for(let j=0;j<8;j++)person(0,0,null,dir,j,false,k);
+      for(const k in cast)for(const dir of compass)for(let j=0;j<8;j++)person(0,0,null,dir,j,false,k);
       return {checks,markers:markers.size,times};
     })()`);
     console.log(report);

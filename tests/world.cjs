@@ -8,6 +8,20 @@ for(const file of ['game','world','cast','residents','details','people','cutscen
 run(`
 assert.deepEqual(Object.keys(wardrobe).sort(),Object.keys(cast).sort());
 const cases=[[0,{}],[1,{}],[2,{}],[2,{evacuated:true}],[3,{fought:true}],[3,{kept:true,fought:true}],[3,{returned:'early',deposed:true}]];
+for(const name of compass){
+  const [dx,dy]=directions[name];
+  assert.equal(heading(dx,dy),name);
+  const s=fresh(),target=[14+dx,14+dy];
+  assert.deepEqual(pathTo('town',[14,14],[target],s),[target]);
+  if(!dx||!dy)continue;
+  for(const obstacle of [[14+dx,14],[14,14+dy]]){
+    const path=pathTo('town',[14,14],[target],s,obstacle);
+    assert.equal(path.length,2);
+    assert(!path.some(([x,y])=>x===obstacle[0]&&y===obstacle[1]));
+  }
+}
+assert(!canStep(11,11,-1,1,(x,y)=>tileBlocked('town',x,y,fresh())));
+assert.deepEqual(pathTo('town',[11,11],[[10,12]],fresh()),[[11,12],[10,12]]);
 let reached=0, portals=0;
 for(const [phase,flags] of cases){
  const s={...fresh(),phase,flags};

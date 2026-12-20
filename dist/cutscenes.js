@@ -33,7 +33,7 @@ function setShot(area,actors,hide=[],phase){
 async function animateActors(moves,duration){
   const starting=moves.map(([a,x,y])=>{
     const dx=x-a.x,dy=y-a.y;
-    if(dx||dy)a.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+    if(dx||dy)a.face=heading(dx,dy);
     return [a,a.x,a.y,dx,dy];
   });
   if(!motionPreference.matches){
@@ -55,34 +55,41 @@ async function animateActors(moves,duration){
   for(const [a,x,y] of moves){a.x=x;a.y=y;a.frame=0;}
   frameShot();
 }
-// Use the same four-direction grid routes as NPC commands. Door thresholds
+// Use the same eight-direction grid routes as NPC commands. Door thresholds
 // are solid to free exploration; only the final crossing enters that tile.
 async function followShotRoute(a,route){
   if(!route.length)return;
   const points=[[a.x,a.y],...route];
+  const lengths=[0];
+  for(const [i,[x,y]] of route.entries()){
+    lengths.push(lengths[i]+Math.hypot(x-points[i][0],y-points[i][1]));
+  }
+  const total=lengths.at(-1);
   let steps=0;
   if(!motionPreference.matches){
     await sceneWait((resolve,schedule)=>{
       let start;
       function frame(now){
         start??=now;
-        const distance=Math.min(route.length,(now-start)*movementRate/105);
-        if(Math.floor(distance)>steps){
-          steps=Math.floor(distance);
+        const distance=Math.min(total,(now-start)*movementRate/105);
+        if(distance>=lengths[steps+1]){
+          while(distance>=lengths[steps+1])steps++;
           sound.fx('step',shot.area);
         }
-        const i=Math.min(route.length-1,Math.floor(distance));
-        const [x,y]=points[i], [nx,ny]=points[i+1], f=distance-i;
+        const i=Math.min(route.length-1,steps);
+        const [x,y]=points[i], [nx,ny]=points[i+1], f=(distance-lengths[i])/(lengths[i+1]-lengths[i]);
         a.x=x+(nx-x)*f;a.y=y+(ny-y)*f;
-        a.face=nx>x?'right':nx<x?'left':ny>y?'down':'up';
+        a.face=heading(nx-x,ny-y);
         a.frame=Math.floor((now-start)*movementRate/48)%8;
         frameShot();
-        if(distance===route.length)resolve();else schedule(frame);
+        if(distance===total)resolve();else schedule(frame);
       }
       schedule(frame);
     });
   }
-  [a.x,a.y]=route[route.length-1];
+  const [px,py]=points.at(-2);
+  [a.x,a.y]=points.at(-1);
+  a.face=heading(a.x-px,a.y-py);
   a.frame=0;frameShot();
 }
 async function walkShot(a,x,y){

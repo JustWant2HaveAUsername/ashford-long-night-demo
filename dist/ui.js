@@ -1,13 +1,10 @@
-const $=id=>document.getElementById(id);
 const key='ashford-long-night-v1', endingKey='ashford-endings-v1';
 let onTitle=true, npcWalking=false;
-const directions={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 const keyMoves={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
 let state=fresh(), area='inn', pos=[...start.inn], face='up', open=false, final=false, stride=0;
 let moving=false, pending=null, sceneVersion=0;
-let heldKey=null;
 let reaching=false;
-const opposite={left:'right',right:'left',up:'down',down:'up'};
+const opposite=Object.fromEntries(compass.map((d,i)=>[d,compass[(i+4)%8]]));
 const movementRate=.8;
 const stepTime=118/movementRate;
 const pressedDirections=new Map();
@@ -64,8 +61,9 @@ function render(){
 function adjacent(){
   const [dx,dy]=directions[face], [x,y]=pos, objects=activeObjects(area,state);
   const covers=(o,u,v)=>o.x===u&&v>=o.y&&v<o.y+(o.h||1);
-  return objects.find(o=>covers(o,x+dx,y+dy))??objects.find(o=>covers(o,x,y))??
-    objects.find(o=>Object.values(directions).some(([a,b])=>covers(o,x+a,y+b)));
+  const front=clearCorner(x,y,dx,dy,playerBlocked)&&objects.find(o=>covers(o,x+dx,y+dy));
+  return front||objects.find(o=>covers(o,x,y))||
+    objects.find(o=>sides({x,y}).some(([a,b])=>covers(o,a,b)));
 }
 // Keep the full line laid out while the pen moves, including on small screens.
 let writing=null;
@@ -198,7 +196,8 @@ function enter(o){
 async function interact(o=adjacent()){
   if(!o||open||onTitle||cinematic||state.phase===4)return;
   stopInput();
-  facePoint(o.x,o.y);
+  const closestY=Math.min(o.y+(o.h||1)-1,Math.max(o.y,pos[1]));
+  face=heading(o.x-pos[0],closestY-pos[1])??face;
   if(!o.door)sound.fx(o.id==='cage'?'cub':o.id==='beast'?'growl':'touch');
   const version=sceneVersion;
   if(!motionPreference.matches){
@@ -268,72 +267,101 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
   if(id==='fight'){closeScene();return;}
   showScene(result.name,result.text,[],false,result.role);
 }
-function facePoint(x,y){
-  const dx=x-pos[0],dy=y-pos[1];
-  if(dx||dy)face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
-}
 const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
-async function takeStep(next){
-  facePoint(...next);
-  if(tileBlocked(area,...next,state)){render();return false;}
-
-  const version=sceneVersion;
-  const from=pos, dx=next[0]-from[0], dy=next[1]-from[1];
-  if(!motionPreference.matches){
-    await new Promise(resolve=>{
-      const began=gameNow();
-      currentStep={turnAt:null};
-      function frame(now){
-        if(version!==sceneVersion){resolve();return;}
-        let fraction=Math.max(0,Math.min(1,(now-began)/stepTime));
-        if(currentStep.turnAt!==null){
-          const atTurn=(currentStep.turnAt-began)/stepTime;
-          const finish=Math.min(1,Math.max(0,(now-currentStep.turnAt)/45));
-          fraction=Math.max(fraction,atTurn+(1-atTurn)*finish);
-        }
-        const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
-        drawWorld(area,state,[from[0]+dx*fraction,from[1]+dy*fraction],face,frameIndex,null);
-        if(fraction===1)resolve();
-        else gameFrame(frame);
-      }
-      gameFrame(frame);
-    });
+const playerBlocked=(x,y)=>tileBlocked(area,x,y,state);
+function heldDirection(){
+  // Count each sign once even when e.g. W and ArrowUp are both down.
+  let left=false,right=false,up=false,down=false;
+  for(const name of pressedDirections.values()){
+    const [dx,dy]=directions[name];
+    left||=dx<0;right||=dx>0;up||=dy<0;down||=dy>0;
   }
+  return heading(right-left,down-up);
+}
+function aimStep(step,dir){
+  const [dx,dy]=directions[dir];
+  step.dir=face=dir;
+  step.blocked=!canStep(...pos,dx,dy,playerBlocked);
+  step.to=[pos[0]+dx,pos[1]+dy];
+  step.from=step.point;
+  step.began=gameNow();
+  step.duration=stepTime*Math.hypot(step.to[0]-step.from[0],step.to[1]-step.from[1]);
+  step.turnAt=null;
+}
+async function takeStep(dir){
+  const version=sceneVersion;
+  const step={point:pos,started:gameNow()};
+  aimStep(step,dir);
+  if(step.blocked){render();return false;}
+  currentStep=step;
+  await new Promise(resolve=>{
+    function frame(now){
+      if(version!==sceneVersion||step.blocked){resolve();return;}
+      const {to,duration,began,turnAt}=step;
+      // Start the faster finish at the existing fraction of the stride.
+      // Keep that timeline even when the two keys are released frames apart.
+      if(turnAt!==null&&turnAt+45<began+duration){
+        const progress=(turnAt-began)/duration;
+        step.duration=45/(1-progress);
+        step.began=turnAt-progress*step.duration;
+        step.turnAt=null;
+      }
+      const fraction=Math.min(1,Math.max(0,(now-step.began)/step.duration));
+      if(!motionPreference.matches){
+        step.point=step.from.map((u,i)=>u+(to[i]-u)*fraction);
+        const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
+        drawWorld(area,state,step.point,face,frameIndex,null);
+      }
+      if(fraction===1)resolve();
+      else gameFrame(frame);
+    }
+    gameFrame(frame);
+  });
   currentStep=null;
   if(version!==sceneVersion)return false;
-
-  pos=next;sound.fx('step',area);stride=(stride+4)%8;render();
+  if(step.blocked){render();return false;}
+  pos=step.to;sound.fx('step',area);stride=(stride+4)%8;render();
   return true;
 }
-function pushDirection(key){
-  if(reaching||npcWalking||pressedDirections.has(key))return;
-  const dir=keyMoves[key];
-  pressedDirections.set(key,dir);
-  heldKey=key;
-  if(currentStep&&face!==dir){
-    face=dir;
-    currentStep.turnAt??=gameNow();
+function updateMovement(before,pressed){
+  const dir=heldDirection(),step=currentStep;
+  if(dir===before)return;
+  if(pending?.repeat)pending=null;
+  if(!dir){
+    if(step&&!pending){step.turnAt=null;face=step.dir;}
+    return;
   }
-  submitInput({dir});
+  if(step){
+    if(dir===step.dir&&!step.blocked){
+      step.turnAt=null;face=dir;pending=null;return;
+    }
+    const [dx,dy]=directions[dir],[sx,sy]=directions[step.dir];
+    // Merge near-simultaneous presses into the current tile traversal. Start
+    // at the last drawn position so the first axis never jumps backwards.
+    if(pressed&&before&&dx&&dy&&sx*dx+sy*dy===1&&gameNow()-step.started<70&&
+        (step.point===pos||canStep(...pos,dx,dy,playerBlocked))){
+      pending=null;aimStep(step,dir);return;
+    }
+    face=dir;
+    step.turnAt??=gameNow();
+  }
+  submitInput({dir,repeat:!pressed||!!before});
+}
+function pushDirection(key,dir=keyMoves[key]){
+  if(!dir||reaching||npcWalking||pressedDirections.get(key)===dir)return;
+  const before=heldDirection();
+  pressedDirections.set(key,dir);
+  updateMovement(before,true);
 }
 function releaseDirection(key){
-  pressedDirections.delete(key);
-  if(heldKey!==key)return;
-  heldKey=Array.from(pressedDirections.keys()).pop()??null;
-  if(pending?.repeat)pending=null;
-  if(heldKey&&!pending){
-    const dir=keyMoves[heldKey];
-    if(currentStep&&face!==dir){
-      face=dir;
-      currentStep.turnAt??=gameNow();
-    }
-    submitInput({dir,repeat:true});
-  }
+  const before=heldDirection();
+  if(!pressedDirections.delete(key))return;
+  updateMovement(before,false);
 }
 function stopHold(){
   for(const b of document.querySelectorAll('.pad .pressed'))b.classList.remove('pressed');
   pressedDirections.clear();
-  heldKey=null;
+  activePointers.clear();
   if(pending?.repeat)pending=null;
 }
 function stopInput(){
@@ -344,47 +372,60 @@ async function processInput(){
   if(moving)return;
   moving=true;
   try{
-    while(pending&&!open&&!$('journal').open&&state.phase!==4){
+    while(pending&&!open&&!onTitle&&!cinematic&&pauseStart===null&&!$('journal').open&&state.phase!==4){
       const request=pending;
+      pending=null;
       if(request.dir){
-        pending=null;
-        const [dx,dy]=directions[request.dir];
-        const advanced=await takeStep([pos[0]+dx,pos[1]+dy]);
-        if(advanced&&heldKey&&motionPreference.matches){
-          await new Promise(resolve=>setTimeout(resolve,stepTime));
-        }
-        if(heldKey&&!pending&&(advanced||keyMoves[heldKey]!==request.dir)){
-          pending={dir:keyMoves[heldKey],repeat:true};
-        }
-      }else if(request.interact){
-        pending=null;
-        await interact();
-
-      }
+        const advanced=await takeStep(request.dir);
+        const dir=heldDirection();
+        if(advanced&&dir&&!pending)pending={dir,repeat:true};
+      }else if(request.interact)await interact();
     }
-  }finally{
-    moving=false;
-  }
+  }finally{moving=false;}
 }
 function submitInput(request){
   if(npcWalking||reaching)return;
   pending=request;
   void processInput();
 }
-for(const b of document.querySelectorAll('[data-move]')){
-  const dir=b.dataset.move;
-  const key=Object.keys(keyMoves).find(k=>keyMoves[k]===dir);
+const activePointers=new Set();
+const padKeys=[...document.querySelectorAll('[data-move]')];
+function steerPointer(e,button){
+  const key='pad-'+e.pointerId;
+  if(button)pushDirection(key,button.dataset.move);
+  else releaseDirection(key);
+  const held=new Set(pressedDirections.values());
+  for(const b of padKeys)b.classList.toggle('pressed',held.has(b.dataset.move));
+}
+for(const b of padKeys){
   b.onpointerdown=e=>{
-    if(open||onTitle||cinematic||reaching||pauseStart!==null)return;
+    if(e.button!==0||open||onTitle||cinematic||reaching||npcWalking||pauseStart!==null)return;
     e.preventDefault();b.setPointerCapture(e.pointerId);
-    b.classList.add('pressed');
-    pushDirection(key);
+    activePointers.add(e.pointerId);
+    steerPointer(e,b);
   };
-  b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{
-    b.classList.remove('pressed');
-    releaseDirection(key);
+  b.onpointermove=e=>{
+    if(!activePointers.has(e.pointerId))return;
+    steerPointer(e,document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-move]'));
+  };
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
+    if(activePointers.delete(e.pointerId))steerPointer(e,null);
   };
 }
+// Suppress mobile selection handles and long-press callouts without cancelling
+// normal clicks, scrolling journal entries, or password/email editing.
+const touchDevice=matchMedia('(pointer: coarse), (any-pointer: coarse), (hover: none)');
+const editable=el=>el?.closest?.('input,textarea,select,[contenteditable="true"]');
+for(const name of ['selectstart','contextmenu','dragstart']){
+  document.addEventListener(name,e=>{
+    if((touchDevice.matches||e.pointerType==='touch')&&!editable(e.target))e.preventDefault();
+  },true);
+}
+document.addEventListener('selectionchange',()=>{
+  if(!touchDevice.matches||editable(document.activeElement))return;
+  const selection=window.getSelection();
+  if(selection&&!selection.isCollapsed&&!editable(selection.anchorNode?.parentElement))selection.removeAllRanges();
+});
 function requestInteraction(){
   stopHold();
   submitInput({interact:true});
