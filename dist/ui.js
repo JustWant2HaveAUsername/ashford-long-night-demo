@@ -63,7 +63,9 @@ function render(){
 }
 function adjacent(){
   const [dx,dy]=directions[face], [x,y]=pos, objects=activeObjects(area,state);
-  return objects.find(o=>o.x===x+dx&&o.y===y+dy)??objects.find(o=>Math.abs(o.x-x)+Math.abs(o.y-y)===1);
+  const covers=(o,u,v)=>o.x===u&&v>=o.y&&v<o.y+(o.h||1);
+  return objects.find(o=>covers(o,x+dx,y+dy))??objects.find(o=>covers(o,x,y))??
+    objects.find(o=>Object.values(directions).some(([a,b])=>covers(o,x+a,y+b)));
 }
 // Keep the full line laid out while the pen moves, including on small screens.
 let writing=null;

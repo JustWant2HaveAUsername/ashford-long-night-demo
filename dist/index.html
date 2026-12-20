@@ -19,6 +19,8 @@
 <script defer src="./art.js"></script>
 <script defer src="./details.js"></script>
 <script defer src="./scenery.js"></script>
+<script defer src="./furnishings.js"></script>
+<script defer src="./people.js"></script>
 <script defer src="./pixels.js"></script>
 <script defer src="./cutscenes.js"></script>
 <script defer src="./rider.js"></script>
@@ -50,6 +52,7 @@
   <div id="notice" role="status" aria-live="polite" hidden><span>新见闻</span><strong id="noticeTitle"></strong></div>
   <section class="screen">
       <canvas width="2176" height="1408" id="world" aria-label="灰渡镇像素地图" tabindex="0"></canvas>
+      <div id="glints" aria-hidden="true" hidden></div>
       <div id="sceneDialog" class="scene-dialog" role="region" aria-labelledby="title" hidden>
         <div id="portraits" aria-hidden="true" hidden>
           <canvas id="portraitLeft" width="256" height="256"></canvas>

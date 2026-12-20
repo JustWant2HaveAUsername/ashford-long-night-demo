@@ -124,7 +124,7 @@ function showEnding(item){
     const c=$('plate'),original=ink;
     ink=c.getContext('2d');
     ink.clearRect(0,0,c.width,c.height);ink.save();
-    try{ink.translate(32,3);ink.scale(.74,.74);house(buildings[0]);}
+    try{ink.translate(31,1);ink.scale(.20,.20);house({...buildings[0],x:0,y:0,door:3});}
     finally{ink.restore();ink=original;}
   }
   $('page').scrollTop=0;

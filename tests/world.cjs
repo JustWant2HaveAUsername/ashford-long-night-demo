@@ -1,0 +1,62 @@
+// Map data, collision footprints, routes and story choreography use the same globals as the browser.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const run=(code)=>vm.runInContext(code,ctx);
+const ctx=vm.createContext({assert,console});
+for(const file of ['game','world','cast','residents','details','people','cutscenes']){
+  run(fs.readFileSync('dist/'+file+'.js','utf8'));
+}
+run(`
+assert.deepEqual(Object.keys(wardrobe).sort(),Object.keys(cast).sort());
+const cases=[[0,{}],[1,{}],[2,{}],[2,{evacuated:true}],[3,{fought:true}],[3,{kept:true,fought:true}],[3,{returned:'early',deposed:true}]];
+let reached=0, portals=0;
+for(const [phase,flags] of cases){
+ const s={...fresh(),phase,flags};
+ for(const room in scenes){
+   const items=activeObjects(room,s),used=new Map();
+   const reserve=(x,y,id)=>{
+     const tile=x+','+y;
+     assert(!used.has(tile),room+' '+tile+' '+id+' overlaps '+used.get(tile));used.set(tile,id);
+   };
+   const solid=room==='town'?[...buildings,...woods.map(([x,y])=>({x,y,w:1,h:1,type:'tree'}))]:fixtures[room];
+   for(const f of solid)for(let j=0;j<f.h;j++)for(let i=0;i<f.w;i++)reserve(f.x+i,f.y+j,f.type??f.name);
+   assert(!tileBlocked(room,...start[room],s),room+' spawn');
+   const queue=[start[room]],seen=new Set([start[room].join()]);
+   for(const [x,y] of queue)for(const tile of sides({x,y})){
+     if(!seen.has(tile.join())&&!tileBlocked(room,...tile,s)){seen.add(tile.join());queue.push(tile);}
+   }
+   for(const o of items){
+     if(o.type!=='facade')for(let j=0;j<(o.h||1);j++)reserve(o.x,o.y+j,o.id);
+     const label=room+' '+phase+' '+o.name;
+     assert(sides(o).some(t=>seen.has(t.join())),label+' unreachable');
+     if(o.type==='tracks')assert(!tileBlocked(room,o.x,o.y,s));
+     if(o.door){
+       const dest=o.spawn;
+       assert(!tileBlocked(o.door,...dest,s),label+' blocked arrival');
+       assert(pathTo(o.door,dest,[start[o.door]],s),label+' isolated arrival');
+       portals++;
+     }
+     reached++;
+   }
+   if(room==='town'){
+     for(const b of buildings){
+       const entry=items.find(o=>o.name===b.name);assert.equal(b.door,entry.x);
+       assert.equal(entry.y,b.y+b.h-1);assert(seen.has([entry.x,entry.y+1].join()),b.name);
+     }
+     for(let y=1;y<=20;y++)if(y!==12&&phase!==2)assert(!tileBlocked('town',17,y,s),'main road '+y);
+   }
+ }
+}
+console.log('PASS',Object.keys(scenes).length,'maps,',cases.length,'states,',reached,'interaction checks,',portals,'door checks');
+`);
+run(`
+let state=fresh(),pos=[17,4],motionPreference={matches:true};
+const sound={fx(){},sync(){}},$=()=>({});
+frameShot=()=>{};line=async()=>{};sceneWait=async()=>{};
+(async()=>{
+ for(const [sequence,phase,where] of [[opening,0],[strangerAtInn,0],[strangerEscapes,1],[attackOnTown,1,[16,3]],[rescueOpening,2,[17,7]],[eliteDuel,2,[17,7]]]){
+   state={...fresh(),phase,flags:{evacuated:sequence===eliteDuel}};pos=where||[12,15];
+   await sequence();
+ }
+ console.log('PASS scripted paths');
+})()
+`).catch(err=>{console.error(err);process.exitCode=1;});

@@ -34,9 +34,18 @@ function landscape(t){
   for(const [x,y,w] of [[0,143,16],[15,151,47],[23,120,14],[39,137,10],[57,132,15]]){
     const left=castleX+x;
     rect(left,y,w,167-y,'#493044');rect(left,y,2,167-y,'#593748');
+    rect(left+w-2,y,2,167-y,'#945064');
+    for(let j=y+8;j<165;j+=6){
+      rect(left+2,j,w-4,1,'#3c2b42');rect(left+w-4,j,4,1,'#be7468');
+      if(w<20)rect(left+4,j-3,2,3,'#2c2335');
+    }
     if(w<20){
       for(let j=0;j<w;j++)rect(left+Math.floor((w-j)/2),y-w*2+2*j,j+1,2,'#38293d');
-      rect(left+Math.floor(w/2),y-w*2-4,1,7,'#332438');
+      const tip=left+Math.floor(w/2);
+      rect(tip,y-w*2-7,1,10,'#332438');
+      for(let i=1;i<12;i++)rect(tip+i,y-w*2-7+Math.sin(i*.54+t*.004),1,5-i*.3,'#872f42');
+      for(let i=1;i<w;i++)rect(tip+Math.floor(i/2),y-w*2+i*2,1,2,'#c56a56');
+      rect(left-1,y,w+2,2,'#2c2335');
     }else for(let j=0;j<w;j+=6)rect(left+j,y-3,3,4,'#493044');
     for(let j=0;j<w-3;j+=6)rect(left+j+2,y+5,2,4,'#ffbc67');
   }
@@ -99,10 +108,10 @@ function positionCamera(room,point,shot){
   const view=viewFor(room);
   let [x,y]=point;
   const lead=shot?.actors?.find(a=>a.role==='hero')??shot?.actors?.[0];
-  if(lead){x=lead.x;y=lead.y;}
+  if(lead&&shot.hideHero){x=lead.x;y=lead.y;}
   const tile=view.scale*TILE;
   let zoom=Math.max(w/canvas.width,h/canvas.height,Math.min(w/13,h/9)/tile);
-  if(shot){
+  if(shot?.hideHero){
     const group=shot.actors.filter(a=>a.role||a.type==='beast'||a.type==='monster');
     if(group.length){
       const xs=group.map(a=>a.x),ys=group.map(a=>a.y);
@@ -118,12 +127,16 @@ function positionCamera(room,point,shot){
   const tx=offset(w,width,view.x+(x+.5)*tile),ty=offset(h,height,view.y+(y+.5)*tile);
   canvas.style.width=width+'px';canvas.style.height=height+'px';
   canvas.style.transform='translate3d('+tx+'px,'+ty+'px,0)';
+  const overlay=$('glints');
+  overlay.style.width=canvas.style.width;overlay.style.height=canvas.style.height;
+  overlay.style.transform=canvas.style.transform;
   lastCamera={room,point,shot};
 }
 function fitCredits(){
+  $('glints').hidden=true;
   previousField=null;
   canvas.style.width='100%';canvas.style.height='100%';canvas.style.transform='none';
-  canvas.style.objectFit='cover';
+  canvas.style.objectFit='fill';
 }
 window.addEventListener('resize',()=>{
   if(!$('credits').hidden)fitCredits();

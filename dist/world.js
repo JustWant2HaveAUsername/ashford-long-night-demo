@@ -16,27 +16,54 @@ const bounds={inn:[10,6,14,11],innUp:[10,6,14,11],tavern:[9,6,16,11],yard:[10,6,
 const object=(id,x,y,type,name,opts={})=>({id,x,y,type,name,...opts});
 const portal=(id,x,y,type,name,door,spawn)=>object(id,x,y,type,name,{door,spawn});
 const furniture=(type,x,y,w,h)=>({type,x,y,w,h});
-const fixtures={
-  inn:[furniture('counter',15,8,5,1),furniture('shelf',16,6,3,1),furniture('table',11,10,2,1),furniture('stool',11,11,1,1),furniture('barrel',22,12,1,1)],
-  innUp:[furniture('partition',10,10,3,1),furniture('partition',14,10,2,1),furniture('partition',17,10,2,1),furniture('partition',20,10,1,1),furniture('partition',22,10,2,1),furniture('partition',15,6,1,4),furniture('partition',19,6,1,4),furniture('bed',11,7,1,1),furniture('bed',17,7,1,1),furniture('chest',21,7,1,1)],
-  tavern:[furniture('bottles',15,6,7,1),furniture('counter',14,8,9,1),furniture('table',11,11,3,1),furniture('table',18,11,2,1),furniture('table',21,13,2,1),furniture('stool',11,12,1,1),furniture('stool',13,12,1,1),furniture('stool',18,12,1,1),furniture('stool',22,14,1,1),furniture('barrel',10,7,1,1)],
-  yard:[furniture('shelf',11,6,3,1),furniture('table',14,9,5,2),furniture('stool',14,8,1,1),furniture('stool',17,8,1,1),furniture('stool',14,11,1,1),furniture('stool',17,11,1,1),furniture('chest',22,12,1,1)],
-  backyard:[furniture('rack',11,7,4,1),furniture('rack',19,7,4,1),furniture('barrel',21,10,1,1),furniture('chest',12,10,1,1)],
-  cellar:[furniture('barrel',12,8,1,1),furniture('chest',20,8,2,1),furniture('barrel',20,13,1,1)]
-};
+// One footprint per solid object. Tabletop clues own their supporting stand.
+// The same footprint is used for navigation, depth sorting and rendering.
+const fixtures={};
+function furnish(room,items){
+  fixtures[room]=items.map(([type,x,y,w=1,h=1])=>furniture(type,x,y,w,h));
+}
+furnish('inn',[
+  ['shelf',11,6,3],['keys',16,6,3],['chest',20,6],['counter',16,8,4],
+  ['table',11,10,2],['stool',11,11],['bench',10,14,2],['planter',10,12],
+  ['table',20,12,2],['stool',21,13],['stool',19,13],['bench',21,15,2],['barrel',23,9],['crate',23,10]
+]);
+furnish('innUp',[
+  ['partition',10,10,3],['partition',14,10,2],['partition',17,10,4],['partition',22,10,2],
+  ['partition',15,6,1,4],['partition',19,6,1,4],['bed',11,7,1,2],['bed',17,7,1,2],
+  ['chest',20,7],['table',13,7],['stool',13,8],['chest',18,7],
+  ['bench',11,13,3],['table',22,13],['planter',10,15],['planter',23,15],['linen',15,15,2]
+]);
+furnish('tavern',[
+  ['bottles',15,6,7],['counter',14,8,9],['barrel',23,6],['barrel',24,6],['barrel',10,7],
+  ['bench',10,15,2],['stool',15,9],['stool',18,9],['stool',21,9],['shelf',11,6,2],
+  ['table',11,11,3],['table',18,11,2],['table',22,14,2],
+  ['stool',11,12],['stool',13,12],['stool',18,12],['stool',23,15],['planter',24,12]
+]);
+furnish('yard',[
+  ['shelf',11,6,3],['table',14,9,5,2],['stool',14,8],['stool',17,8],['stool',14,11],['stool',17,11],
+  ['chest',22,12],['bench',10,10,2],['bench',21,14,2],['rack',17,6,2],['stool',20,11],['barrel',23,8],['chest',11,14]
+]);
+furnish('backyard',[
+  ['rack',11,7,4],['rack',19,7,4],['barrel',21,10],['barrel',22,10],['chest',12,10],
+  ['bench',13,13,3],['crate',21,14],['crate',22,14],['planter',10,10],['barrel',10,6]
+]);
+furnish('cellar',[
+  ['barrel',12,8],['chest',20,8,2],['barrel',20,13],['crate',13,8],['crate',14,8],
+  ['barrel',12,12],['shelf',16,7,2],['crate',21,13]
+]);
 const scenes={
   town:[
     ...buildings.map(b=>object(b.kind??'home-'+b.door+'-'+b.y,b.door,b.y+b.h-1,'facade',b.name,b.kind?{door:b.kind,spawn:start[b.kind]}:{say:'门上的小木牌写着「夜里请轻敲」。屋内有人低声说话。'})),
-    object('cart',15,5,'cart','带泥的手车',{place:'gate',acts:['cart'],say:'车板的缝隙里粘着泥和枯草。'}),
-    object('guard',19,5,'npc','守门人',{coat:'#526a83',place:'gate',acts:['raid'],say:'「往北就是林地。天黑之后，过桥得多留个心眼。」'}),
-    object('bell',17,3,'bell','北门警钟',{place:'gate',acts:['alarm'],say:'一根粗麻绳从生了铜锈的警钟垂下。'}),
+    object('cart',14,5,'cart','带泥的手车',{place:'gate',acts:['cart'],say:'车板的缝隙里粘着泥和枯草。'}),
+    object('guard',20,5,'npc','守门人',{hide:s=>s.phase===2&&!s.flags.evacuated,coat:'#526a83',place:'gate',acts:['raid'],say:'「往北就是林地。天黑之后，过桥得多留个心眼。」'}),
+    object('bell',15,3,'bell','北门警钟',{place:'gate',acts:['alarm'],say:'一根粗麻绳从生了铜锈的警钟垂下。'}),
     object('well',17,12,'well','石井',{say:'井沿被往来取水的人磨得光亮。'}),
     object('mayor',18,12,'npc','镇长',{coat:'#95637a',place:'square',acts:['depose','ask'],hide:s=>s.flags.deposed,say:'「路过灰渡的客人都可以歇一晚。房钱就算在我账上。」'}),
     object('villager',15,12,'npc','镇民',{coat:'#985e43',place:'square',acts:['thanks'],say:'「天快黑了。愿你在灰渡睡个好觉。」'}),
-    object('road',17,20,'sign','王都路牌',{place:'square',acts:['leave'],say:'南行三日即是王都。镇外的山路夜间没有灯。'}),
-    object('skirmishA',15,7,'npc','猎魔队员',{role:'hunter',show:s=>s.phase===2&&!s.flags.evacuated,say:'再撑一下！先把街上的人送走！'}),
-    object('skirmishB',19,7,'npc','守门人',{role:'guard',show:s=>s.phase===2&&!s.flags.evacuated,say:'左边守不住了！谁来扶一把伤员？'}),
-    ...[[15,'packA'],[19,'packB']].map(([x,id])=>object(id,x,6,'monster','林地魔物',{show:s=>s.phase===2&&!s.flags.evacuated,say:'猎魔队挡住了它的去路。'})),
+    object('road',19,19,'sign','王都路牌',{place:'square',acts:['leave'],say:'南行三日即是王都。镇外的山路夜间没有灯。'}),
+    object('skirmishA',15,7,'npc','猎魔队员',{face:'up',role:'hunter',show:s=>s.phase===2&&!s.flags.evacuated,say:'再撑一下！先把街上的人送走！'}),
+    object('skirmishB',19,7,'npc','守门人',{face:'up',role:'guard',show:s=>s.phase===2&&!s.flags.evacuated,say:'左边守不住了！谁来扶一把伤员？'}),
+    ...[[15,'packA'],[19,'packB']].map(([x,id])=>object(id,x,6,'monster','林地魔物',{face:x===19?'left':'right',show:s=>s.phase===2&&!s.flags.evacuated,say:'猎魔队挡住了它的去路。'})),
     object('beast',17,6,'beast','银灰巨兽',{place:'gate',acts:['fight'],show:s=>s.phase===2,say:'巨兽低着头在断木间踱步。几名镇民还没越过拒马。'}),
     object('refugee',16,8,'npc','被困的镇民',{coat:'#af7154',place:'gate',acts:['evacuate'],show:s=>s.phase===2&&!s.flags.evacuated,say:'横梁挡住了他们通向石屋的路。'}),
     object('gardener',8,15,'npc','织工',{coat:'#837297',say:'「白日里，马车都绕过井边。夜里可就另说了。」'})
@@ -51,19 +78,19 @@ const scenes={
   innUp:[
     portal('stairs',20,15,'stairs','回旅店一楼','inn',[22,8]),
     object('window',22,6,'window','临街木窗',{place:'inn',acts:['scout','ledger'],say:'透过它能看见旅店后门和柜台侧面的半扇窗。'}),
-    object('bed',22,8,'bed','你的床铺',{place:'inn',acts:['night'],say:'床头放着用细绳捆好的行囊。'})
+    object('bed',22,8,'bed','你的床铺',{h:2,place:'inn',acts:['night'],say:'床头放着用细绳捆好的行囊。'})
   ],
   tavern:[
     portal('out',12,16,'exit','走出酒馆','town',[26,14]),
     object('barkeep',18,7,'npc','酒保',{coat:'#718652',say:'「麦酒在桶里。想点一杯，到吧台后面也能找到我。」'}),
     object('ron',16,12,'npc','猎魔队长罗恩',{coat:'#53708b',place:'tavern',acts:['drunk'],show:s=>s.phase===0,say:'罗恩把空杯翻过来，低头拢了拢斗篷。'}),
     object('patron',14,11,'npc','喝酒的木匠',{coat:'#a68544',say:'「从前林子里一有动静，夜巡的人早就上路了。」'}),
-    object('fire',10,9,'fire','壁炉',{say:'火光照在空着的长椅上。'})
+    object('fire',9,9,'fire','壁炉',{say:'火光照在空着的长椅上。'})
   ],
   yard:[
     portal('out',12,16,'exit','走出值房','town',[26,8]),
     portal('rear',21,6,'exit','通往后院','backyard',start.backyard),
-    object('book',20,9,'book','巡逻簿',{place:'yard',acts:['old'],say:'纸页皱起，有几处墨迹深得盖住了旧字。'}),
+    object('book',20,10,'book','巡逻簿',{place:'yard',acts:['old'],say:'纸页皱起，有几处墨迹深得盖住了旧字。'}),
     object('veteran',13,13,'npc','旧巡夜人',{coat:'#777b51',place:'yard',acts:['guard'],say:'他一边磨枪尖，一边听着北门方向的声响。'})
   ],
   backyard:[
@@ -77,7 +104,7 @@ const scenes={
     object('ron',17,11,'npc','猎魔队长罗恩',{coat:'#53708b',place:'yard',acts:['find','mentor','flee'],show:s=>s.phase>=2&&!s.flags.fled,say:'队长把腰间的徽章摘下来，握在掌心。'})
   ]
 };
-const woods=[[1,2],[2,4],[1,8],[2,14],[1,17],[3,20],[8,20],[20,20],[31,20],[32,13],[32,9],[32,5],[9,2],[21,3]];
+const woods=[[1,2],[2,4],[1,8],[2,14],[1,17],[3,20],[4,20],[20,20],[32,20],[32,13],[32,9],[32,5],[9,2],[21,3],[14,3],[20,3],[3,13],[13,10],[19,15],[31,10],[2,10],[2,18],[31,2]];
 function activeObjects(area,s){
   const poses=s.npcs?.[s.phase]?.[area];
   return scenes[area].filter(o=>(!o.show||o.show(s))&&(!o.hide||!o.hide(s)))
@@ -92,7 +119,7 @@ function tileBlocked(area,x,y,s,hidden=[]){
     const [a,b,w,h]=bounds[area];
     if(!inside({x:a,y:b,w,h})||fixtures[area].some(inside))return true;
   }
-  return activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.x===x&&o.y===y);
+  return activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.type!=='tracks'&&o.x===x&&y>=o.y&&y<o.y+(o.h||1));
 }
 function pathTo(area,from,goals,s,avoid,hidden=[]){
   const queue=[[from,[]]], seen=new Set([from.join(',')]);

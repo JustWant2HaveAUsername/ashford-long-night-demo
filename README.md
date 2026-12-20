@@ -17,6 +17,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ## 操作
 
 - 方向键或 WASD 移动，E 与附近的人或物件交互。
+- 可调查的物件和出入口有金白色星光，每 1.8 秒闪烁一次。开启系统的减少动态效果后，星光保持常亮。
 - 手机使用屏幕方向键与交互键，支持横屏和竖屏。
 - 按 J 或点右上角的「见闻簿」随时查看已发现的线索，也可以从 Esc 暂停菜单进入。新见闻会在屏幕上短暂提示。
 - 见闻按发现时间从新到旧排列。点击标题回放对白或调查原文，也可用上下键选中、E 确认、左右键翻页。Esc 返回上一级，J 合上见闻簿。回忆不会改变剧情。
@@ -26,7 +27,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## 项目结构
 
-`dist/` 包含可直接运行和托管的完整游戏。剧情规则在 `game.js`，地图与居民在 `world.js` 和 `residents.js`，像素绘制与过场在 `pixels.js` 和 `cutscenes.js`。见闻簿、对白回放和异闻录在 `journal.js`。
+`dist/` 包含可直接运行和托管的完整游戏。剧情规则在 `game.js`，地图与居民在 `world.js` 和 `residents.js`，`pixels.js` 负责场景绘制和交互光点，`people.js` 绘制角色与魔物，`art.js` 和 `scenery.js` 绘制建筑和地面，`details.js` 和 `furnishings.js` 绘制物件与家具。剧情过场见 `cutscenes.js`。见闻簿、对白回放和异闻录在 `journal.js`。
 
 ## 声音与对白
 

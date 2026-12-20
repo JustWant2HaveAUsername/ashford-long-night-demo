@@ -213,6 +213,7 @@ async function attackOnTown(){
   await line('hunter','站住！举矛！堵住缺口，别让它们过去！','guard');
   await animateActors([[hunters[0],15,7],[hunters[1],19,7],[giant,17,6],[prowlers[0],15,6],[prowlers[1],19,6]],460);
   sound.fx('impact');
+  hunters.forEach(a=>a.face='up');prowlers[1].face='left';frameShot();
   await line('hunter','队长呢？他不来我们撑不住啊！','guard');
   await line('guard','先把街上的人带进石屋！我还能再挡一下！','hunter');
   await walkShot(hero,17,7);
@@ -221,6 +222,7 @@ async function rescueOpening(){
   const hero=actor('hero',pos[0],pos[1]), civilian=actor('refugee',16,8);
   const hunters=[actor('hunter',15,7),actor('guard',19,7)];
   const prowlers=[actor(null,15,6,'monster'),actor(null,19,6,'monster')];
+  hunters.forEach(a=>a.face='up');prowlers[1].face='left';
   setShot('town',[hero,civilian,...hunters,...prowlers],['skirmishA','skirmishB','packA','packB','refugee'],2);
   sound.fx('growl');
   await line('hunter','它们压过来了！剩下的人在石屋前，你去清出一条路！');
@@ -254,18 +256,15 @@ async function eliteDuel(){
   finally{$('dayCard').hidden=true;}
 }
 function paintRoad(t){
-  const w=canvas.width/4,h=canvas.height/4;
-  ink.setTransform(4,0,0,4,0,0);
-  box(0,0,w,h,'#465d50');
-  const track=Math.round(h*.79);
-  box(0,track-16,w,47,'#b29a78');box(0,track-16,w,3,'#877953');
-  const offset=Math.floor(t*.055);
-  for(let i=-1;i<12;i++){
-    const x=i*64-offset%64;
-    tree(x,track-45,1);tree(x+32,track+35,0);
-    box(x+19,track+12,5,1,'#978466');box(x+42,track-5,3,1,'#d1b996');
-  }
-  horse(Math.floor(w*.39),track-12,Math.floor(t/115)%4);
+  landscape(t/movementRate);
+  const sky=$('dusk');
+  // Crop only once, in viewport space. Centre the rider (626,475) on narrow phones.
+  const w=innerWidth,h=innerHeight,scale=Math.max(w/sky.width,h/sky.height);
+  const x=Math.min(0,Math.max(w-sky.width*scale,w*.5-626*scale));
+  const y=(h-sky.height*scale)*.79;
+  ink.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);ink.imageSmoothingEnabled=false;
+  ink.drawImage(sky,x,y,sky.width*scale,sky.height*scale);
+  ink.setTransform(1,0,0,1,0,0);
 }
 async function roadCredits(story){
   sound.sync(4);

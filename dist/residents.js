@@ -14,8 +14,12 @@ buildings.filter(b=>!b.kind).forEach((b,i)=>{
   const door=scenes.town.find(o=>o.type==='facade'&&o.x===b.door&&o.y===b.y+b.h-1);
   door.door=room;door.spawn=[13,13];
   areaName[room]=b.name;start[room]=door.spawn;bounds[room]=[11,7,11,8];
-  fixtures[room]=[furniture('bed',20,8,1,1),furniture(workbench,12,8,2,1),furniture('table',17,10,2,1),furniture('stool',18,11,1,1)];
+  furnish(room,[
+    ['bed',20,8,1,2],[workbench,12,8,2],['table',17,10,2],['stool',18,11],
+    ['bench',11,11,2],['planter',21,12],['shelf',16,7,2],['chest',18,8],
+    [['crate','linen','linen','crate','barrel','crate'][i],11,9]
+  ]);
   cast[id]={name,shape,coat,hair:'#665047',trim:'#c1a578'};
   scenes[room]=[portal('out',13,14,'exit','走出民居','town',[door.x,door.y+1]),
-    object(id,15,10,'npc',name,{say,note}),object('keepsake',14,8,id==='potter'?'markedLamp':'book',propName,{say:description})];
+    object(id,15,10,'npc',name,{say,note}),object('keepsake',14,8,['markedLamp','chart','tag','sole','tides','whistles'][i],propName,{say:description})];
 });

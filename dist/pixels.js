@@ -2,103 +2,84 @@ const canvas=document.getElementById('world');
 let ink=canvas.getContext('2d');
 ink.imageSmoothingEnabled=false;
 const box=(x,y,w,h,c)=>{ink.fillStyle=c;ink.fillRect(x,y,w,h);};
-function patches(x,y,points){for(const [dx,dy,w,h,c] of points)box(x+dx,y+dy,w,h,c);}
-function horse(x,y,frame){
-  const stride=[0,2,0,-2][frame]??0;
-  patches(x,y,[[1,18,22,3,'#3d473c'],[2,8,15,8,'#69483b'],[4,8,13,4,'#a17151'],[15,5,4,8,'#81573e'],[17,3,5,6,'#9e6d49'],[18,2,2,3,'#513b34'],[21,6,2,3,'#533d32'],[1,10,3,7,'#523a34'],[4+stride,14,3,6,'#624439'],[13-stride,14,3,6,'#624439'],[8,9,4,7,'#a98b52']]);
-  patches(x,y,[[6,9,11,2,'#783944'],[7,11,8,1,gold],[17,5,4,1,'#d9a570'],[18,4,1,1,dark],[13,7,5,1,'#543431']]);
-  person(x+4,y-4,cast.hero.coat,'right',0,true,'hero');
-}
-
-function prop(o){
-  const x=Math.round(o.x*TILE*4)/4,y=Math.round(o.y*TILE*4)/4;
-  switch(o.type){
-    case 'tracks':case 'post':case 'boots':case 'letter':case 'basket':case 'pot':case 'mug':curiosity(o);break;
-    case 'npc':person(x,y,cast[o.role??o.id]?.coat??o.coat,o.face,o.frame,false,o.role??o.id);break;
-    case 'horse':horse(x,y,o.frame);break;
-    case 'monster':drawAnimal(o);break;
-    case 'facade':break;
-    case 'stairs':patches(x,y,[[1,1,14,14,'#523d37'],[2,2,12,3,'#d4a471'],[2,6,12,3,'#be8e60'],[2,10,12,3,'#a67756'],[1,2,1,12,'#e0bc80']]);break;
-    case 'hatch':patches(x,y,[[0,2,16,12,'#5c4c3b'],[1,3,14,10,'#8b7451'],[4,3,1,10,'#685c43'],[9,3,1,10,'#685c43'],[11,8,3,2,'#c5ab73']]);break;
-    case 'rack':drawFixture({type:'rack',x:o.x,y:o.y,w:1,h:1});break;
-    case 'door':patches(x,y,[[3,-3,10,18,'#493a36'],[5,-2,6,15,'#705346'],[10,6,1,2,'#e7bc7b'],[1,14,14,2,'#8e7961']]);break;
-    case 'exit':patches(x,y,[[0,3,16,12,'#735c4f'],[2,4,12,9,'#ba8560'],[4,6,8,5,'#a25b4b']]);break;
-    case 'cart':patches(x,y,[[0,4,14,8,'#553f36'],[1,4,12,6,'#a48158'],[3,5,8,4,'#78674e'],[3,10,4,5,'#473a38'],[9,11,3,4,'#493a32'],[13,6,3,2,'#b49665']]);break;
-    case 'bell':patches(x,y,[[1,1,2,14,'#655449'],[13,1,2,14,'#655449'],[1,1,14,2,'#b29971'],[6,3,4,6,'#bd9353'],[5,8,6,2,'#e6bb63'],[7,10,1,4,'#655449']]);break;
-    case 'well':patches(x,y,[[1,5,14,10,'#526063'],[2,4,12,4,'#b1aea0'],[4,5,8,3,'#37464a'],[3,10,10,1,'#83817e'],[2,13,12,1,'#6b7778']]);break;
-    case 'sign':patches(x,y,[[7,2,2,13,'#6f513d'],[2,3,12,6,'#ad825d'],[3,4,10,1,'#d5af78'],[4,6,6,1,'#6f513d']]);break;
-    case 'window':break;
-    case 'bed':patches(x,y,[[2,1,12,14,'#684638'],[3,2,10,4,'#eeeece'],[3,6,10,7,'#7d8a66'],[3,7,10,1,'#b4b486'],[3,14,2,2,'#513b32'],[11,14,2,2,'#513b32']]);break;
-    case 'fire':patches(x,y,[[0,0,16,15,'#625451'],[2,2,12,10,'#3e3334'],[4,8,8,3,'#bd5740'],[6,5,4,6,'#ec8d49'],[7,8,3,3,'#f6ce71'],[1,12,14,2,'#a28c78']]);break;
-    case 'markedLamp':patches(x,y,[[3,12,10,2,'#735143'],[4,5,8,7,'#d19866'],[5,3,6,2,'#77523f'],[7,6,2,1,'#563c33'],[6,7,1,1,'#563c33'],[9,7,1,1,'#563c33'],[5,8,6,1,'#563c33']]);break;
-    case 'book':patches(x,y,[[0,7,16,7,'#65483b'],[1,6,14,5,'#b2885e'],[3,5,10,4,'#675744'],[4,4,8,4,'#e2c996'],[7,4,1,4,'#9a795d']]);break;
-    case 'cage':patches(x,y,[[0,1,16,14,'#613e32'],[1,2,14,10,'#3d302e'],[5,8,7,4,'#b2aa91'],[6,6,4,4,'#d2c9ab'],[1,1,2,14,'#b98861'],[6,1,1,14,'#a27754'],[10,1,1,14,'#a27754'],[13,1,2,14,'#b98861'],[1,12,14,2,'#ad8059']]);break;
-    case 'beast':drawAnimal(o);break;
-  }
-}
-function drawFixture({type,x:tx,y:ty,w:tw,h:th}){
-  const x=tx*TILE,y=ty*TILE,w=tw*TILE,h=th*TILE;
-  if(type==='bed'){prop({type,x:tx,y:ty});return;}
-  if(type==='barrel'){
-    patches(x,y,[[3,2,10,13,'#67483b'],[4,3,8,10,'#a47850'],[3,5,10,2,'#585142'],[3,10,10,2,'#585142'],[6,3,1,10,'#bd925d']]);return;
-  }
-  if(type==='stool'){
-    patches(x,y,[[4,8,2,7,'#594237'],[10,8,2,7,'#594237'],[3,5,10,6,'#7b5140'],[4,5,8,4,'#bb8d64']]);return;
-  }
-  if(type==='partition'){
-    box(x,y,w,h,'#684943');box(x+2,y,w-4,h-4,'#b38c69');
-    for(let p=4;p<h;p+=9)box(x+2,y+p,w-4,1,'#8c6957');
-    box(x,y+h-3,w,3,'#835e49');return;
-  }
-  box(x+1,y+3,w-2,h-2,'#63473b');
-  box(x+2,y+2,w-4,h-6,'#a27855');
-  box(x+2,y+2,w-4,2,'#ce9e6d');
-  if(type==='chest'){box(x+2,y+8,w-4,2,'#704c3c');box(x+w/2-2,y+8,4,4,'#d5b270');}
-  if(type==='table'){
-    box(x+4,y+5,w-8,h-10,'#ac805b');
-    box(x+6,y+5,w-12,1,'#c0956a');
-    if(w>=30){box(x+w/2-3,y+5,6,4,'#dfc6a0');box(x+w/2-1,y+6,3,2,'#9f6f4b');}
-  }
-  if(type==='shelf'||type==='bottles'||type==='rack'){
-    box(x+3,y+4,w-6,h-6,'#513f38');
-    for(let n=5;n<w-6;n+=6){
-      if(type==='rack'){
-        box(x+n,y+3,1,11,'#b4764e');box(x+n-1,y+3,3,3,'#c4c9b4');
-      }else{
-        const color=['#b7964c','#8b5265','#759361'][Math.floor(n/6)%3];
-        box(x+n,y+7,3,5,color);box(x+n+1,y+5,1,3,color);
-      }
-    }
-    box(x+2,y+h-3,w-4,2,'#bc9366');
-  }
-}
 function viewFor(area){
   if(area==='town')return {scale:4,x:0,y:0};
   const [l,t,w,h]=bounds[area];
   const scale=8;
   return {scale,x:(canvas.width-w*TILE*scale)/2-l*TILE*scale,y:(canvas.height-h*TILE*scale)/2-t*TILE*scale};
 }
+
+// A CSS-only pulse keeps idle frames free of canvas work, including on phones.
+const glintY={facade:18,stairs:14,exit:16,window:-23,bell:-10,well:8,cart:5,post:-5,
+  rack:-26,sign:-3,cage:2,hatch:20,fire:12,tracks:24,bed:18,boots:11,bowl:27,
+  cloth:20,linenBasket:9,bread:9,pears:14,shards:15,pot:-7,kettle:-8};
+const hasGlint=o=>!['npc','beast','monster'].includes(o.type);
+let glintKey='';
+function markObjects(room,objects,target,view,shot){
+  const layer=$('glints');
+  layer.hidden=!!shot||onTitle||cinematic;
+  if(layer.hidden)return;
+  const props=objects.filter(hasGlint);
+  const key=room+':'+props.map(o=>o.id).join('/');
+  if(key===glintKey){
+    for(const el of layer.children)el.classList.toggle('near',el.dataset.id===target?.id);
+    return;
+  }
+  glintKey=key;
+  const unit=view.scale/4;
+  layer.replaceChildren(...props.map(o=>{
+    const star=document.createElement('i');
+    star.dataset.id=o.id;star.className=target?.id===o.id?'near':'';
+    star.style.left=100*(view.x+(o.x*64+36)*unit)/canvas.width+'%';
+    star.style.top=100*(view.y+(o.y*64+(glintY[o.type]??1))*unit)/canvas.height+'%';
+    star.style.animationDelay=-((o.x*71+o.y*43)%1800)+'ms';
+    return star;
+  }));
+}
 function highlight(o){
-  const x=o.x*TILE-1,y=o.y*TILE-1,c='#ffe1a2',edge='#423429';
-  for(const [a,b,dx,dy] of [[x,y,1,1],[x+17,y,-1,1],[x,y+17,1,-1],[x+17,y+17,-1,-1]]){
-    box(a-1,b-1,3,3,edge);
-    box(Math.min(a,a+dx*3),b,4,1,c);
-    box(a,Math.min(b,b+dy*3),1,4,c);
+  const y=o.y*64+(o.type==='window'?-54:0);
+  for(const d of [-1,1]){
+    const x=o.x*64+32+d*29;
+    for(const e of [-1,1]){
+      const b=y+27+e*29+(e>0?64*((o.h||1)-1):0);
+      for(const [n,c] of [[4,dark],[2,ivory]])stroke(c,n,x-10*d-n/2,b-n/2,x-n/2,b-n/2,x-n/2,b-9*e-n/2);
+    }
   }
 }
-let backdrop,previousField;
-function drawWorld(area,state,pos,face,step,target,shot){
-  const height=area==='town'?ROWS*TILE*4:1664;
+// Keep the outdoor background and at most one current interior in memory.
+let backdrop,previousField,townImage;
+const sprites=new Map();
+function surface(w,h,fn){
+  const s=document.createElement('canvas'),front=ink;
+  s.width=w;s.height=h;ink=s.getContext('2d');
+  try{fn();}finally{ink=front;}
+  return s;
+}
+function drawLayer(o,room){
+  const x=Math.round(o.x*64),y=Math.round(o.y*64);
+  if(o.type==='facade')return;
+  if(o.type==='beast'||o.type==='monster'){drawAnimal(o);return;}
+  const actor=o.type==='npc',role=o.role??o.id;
+  const paint=()=>actor?person(0,0,o.coat,o.face,o.frame,role==='hero',role):drawProp(o,room);
+  if(actor&&gesture){at(x,y,paint);return;}
+  const key=actor?[role,o.face||'down',o.frame||0].join(':'):[room,o.type,o.x,o.y].join(':');
+  if(!sprites.has(key)){
+    const w=(o.w||1)*64,h=(o.h||1)*64;
+    sprites.set(key,surface(w+64,h+112,()=>at(32,80,paint)));
+  }
+  ink.drawImage(sprites.get(key),x-32,y-80);
+}
+function drawWorld(room,state,pos,face,step,target,shot){
+  const height=room==='town'?ROWS*TILE*4:1856;
   if(canvas.height!==height)canvas.height=height;
-  ink.setTransform(1,0,0,1,0,0);
-  positionCamera(area,pos,shot);
-  const view=viewFor(area);
-  const tile=view.scale*TILE;
-  // The camera moves the canvas itself. Only the old and new hero neighbourhoods
-  // need repainting while the rest of the scene is stationary.
+  ink.setTransform(1,0,0,1,0,0);ink.imageSmoothingEnabled=false;
+  positionCamera(room,pos,shot);
+  const view=viewFor(room),unit=view.scale/4,tile=64*unit;
+  const actors=activeObjects(room,state).filter(o=>!shot?.hide?.includes(o.id));
+  markObjects(room,actors,target,view,shot);
   const previous=previousField;
-  previousField=shot?null:{area,state,pos};
-  const partial=previous?.area===area&&previous.state===state&&!shot&&
+  previousField=shot?null:{room,state,pos,phase:state.phase};
+  const partial=previous?.room===room&&previous.state===state&&!shot&&previous.phase===state.phase&&
     Math.abs(previous.pos[0]-pos[0])+Math.abs(previous.pos[1]-pos[1])<=1;
   ink.save();
   if(partial){
@@ -106,58 +87,53 @@ function drawWorld(area,state,pos,face,step,target,shot){
     ink.rect(Math.floor(view.x+(pos[0]-3)*tile),Math.floor(view.y+(pos[1]-3)*tile),7*tile,7*tile);
     ink.clip();
   }
-  box(0,0,canvas.width,canvas.height,area==='cellar'?'#252824':'#30352b');
-  ink.setTransform(view.scale,0,0,view.scale,view.x,view.y);
-  if(backdrop?.area!==area){
-    const surface=document.createElement('canvas');
-    surface.width=canvas.width;surface.height=height;
-    const front=ink;
-    ink=surface.getContext('2d');
-    ink.setTransform(view.scale,0,0,view.scale,view.x,view.y);
-    try{terrain(area);}finally{ink=front;}
-    backdrop={area,surface};
+  if(backdrop?.room!==room){
+    sprites.clear();
+    const make=()=>surface(canvas.width,height,()=>{
+      box(0,0,canvas.width,height,'#171421');
+      ink.setTransform(unit,0,0,unit,view.x,view.y);terrain(room);
+    });
+    backdrop={room,image:room==='town'?(townImage??=make()):make()};
   }
-  ink.setTransform(1,0,0,1,0,0);
-  ink.drawImage(backdrop.surface,0,0);
-  ink.setTransform(view.scale,0,0,view.scale,view.x,view.y);
-  if(area==='innUp')drawRoomDoors(pos);
-  const actors=activeObjects(area,state).filter(o=>!shot?.hide?.includes(o.id));
-  const hero={x:pos[0],y:pos[1],hero:true};
-  const layers=[...(fixtures[area]??[]),...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])].sort((a,b)=>a.y-b.y);
+  ink.drawImage(backdrop.image,0,0);
+  ink.setTransform(unit,0,0,unit,view.x,view.y);
+  if(room==='innUp'){
+    for(const x of [13,16,21]){
+      const near=Math.abs(pos[0]-x)<1.12&&Math.abs(pos[1]-10)<1.65;
+      if(near){
+        for(const i of [0,57])timber(x*64+i,620,7,78);
+      }else at(x*64,640,()=>{ink.scale(1,.81);doorway(32,72);});
+    }
+  }
+  const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step};
+  const depth=o=>o.y+(o.h??1);
+  const layers=[...(fixtures[room]??[]),...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])].sort((a,b)=>depth(a)-depth(b));
   for(const o of layers){
-    if(partial&&(o.x>pos[0]+4||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+5||o.y+(o.h??1)<pos[1]-4))continue;
-    if(o.hero)person(o.x*16,o.y*16,'#5a745f',face,step,true,'hero');
-    else if(o.w){if(!['bench','planter','crate'].includes(o.type))drawFixture(o);}
-    else prop(o);
-    if(!o.hero&&!['npc','horse','facade','beast','monster'].includes(o.type)){furnishingDetail(o);smallDetails(o);}
+    if(partial&&(o.x>pos[0]+5||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+6||depth(o)<pos[1]-4))continue;
+    drawLayer(o,room);
   }
-  if(state.phase===1||state.phase===2){
+  const night=state.phase===1||state.phase===2;
+  if(night){
     ink.setTransform(1,0,0,1,0,0);
-    box(0,0,canvas.width,canvas.height,area==='town'?'#172a5e59':'#292a5b2d');
-    ink.setTransform(view.scale,0,0,view.scale,view.x,view.y);
+    box(0,0,canvas.width,height,room==='town'?'#16245952':'#24235b20');
+    ink.setTransform(unit,0,0,unit,view.x,view.y);
+  }
+  if(room==='town'){
+    for(const b of buildings)radiance(b.door*64-7,(b.y+b.h)*64-48,night?119:68,night?'#ff9a355b':'#ff9a3530');
   }
   if(shot?.slash){
     const [x,y]=shot.slash;
-    patches(x*TILE,y*TILE,[[0,11,3,2,'#fbd188'],[3,8,4,3,'#fff5ce'],[7,5,4,3,'#fff5ce'],[11,2,4,3,'#ffe6a2'],[15,0,3,2,'#eaba7b']]);
+    at(Math.round(x*64),Math.round(y*64),()=>{
+      poly('#e29141',-8,60,20,21,57,1,85,-6,50,11,28,27);
+      stroke('#fff5ce',3,-5,56,21,22,52,5,78,-4);
+    });
   }
-  if(shot?.flash){
-    ink.setTransform(1,0,0,1,0,0);
-    box(0,0,canvas.width,canvas.height,shot.flash);
-  }
-  if(area==='town'){
-    for(const b of buildings)lightPool(b.door*16,(b.y+b.h)*16-10,state.phase===1||state.phase===2?32:17);
-  }else{
-    const [l,t,w]=bounds[area];
-    for(const i of wallLamps(area,w))lightPool((l+i)*16+8,t*16,32);
-    for(const o of actors)if(o.type==='fire')lightPool(o.x*16+8,o.y*16+9,43);
-  }
-  ink.save();
   ink.setTransform(1,0,0,1,0,0);
-  const vignette=ink.createRadialGradient(canvas.width/2,height/2,height*.21,canvas.width/2,height/2,canvas.width*.61);
-  vignette.addColorStop(0,'#13122700');vignette.addColorStop(1,'#13122777');
+  const vignette=ink.createRadialGradient(canvas.width/2,height/2,height*.26,canvas.width/2,height/2,canvas.width*.61);
+  vignette.addColorStop(0,'#10112400');vignette.addColorStop(1,'#0c0c2175');
   box(0,0,canvas.width,height,vignette);
-  ink.restore();
+  if(shot?.flash)box(0,0,canvas.width,height,shot.flash);
+  ink.setTransform(unit,0,0,unit,view.x,view.y);
   if(target)highlight(target);
   ink.restore();
-  ink.setTransform(1,0,0,1,0,0);
 }
