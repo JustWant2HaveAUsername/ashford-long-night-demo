@@ -42,7 +42,7 @@ window.addEventListener('pagehide',()=>{if(!onTitle&&!cinematic)saveJourney();})
 function render(){
   clearTimeout(saveTimer);
   if(moving)saveTimer=setTimeout(saveJourney,180);else saveJourney();
-  $('location').textContent=areaName[area];
+  $('location').textContent=area==='town'&&pos[0]>=33?'灰渡镇 · 东街':areaName[area];
   $('phase').textContent=times[state.phase];
   $('count').textContent=state.notes.length||'';
   const quest=mainQuest(state,area);
@@ -233,7 +233,7 @@ function objectLine(o,room,phase){
   const role=o.role??o.id;
   const inBattle=o.id.startsWith('skirmish');
   const ron=role==='ron'&&room==='cellar'?'别站在门口……外面的声音你也听见了吧？':null;
-  const intro=o.type==='npc'?(inBattle?o.say:ron??prompts[role]??o.say):
+  const intro=o.type==='npc'?(inBattle?o.say:o.greeting??ron??prompts[role]??o.say):
     o.id==='bell'&&phase===1?'钟绳猛地抖起来。门缝间掠过一片火光。':o.say;
   return {name:o.name,text:intro,role:o.type==='npc'?role:null};
 }

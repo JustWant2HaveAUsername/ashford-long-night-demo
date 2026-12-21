@@ -45,13 +45,16 @@ const {pathToFileURL}=require('node:url');
     await capture('hall');
     for(const [width,height] of [[1366,800],[390,844],[844,390]]){
       await page.setViewportSize({width,height});
-      for(const [room,x,y] of [['town',8,12],['town',25,14],['inn',15,9],['tavern',17,12],['innUp',21,9],['yard',16,12],['town',17,7]]){
+      for(const [room,x,y] of [['town',8,12],['town',25,14],['town',45,8],['manor',16,12],['manorUp',18,13],['home_well',16,13],['barracks',16,14],['inn',15,9],['tavern',17,12],['innUp',21,9],['yard',16,12],['town',17,7]]){
         await run("area='"+room+"';pos=["+x+","+y+"];state.phase="+(y===7?2:0)+";face='down';previousField=null;render()");
         assert(await run(`(()=>{
           if(tileBlocked(area,...pos,state))throw new Error('invalid test placement '+area+' '+pos);
           const a=canvas.getBoundingClientRect(),b=$('glints').getBoundingClientRect();
           if(a.x!==b.x||a.y!==b.y||a.width!==b.width||a.height!==b.height)return false;
           const view=viewFor(area);
+          const heroY=a.y+(view.y+(pos[1]+.5)*view.scale*TILE)*a.height/canvas.height;
+          if(heroY<0||heroY>innerHeight)throw Error('player off screen '+area);
+          if(area==='town'&&pos[0]===45&&a.y+2*view.scale*TILE*a.height/canvas.height<0)throw Error('manor roof clipped');
           return [...$('glints').children].every(el=>{
             const o=activeObjects(area,state).find(obj=>obj.id===el.dataset.id);
             const rect=el.getBoundingClientRect();
@@ -66,6 +69,30 @@ const {pathToFileURL}=require('node:url');
     }
     await page.emulateMedia({reducedMotion:'reduce'});
     assert(await run("[...$('glints').children].every(el=>getComputedStyle(el).animationName==='none')"));
+    await run(`(async()=>{
+      state=fresh();
+      // Enter from the street, restore the exact save inside, then leave by the same door.
+      for(const o of scenes.town.filter(d=>d.type==='facade')){
+        area='town';pos=[o.x,o.y+1];face='up';render();
+        await interact();
+        if(area!==o.door)throw Error('entry '+o.name);
+        restoreJourney(readGuest());
+        if(area!==o.door||String(pos)!==String(o.spawn))throw Error('resume '+o.name);
+        face='down';await interact();
+        if(area!=='town'||pos[0]!==o.x||pos[1]!==o.y+1)throw Error('return '+o.name);
+      }
+      for(const lower of ['manor','tavern']){
+        const up=scenes[lower].find(o=>o.upstairs);
+        area=lower;pos=[up.x,up.y+1];face='up';render();await interact();
+        if(area!==up.door)throw Error('upstairs '+lower);
+        face='down';await interact();
+        if(area!==lower||pos[0]!==up.x||pos[1]!==up.y+1)throw Error('downstairs '+lower);
+      }
+      state.phase=3;state.flags={evacuated:true,fought:true};
+      area='home_well';pos=[18,10];face='right';render();
+      if(adjacent()?.id!=='refugee'||!objectLine(adjacent(),area,state.phase).text.includes('走回家'))throw Error('rescue epilogue');
+      state=fresh();
+    })()`);
     await run("area='inn';pos=[15,9];state.phase=0;face='up';render();interact()");
     assert(await run("open&&getComputedStyle($('glints')).visibility==='hidden'&&state.notes.length===1"));
     await run("closeScene();clearNotice();$('controls').hidden=true;$('tools').hidden=true;$('credits').hidden=false;fitCredits();paintRoad(500)");

@@ -70,6 +70,8 @@ function drawLayer(o,room){
   ink.drawImage(sprites.get(key),x-32,y-80);
 }
 function drawWorld(room,state,pos,face,step,target,shot){
+  const width=room==='town'?COLS*TILE*4:2176;
+  if(canvas.width!==width)canvas.width=width;
   const height=room==='town'?ROWS*TILE*4:1856;
   if(canvas.height!==height)canvas.height=height;
   ink.setTransform(1,0,0,1,0,0);ink.imageSmoothingEnabled=false;

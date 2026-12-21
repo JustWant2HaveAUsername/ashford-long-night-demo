@@ -59,7 +59,14 @@ function roads(){
     [23,[9.5,19.56],[9.5,20.5],[13.5,20.5],[17.1,18.7]],
     [22,[11.5,19.7],[11.5,20.5]],
     [22,[18,17.5],[21.7,17.5],[22,20.5],[28.55,20.5],[30.5,19.5],[30.5,18.6]],
-    [22,[21.7,17.5],[22.6,15],[24.7,14.5]], [21,[25.5,20.5],[25.5,19.8]]
+    [22,[21.7,17.5],[22.6,15],[24.7,14.5]], [21,[25.5,20.5],[25.5,19.8]],
+    [30,[26.5,8.55],[31.5,8.65],[35.5,8.65],[40.5,8.8],[40.5,12.5],[45.5,12.5]],
+    [23,[35.5,8.65],[35.5,7.8]],
+    [26,[26.5,14.55],[27.5,14.55],[29,15.34],[33.5,15.15],[40.5,15],[45.5,15],[50.5,15.65],[50.5,14.7]],
+    [24,[35.5,13.8],[35.5,15.1]], [24,[40.5,12.5],[40.5,19.5]],
+    [27,[30.5,19.5],[37.5,19.5],[40.5,19.5],[42,20.5],[44.5,20.5],[44.5,19.8]],
+    [22,[37.5,19.5],[37.5,18.7]],
+    [45,[45.5,7.8],[45.5,15]]
   ];
   // A shared mask keeps the paving continuous at junctions.
   ink.save();ink.lineJoin=ink.lineCap='round';
@@ -97,9 +104,9 @@ function roads(){
 }
 function townGround(){
   const r=rng(830);
-  meadow(0,0,2176,1408,r);roads();
-  for(let i=0;i<34;i++)if(i<15||i>19)conifer(i*64+27,65+r(35),i%2);
-  for(let j=1;j<23;j++)for(const x of [21,2151])conifer(x,j*64+36,j%2);
+  meadow(0,0,COLS*64,ROWS*64,r);roads();
+  for(let i=0;i<COLS;i++)if(i<15||i>19)conifer(i*64+27,65+r(35),i%2);
+  for(let j=1;j<23;j++)for(const x of [21,COLS*64-25])conifer(x,j*64+36,j%2);
   for(const [x,y] of woods){
     if(y===3&&[14,20].includes(x)){
       bricks(x*64,y*64-58,64,119,'#676275',13);
@@ -107,8 +114,11 @@ function townGround(){
       lamp(x*64+32,y*64-5);
     }else conifer(x*64+31,y*64+51,(x+y)%2);
   }
-  for(const b of buildings)house(b);
-  for(const [x,y,w] of [[4,2,4],[24,2,6],[4,14,3],[24,15,4],[12,15,2],[30,9,2]]){
+  for(const b of buildings){
+    if(b.kind==='manor')manorExterior(b);
+    else house(b);
+  }
+  for(const [x,y,w] of [[4,2,4],[24,2,6],[4,14,3],[24,15,4],[12,15,2],[29,9,1],[33,3,4],[35,9,4],[49,10,3],[48,17,2]]){
     at(x*64,y*64,()=>{
       for(let k=0;k<2;k++)for(let i=2;i<w*64;i+=15){
         const v=20+k*19+r(5);ellipse(i,v+3,10,5,'#292634');
@@ -132,19 +142,33 @@ function carpet(x,y,w,h,c){
       for(const i of [d,w-d])box(i,d,2,h-2*d,z);
     }
     for(let i=28;i<w-16;i+=24)for(const j of [11,h-10])poly('#e6aa6b',i-4,j,i,j-4,i+4,j,i,j+4);
-    for(let i=w/2-80;i<=w/2+80;i+=40)for(const d of [19,12,7]){
+    const reach=Math.min(2,Math.floor((w/2-30)/40))*40;
+    for(let i=w/2-reach;i<=w/2+reach;i+=40)for(const d of [19,12,7]){
       const y=h/2;stroke(d===12?'#c59463':'#925554',2,i-d,y,i,y-d,i+d,y,i,y+d,i-d,y);
     }
   });
 }
 function roomGround(room){
   const [l,t,cols,rows]=bounds[room],w=cols*64,h=rows*64,r=rng(322+room.length);
+  const grand=room==='manor'||room==='manorUp';
   const stone=room==='cellar',yard=room==='backyard',up=room==='innUp';
   at(l*64,t*64,()=>{
     bricks(-19,-64,w+38,h+78,stone?'#404150':'#50404b');
     bricks(-9,-63,w+18,94,stone?'#494755':yard?'#767174':'#70515a',13);
     ink.save();ink.beginPath();ink.rect(0,0,w,h);ink.clip();
-    if(stone)bricks(0,0,w,h,'#494957',17);
+    if(grand){
+      for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){
+        const c=shade((x+y)%64?'#827381':'#625973',r(10)-5);
+        rim(x,y,32,32,c,shade(c,16));box(x,y,3,3,gold);
+        for(let i=0;i<3;i++)box(x+r(22),y+r(30),r(9),1,'#eadac928');
+      }
+      if(room==='manor'){
+        carpet(w/2-91,68,182,h-68,'#872640');
+        for(const x of [45,w-339])carpet(x,174,294,230,'#422d56');
+      }else{
+        carpet(54,73,284,261,'#762043');carpet(476,182,316,291,'#43274b');
+      }
+    }else if(stone)bricks(0,0,w,h,'#494957',17);
     else if(yard){
       meadow(0,0,w,h,r);bricks(120,166,646,298,'#796d65',18);
       bricks(197,464,58,h-464,'#78665c',16);
@@ -167,12 +191,23 @@ function roomGround(room){
     ink.restore();
     for(let i=0;i<cols;i++){
       const x=i*64;
-      const occupied=fixtures[room].some(f=>f.y===t&&l+i>=f.x&&l+i<f.x+f.w&&['shelf','keys','bottles','rack'].includes(f.type));
+      const occupied=fixtures[room].some(f=>f.y===t&&l+i>=f.x&&l+i<f.x+f.w&&['shelf','keys','bottles','rack','fire','linen','partition'].includes(f.type));
       if(occupied)continue;
       if(!stone&&!yard){
         timber(x-4,-64,9,68,'#4f3135');
         if(up&&l+i>=22)continue;
-        if(i%3===1)windowArt(x+32,-4,true);
+        if(i%3===1){
+          windowArt(x+32,-4,true);
+          if(grand){
+            rim(x+1,-63,62,5,'#aa6b38',ivory);
+            for(const s of [-1,1]){
+              const a=x+32+s*30;
+              poly('#781d3d',a,-58,a-16*s,-58,a-5*s,-16,a-14*s,26,a,24);
+              stroke('#ad4056',3,a-10*s,-57,a-4*s,-16,a-9*s,18);
+              rim(a-(s>0?10:0),-18,11,5,'#b57c4b',ivory);
+            }
+          }
+        }
       }
       if(i%3===0){lamp(x+32,-27);radiance(x+32,0,122,'#ff98203b');}
     }

@@ -136,6 +136,8 @@ function house(b){
   at(b.x*64,b.y*64,()=>{
     const w=b.w*64,h=b.h*64,door=(b.door-b.x)*64+32,r=rng(573+b.x*421+h);
     const fort=b.kind==='yard',inn=b.kind==='inn',pub=b.kind==='tavern';
+    const hall=fort||inn||pub||b.kind==='barracks';
+    const uniform=['home_guard','home_ron'].includes(b.kind);
     const [edge,roof,trim,plaster]=b.palette,eave=h-(inn?176:110),tim='#54303a';
     box(5,19,w-4,h-12,'#130e2280');
     bricks(5,eave,w-10,h-eave,fort?'#626076':'#75606a',13);
@@ -156,18 +158,23 @@ function house(b){
     }
     for(let x=32;x<w;x+=64){
       if(fort&&(x<64||x>w-64))continue;
-      if(x!==door&&!(b.kind&&x===door+64))windowArt(x,h-32);
+      if(x!==door&&!((hall||uniform)&&x===door+64))windowArt(x,h-32);
       if(inn)windowArt(x,h-114);
     }
     doorway(door,h);
     lamp(door-38,h-54);
     // Offset the hanging sign into its own bay, clear of the window glass.
-    if(b.kind){
+    if(hall||uniform){
       at(door+64,h-56,()=>{
         timber(-31,-37,55,6);for(const i of [-16,15])box(i,-33,2,16,dark);
         rim(-24,-20,49,38,'#926442',gold,dark);box(-21,-17,42,31,fort?'#342e50':pub?'#234643':'#71283c');
         if(inn){
           box(-14,-2,28,6,ivory);box(-14,-10,3,18,ivory);box(11,-6,3,14,ivory);box(-10,-6,7,4,gold);
+        }else if(uniform){
+          poly(gold,-14,-10,14,-10,12,5,0,13,-12,5);
+          poly(b.kind==='home_guard'?'#2f5065':'#503164',-11,-8,11,-8,9,4,0,10,-9,4);
+          if(b.kind==='home_guard'){box(-6,-4,12,3,ivory);box(-4,-2,8,7,ivory);box(-1,1,3,5,dark);}
+          else poly(ivory,-8,-4,-3,0,0,-6,3,0,8,-4,6,4,-6,4);
         }else if(pub){
           ellipse(9,0,7,7,ivory);ellipse(9,0,4,4,'#234643');rim(-10,-7,18,17,'#e69235');box(-12,-10,22,5,ivory);
           for(let i=0;i<3;i++)ellipse(-8+i*6,-10,4,3,ivory);
@@ -198,12 +205,12 @@ function house(b){
     timber(0,eave,w,11,edge);box(1,eave+2,w-2,2,trim);
     for(let x=6;x<w-7;x+=32)rim(x,eave+9,7,6,tim);
     if(!fort){
-      const cx=w-(b.kind?83:49);
+      const cx=w-(hall?83:49);
       bricks(cx-12,0,24,39,'#785255',7);rim(cx-16,0,32,7,'#826361');box(cx-13,0,26,3,dark);
     }
     const dormers=inn?[84,door,w-84]:pub?[door]:fort?[door+32]:[Math.floor(w/2)];
     for(const cx of dormers){
-      const y=eave-(b.kind?13:3),a=b.kind?51:35;
+      const y=eave-(hall?13:3),a=hall?51:35;
       at(cx,y,()=>{
         poly(dark,-a,1,-a,-38,0,-a-36,a,-38,a,1);
         poly(fort?'#74748b':plaster,-a+4,-3,-a+4,-37,0,-a-31,a-4,-37,a-4,-3);
@@ -213,10 +220,10 @@ function house(b){
           timber(s*(a-6)-3,-42,7,43,edge);
         }
         timber(-a-2,-5,2*a+4,7,edge);windowArt(0,-7);
-        if(b.kind)ellipse(0,-67,4,4,gold);
+        if(hall)ellipse(0,-67,4,4,gold);
       });
     }
-    if(!b.kind){
+    if(!hall&&!uniform){
       const center=door+64;
       timber(center-24,h-30,49,11,'#80412e');
       for(let i=-21;i<21;i+=4){
@@ -244,5 +251,101 @@ function house(b){
         stroke(gold,2,-16,87,0,102,15,87);
       });
     }
+  });
+}
+
+// The gold wheat seal is repeated above the portal, on the tower pennants
+// and on the canopy upstairs. All distances below are relative to the door.
+function sheaf(x,y){
+  at(x,y,()=>{
+    for(const s of [-1,0,1]){
+      stroke('#ac6336',3,0,18,7*s,0,13*s,-12);
+      stroke(ivory,1,0,18,7*s,0,13*s,-12);
+      for(let j=0;j<4;j++){
+        const u=s*(13-j*2),v=-15+j*4+(s?5:0);
+        for(const d of [-1,1])poly(d===1?gold:ivory,u,v+4,u+5*d,v-1,u+4*d,v+4,u,v+6);
+      }
+    }
+    rim(-6,7,13,5,'#bc773c',ivory);
+  });
+}
+function manorExterior(b){
+  const x=b.door*64+32,y=(b.y+b.h)*64;
+  const [edge,roof,trim,stone]=b.palette,r=rng(1830);
+  at(x,y,()=>{
+    // Clipped rose beds flanking a walkable marble forecourt.
+    bricks(-79,0,158,191,'#ad9180',18);
+    carpet(-34,6,68,169,'#912b43');
+    for(const s of [-1,1]){
+      at(s*178,86,()=>{
+        for(const [radius,c] of [[75,dark],[72,'#d5b58c'],[66,'#716061'],[61,'#1a3533']])
+          ellipse(0,0,radius,Math.floor(radius*.7),c);
+        for(let j=0;j<215;j++){
+          const a=r(628)/100,d=r(57),u=Math.round(Math.cos(a)*d),v=Math.round(.65*Math.sin(a)*d);
+          ellipse(u,v,5,4,['#225045','#48703f','#6b873f'][r(3)]);
+          if(j%4===0){ellipse(u,v-3,4,3,'#9f2546');box(u-2,v-5,4,2,'#fe946d');box(u,v-6,2,2,'#ffca8f');}
+        }
+      });
+    }
+    function slate(cx,base,w,h,peak){
+      for(let j=0;j<h;j+=8){
+        const a=peak+Math.round((w-peak)*(j+8)/h);
+        box(cx-a,base-h+j,2*a,10,dark);
+        for(let i=-a+1;i<a;i+=12){
+          const n=Math.min(a-i,11),c=shade(roof,r(19)-(i>0?20:4));
+          box(cx+i,base-h+j,n,8,c);box(cx+i,base-h+j+7,n,1,shade(trim,-r(55)));
+        }
+      }
+      for(const s of [-1,1]){
+        stroke(edge,6,cx+s*peak-3,base-h-3,cx+s*w-3,base-3);
+        stroke(gold,2,cx+s*peak-1,base-h-3,cx+s*w-1,base-3);
+      }
+      rim(cx-w-3,base,2*w+6,10,'#a26a4b',ivory);
+      box(cx-w,base+10,w*2,6,'#351a3055');
+    }
+    function pillar(u,top,h){
+      rim(u-9,top,18,h,'#c4a28c',ivory);
+      for(const i of [-5,2])box(u+i,top,3,h,'#977569');
+      for(const j of [top,top+h-16]){
+        rim(u-14,j,28,15,'#b1896f',ivory);
+        rim(u-16,j+4,32,6,'#c09456',ivory);
+      }
+    }
+    box(-341,-225,686,234,'#17122596');
+    bricks(-332,-222,664,222,stone,14);
+    for(const h of [-123,-20])rim(-330,h,660,13,'#865855',gold);
+    slate(0,-224,311,96,260);
+    for(const s of [-1,1]){
+      for(const u of [127,197]){
+        for(const v of [-137,-35])windowArt(s*u,v);
+        pillar(s*(u-33),-211,208);
+      }
+      const u=278*s;
+      bricks(u-61,-246,122,246,'#b19a8a',13);
+      for(const i of [-1,1])pillar(u+i*47,-229,228);
+      for(const v of [-210,-117,-20])rim(u-66,v,132,12,'#925749',ivory);
+      slate(u,-248,67,104,5);
+      stroke(dark,4,u-2,-380,u-2,-348);ellipse(u,-380,5,5,gold);
+      poly('#911f43',u,-375,u+49*s,-367,u+30*s,-361,u+47*s,-352,u,-357);
+      stroke(gold,2,u,-375,u+49*s,-367);
+      windowArt(u,-38);
+      at(u,-192,()=>{
+        for(const [a,c] of [[27,'#582039'],[24,gold],[21,'#87263e']])poly(c,-a,0,a,0,a,44,0,44+a,-a,44);
+        sheaf(0,25);
+      });
+    }
+    bricks(-90,-245,180,245,'#e2c19b',15);
+    slate(0,-247,101,96,4);
+    for(const s of [-1,1]){
+      pillar(s*75,-235,235);
+      windowArt(s*27,-149);
+      lamp(s*46,-61);
+    }
+    for(let i=-57;i<=57;i+=12)rim(i,-161,6,38,'#a67357',ivory);
+    for(const v of [-166,-129])rim(-78,v,156,9,'#966046',gold);
+    doorway(0,0);
+    for(const [a,c] of [[42,dark],[39,'#c3884b'],[36,ivory],[34,'#64233e'],[30,'#902640']])ellipse(0,-258,a,a,c);
+    sheaf(0,-259);
+    for(const v of [-306,-111])poly(ivory,0,v-7,6,v,0,v+7,-6,v);
   });
 }

@@ -1,4 +1,4 @@
-const TILE=16, COLS=34, ROWS=22;
+const TILE=16, COLS=55, ROWS=22;
 const areaName={town:'灰渡镇',inn:'渡鸦旅店 · 一楼',innUp:'渡鸦旅店 · 二楼',tavern:'灰炉酒馆',yard:'猎魔队 · 大厅',backyard:'猎魔队 · 后院',cellar:'猎魔队 · 地下室'};
 const start={inn:[12,15],innUp:[20,14],tavern:[12,15],yard:[12,15],backyard:[12,15],cellar:[13,14],town:[15,15]};
 const buildings=[
@@ -6,11 +6,11 @@ const buildings=[
   {x:23,y:10,w:7,h:4,door:26,kind:'tavern',name:'灰炉酒馆',palette:['#3b5141','#658163','#a6ad78','#d5ad82']},
   {x:23,y:3,w:8,h:5,door:26,kind:'yard',name:'猎魔队值房',palette:['#3d515c','#638493','#a3b9b3','#aaaba2']},
   {x:3,y:3,w:5,h:3,door:5,name:'陶匠的小屋',palette:['#69483d','#a77a51','#d0a06e','#d1ac84']},
-  {x:10,y:3,w:4,h:3,door:11,name:'北巷民居',palette:['#414c59','#637887','#a1a9a2','#bea586']},
-  {x:4,y:16,w:5,h:3,door:6,name:'织工的小屋',palette:['#654e46','#906c5c','#c79174','#d9b88b']},
-  {x:10,y:17,w:4,h:3,door:11,name:'南街民居',palette:['#4b5544','#738263','#b8b583','#cdb492']},
+  {x:10,y:3,w:4,h:3,door:11,name:'抄书人之家',palette:['#414c59','#637887','#a1a9a2','#bea586']},
+  {x:4,y:16,w:5,h:3,door:6,name:'染布婆婆与织工的家',palette:['#654e46','#906c5c','#c79174','#d9b88b']},
+  {x:10,y:17,w:4,h:3,door:11,name:'补靴匠的家',palette:['#4b5544','#738263','#b8b583','#cdb492']},
   {x:23,y:17,w:5,h:3,door:25,name:'渡工的家',palette:['#5e464a','#976c71','#bd9092','#d9b499']},
-  {x:29,y:16,w:4,h:3,door:30,name:'南巷民居',palette:['#62513e','#997941','#c7a366','#dbba8e']}
+  {x:29,y:16,w:4,h:3,door:30,name:'刻哨人的家',palette:['#62513e','#997941','#c7a366','#dbba8e']}
 ];
 const bounds={inn:[10,6,14,11],innUp:[10,6,14,11],tavern:[9,6,16,11],yard:[10,6,14,11],backyard:[9,5,16,12],cellar:[11,7,12,9]};
 const object=(id,x,y,type,name,opts={})=>({id,x,y,type,name,...opts});
@@ -20,7 +20,7 @@ const furniture=(type,x,y,w,h)=>({type,x,y,w,h});
 // The same footprint is used for navigation, depth sorting and rendering.
 const fixtures={};
 function furnish(room,items){
-  fixtures[room]=items.map(([type,x,y,w=1,h=1])=>furniture(type,x,y,w,h));
+  fixtures[room]=items.map(([type,x,y,w=1,h=1,resident])=>({...furniture(type,x,y,w,h),resident}));
 }
 furnish('inn',[
   ['shelf',11,6,3],['keys',16,6,3],['chest',20,6],['counter',16,8,4],
@@ -29,7 +29,7 @@ furnish('inn',[
 ]);
 furnish('innUp',[
   ['partition',10,10,3],['partition',14,10,2],['partition',17,10,4],['partition',22,10,2],
-  ['partition',15,6,1,4],['partition',19,6,1,4],['bed',11,7,1,2],['bed',17,7,1,2],
+  ['partition',15,6,1,4],['partition',19,6,1,4],['bed',11,7,1,2,'keeper'],['bed',17,7,1,2,'witness'],
   ['chest',20,7],['table',13,7],['stool',13,8],['chest',18,7],
   ['bench',11,13,3],['table',22,13],['planter',10,15],['planter',23,15],['linen',15,15,2]
 ]);
@@ -70,7 +70,7 @@ const scenes={
   ],
   inn:[
     portal('out',12,16,'exit','走出旅店','town',[7,12]),
-    portal('stairs',22,7,'stairs','去旅店二楼','innUp',start.innUp),
+    {...portal('stairs',22,7,'stairs','去旅店二楼','innUp',start.innUp),upstairs:true},
     object('witness',13,10,'npc','养伤的旅人',{coat:'#a16b50',place:'inn',acts:['witness'],say:'旅人裹紧领口，望着炉火咳了几声。'}),
     object('keeper',17,7,'npc','旅店掌柜',{coat:'#667c55',say:'「上楼后，靠街那间留给了你。」'}),
     object('fire',10,8,'fire','炉火',{say:'湿木偶尔在炉膛里轻响。'})
@@ -78,7 +78,7 @@ const scenes={
   innUp:[
     portal('stairs',20,15,'stairs','回旅店一楼','inn',[22,8]),
     object('window',22,6,'window','临街木窗',{place:'inn',acts:['scout','ledger'],say:'透过它能看见旅店后门和柜台侧面的半扇窗。'}),
-    object('bed',22,8,'bed','你的床铺',{h:2,place:'inn',acts:['night'],say:'床头放着用细绳捆好的行囊。'})
+    object('bed',22,8,'bed','你的床铺',{h:2,resident:'hero',place:'inn',acts:['night'],say:'床头放着用细绳捆好的行囊。'})
   ],
   tavern:[
     portal('out',12,16,'exit','走出酒馆','town',[26,14]),
@@ -104,7 +104,7 @@ const scenes={
     object('ron',17,11,'npc','猎魔队长罗恩',{coat:'#53708b',place:'yard',acts:['find','mentor','flee'],show:s=>s.phase>=2&&!s.flags.fled,say:'队长把腰间的徽章摘下来，握在掌心。'})
   ]
 };
-const woods=[[1,2],[2,4],[1,8],[2,14],[1,17],[3,20],[4,20],[20,20],[32,20],[32,13],[32,9],[32,5],[9,2],[21,3],[14,3],[20,3],[3,13],[13,10],[19,15],[31,10],[2,10],[2,18],[31,2]];
+const woods=[[1,2],[2,4],[1,8],[2,14],[1,17],[3,20],[4,20],[20,20],[32,20],[32,13],[32,5],[39,5],[38,2],[52,5],[53,8],[51,18],[49,19],[41,17],[34,18],[38,20],[52,20],[9,2],[21,3],[14,3],[20,3],[3,13],[13,10],[19,15],[31,10],[2,10],[2,18],[31,2]];
 function activeObjects(area,s){
   const poses=s.npcs?.[s.phase]?.[area];
   return scenes[area].filter(o=>(!o.show||o.show(s))&&(!o.hide||!o.hide(s)))

@@ -122,6 +122,14 @@ function positionCamera(room,point,shot){
       zoom=Math.min(zoom,w/(right-left+4)/tile,h/(bottom-top+5)/tile);
     }
   }
+  // Reveal the tall roof as the player enters the forecourt. Ease the
+  // framing from either side and keep the player in the lower third.
+  if(room==='town'&&!shot){
+    const manor=buildings.find(b=>b.kind==='manor');
+    const dy=y-manor.y-manor.h;
+    const approach=Math.min(1,Math.max(0,(5-dy)/4),Math.max(0,(8-Math.abs(x-manor.door))/4));
+    y-=Math.min(2.35,h/(tile*zoom)*.26)*approach*approach*(3-2*approach);
+  }
   const width=canvas.width*zoom,height=canvas.height*zoom;
   function offset(size,total,center){
     return Math.round(total<size?(size-total)/2:Math.min(0,Math.max(size-total,size/2-center*zoom)));

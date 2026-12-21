@@ -7,7 +7,25 @@ for(const file of ['game','world','cast','residents','details','people','cutscen
 }
 run(`
 assert.deepEqual(Object.keys(wardrobe).sort(),Object.keys(cast).sort());
-const cases=[[0,{}],[1,{}],[2,{}],[2,{evacuated:true}],[3,{fought:true}],[3,{kept:true,fought:true}],[3,{returned:'early',deposed:true}]];
+const homes=new Map();
+for(const room in scenes){
+  const doors=scenes[room].filter(o=>o.door);
+  for(const o of doors){
+    const back=scenes[o.door].find(d=>d.door===room);
+    assert(back,room+' missing return from '+o.door);
+    if(o.type==='facade')assert.deepEqual(back.spawn,[o.x,o.y+1]);
+  }
+  for(const bed of [...(fixtures[room]||[]),...scenes[room]].filter(o=>o.type==='bed'&&o.resident)){
+    assert(!homes.has(bed.resident),bed.resident+' duplicate residence');
+    homes.set(bed.resident,room);
+  }
+}
+assert.deepEqual([...homes.keys()].sort(),Object.keys(cast).filter(k=>k!=='stranger').sort());
+assert.equal(homes.get('villager'),homes.get('refugee'));
+assert.equal(homes.get('dyer'),homes.get('gardener'));
+assert.equal(homes.get('hunter'),homes.get('veteran'));
+assert.equal(homes.get('mayor'),'manorUp');
+const cases=[[0,{}],[1,{}],[2,{}],[2,{evacuated:true}],[3,{fought:true,evacuated:true}],[3,{kept:true,fought:true}],[3,{returned:'early',deposed:true}]];
 for(const name of compass){
   const [dx,dy]=directions[name];
   assert.equal(heading(dx,dy),name);
@@ -25,6 +43,7 @@ assert.deepEqual(pathTo('town',[11,11],[[10,12]],fresh()),[[11,12],[10,12]]);
 let reached=0, portals=0;
 for(const [phase,flags] of cases){
  const s={...fresh(),phase,flags};
+ const present=new Set();
  for(const room in scenes){
    const items=activeObjects(room,s),used=new Map();
    const reserve=(x,y,id)=>{
@@ -38,7 +57,14 @@ for(const [phase,flags] of cases){
    for(const [x,y] of queue)for(const tile of sides({x,y})){
      if(!seen.has(tile.join())&&!tileBlocked(room,...tile,s)){seen.add(tile.join());queue.push(tile);}
    }
+   for(const bed of (fixtures[room]||[]).filter(o=>o.resident)){
+     assert(sides(bed).some(t=>seen.has(t.join())),bed.resident+' bed unreachable');
+   }
    for(const o of items){
+     if(o.type==='npc'){
+       const role=o.role??o.id;
+       assert(!present.has(role),role+' in two places');present.add(role);
+     }
      if(o.type!=='facade')for(let j=0;j<(o.h||1);j++)reserve(o.x,o.y+j,o.id);
      const label=room+' '+phase+' '+o.name;
      assert(sides(o).some(t=>seen.has(t.join())),label+' unreachable');
@@ -59,6 +85,7 @@ for(const [phase,flags] of cases){
      for(let y=1;y<=20;y++)if(y!==12&&phase!==2)assert(!tileBlocked('town',17,y,s),'main road '+y);
    }
  }
+ assert.equal(activeObjects(homes.get('refugee'),s).some(o=>o.id==='refugee'),phase===3&&!!flags.evacuated);
 }
 console.log('PASS',Object.keys(scenes).length,'maps,',cases.length,'states,',reached,'interaction checks,',portals,'door checks');
 `);

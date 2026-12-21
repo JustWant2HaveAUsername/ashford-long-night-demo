@@ -64,6 +64,20 @@ function bed(h,c){
   for(const y of [8,13,h-26,h-22])box(10,y,44,2,'#ebb566');
   timber(4,h-18,56,14);for(const x of [4,56])rim(x,h-22,6,19,'#894436',gold);
 }
+function canopyBed(h){
+  at(0,0,()=>{ink.scale(2,1);bed(h,'#8e2546');});
+  for(const x of [7,113]){
+    timber(x,-55,8,h+50,'#713741');
+    for(const y of [-55,-9,h-20])rim(x-2,y,12,8,'#ab7445',ivory);
+    const s=x<50?1:-1;
+    poly('#611835',x,-48,x+28*s,-48,x+9*s,12,x+19*s,68,x,68);
+    stroke('#be4460',4,x+15*s,-42,x+5*s,13,x+10*s,64);
+    rim(x+(s<0?-12:0),10,15,5,'#c58346',ivory);
+  }
+  rim(2,-54,124,21,'#902440',gold);
+  for(let i=0;i<5;i++)ellipse(16+i*24,-34,12,5,'#b07746');
+  ellipse(64,-40,22,22,gold);ellipse(64,-40,20,20,'#74223e');sheaf(64,-40);
+}
 function hearth(){
   bricks(13,-59,38,49,'#765860',9);bricks(1,-21,62,76,'#77616a',9);
   arch(32,-12,23,62,dark);timber(-2,-24,68,10);rim(0,47,64,11,'#a98873');
@@ -192,6 +206,7 @@ function drawProp(o,room){
         box(4,20,w-8,3,dark);rim(w/2-6,17,12,14,'#d79e4f',ivory);box(w/2-1,21,3,6,dark);
       }break;
     case 'bed':
+      if(o.resident==='mayor'){canopyBed(h);break;}
       bed(h-(o.id?18:0),o.id?'#346064':room==='innUp'?'#86384a':'#4f5677');
       if(o.id){
         ellipse(47,-3,11,8,'#512f2e');rim(36,-11,22,14,'#864330',gold);
@@ -213,6 +228,11 @@ function drawProp(o,room){
     case 'table':case 'counter':
       sideTable(w,h,o.type==='counter');
       if(room==='yard'){papers(98,54,true);papers(181,61);taper(246,42);taper(33,36);break;}
+      if(room==='manor'){
+        for(const x of [32,94,161,220])supper(x,18);
+        for(const x of [62,190])tankard(x,16);
+        taper(126,15);break;
+      }
       if(room==='tavern'){
         for(let x=25;x<w-28;x+=76){
           if(x===101||x===405)supper(x,16);
@@ -233,7 +253,7 @@ function drawProp(o,room){
         if(w>150){bottle(89,20,'#486775');tankard(119,21);}
       }break;
     case 'exit':if(o.id==='rear')doorway(32,54);else doorMat();break;
-    case 'stairs':steps(room!=='inn');break;
+    case 'stairs':steps(!o.upstairs);break;
     case 'hatch':hatch();break;
     case 'fire':hearth();break;
     case 'window':windowArt(32,-3,true);timber(2,0,60,11);stroke('#ffdb89',2,20,8,24,2,28,8,20,8);break;
