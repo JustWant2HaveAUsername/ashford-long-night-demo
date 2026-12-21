@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const run=(code)=>vm.runInContext(code,ctx);
 const ctx=vm.createContext({assert,console});
-for(const file of ['game','world','cast','residents','details','people','cutscenes']){
+for(const file of ['game','world','cast','residents','north','details','people','cutscenes']){
   run(fs.readFileSync('dist/'+file+'.js','utf8'));
 }
 run(`
@@ -54,8 +54,26 @@ for(const [phase,flags] of cases){
    for(const f of solid)for(let j=0;j<f.h;j++)for(let i=0;i<f.w;i++)reserve(f.x+i,f.y+j,f.type??f.name);
    assert(!tileBlocked(room,...start[room],s),room+' spawn');
    const queue=[start[room]],seen=new Set([start[room].join()]);
-   for(const [x,y] of queue)for(const tile of sides({x,y})){
+   for(const [x,y] of queue){
+    const steps=sides({x,y});
+    for(const gate of items.filter(o=>o.door===room&&Math.abs(x-o.x)+Math.abs(y-o.y)===1))steps.push(gate.spawn);
+    for(const tile of steps){
      if(!seen.has(tile.join())&&!tileBlocked(room,...tile,s)){seen.add(tile.join());queue.push(tile);}
+    }
+   }
+   if(room==='north'){
+     for(const goal of [[7,7],[21,7],[26,15],[38,23],[9,33],[25,30],[38,18],[36,8],[37,6]]){
+       assert(seen.has(goal.join()),'north unreachable '+goal);
+     }
+     for(let y=1;y<northRows-1;y++)for(let x=1;x<northCols-1;x++){
+       if(!tileBlocked(room,x,y,s))assert(seen.has([x,y].join()),'isolated clearing '+[x,y]);
+     }
+     assert(!pathTo(room,start.north,[[37,6]],s),'ridge bypass');
+     assert(pathTo(room,[38,18],[[37,6]],s),'hidden trail blocked');
+     assert(pathTo(room,start.north,[[7,7]],s).some(([x,y])=>x>=16&&x<=18&&y===20),'bridge bypass');
+     for(let x=1;x<northCols-1;x++)for(let y=riverTop(x);y<riverTop(x)+6;y++){
+       if(x<16||x>18&&x<37||x>39||x>=37&&[20,21].includes(y))assert(tileBlocked(room,x,y,s),'river '+x+','+y);
+     }
    }
    for(const bed of (fixtures[room]||[]).filter(o=>o.resident)){
      assert(sides(bed).some(t=>seen.has(t.join())),bed.resident+' bed unreachable');
@@ -72,7 +90,8 @@ for(const [phase,flags] of cases){
      if(o.door){
        const dest=o.spawn;
        assert(!tileBlocked(o.door,...dest,s),label+' blocked arrival');
-       assert(pathTo(o.door,dest,[start[o.door]],s),label+' isolated arrival');
+       if(o.door!==room)assert(pathTo(o.door,dest,[start[o.door]],s),label+' isolated arrival');
+       else assert(seen.has(dest.join()),label+' ferry');
        portals++;
      }
      reached++;

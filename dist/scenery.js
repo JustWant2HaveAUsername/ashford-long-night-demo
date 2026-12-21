@@ -68,6 +68,14 @@ function roads(){
     [22,[37.5,19.5],[37.5,18.7]],
     [45,[45.5,7.8],[45.5,15]]
   ];
+  pave(routes,r);
+  ink.save();
+  ink.beginPath();ink.ellipse(1120,800,230,152,0,0,Math.PI*2);ink.clip();
+  bricks(885,644,470,318,'#82716a',12);
+  ink.restore();
+  plazaRings(r);
+}
+function pave(routes,r,block){
   // A shared mask keeps the paving continuous at junctions.
   ink.save();ink.lineJoin=ink.lineCap='round';
   for(const [delta,c] of [[11,'#202d36'],[9,'#6a6152'],[5,'#504445'],[2,'#917053']]){
@@ -79,6 +87,11 @@ function roads(){
   for(const [radius,...points] of routes){
     for(let n=1;n<points.length;n++){
       const [x,y]=points[n-1],[X,Y]=points[n],l=Math.hypot(X-x,Y-y);
+      if(block){
+        const [left,top]=block;
+        if(Math.min(x,X)>left+10||Math.max(x,X)<left-2||Math.min(y,Y)>top+10||Math.max(y,Y)<top-2)continue;
+        r=rng(Math.round(31*x+97*y+413*Y+53*X));
+      }
       for(let j=0;j<l*radius*2.9;j++){
         const f=r(1000)/1000,z=(r(201)-100)*radius/100;
         const a=Math.round(64*(x+(X-x)*f)+(Y-y)*z/l),b=Math.round(64*(y+(Y-y)*f)-(X-x)*z/l);
@@ -88,9 +101,9 @@ function roads(){
       }
     }
   }
-  ink.beginPath();ink.ellipse(1120,800,230,152,0,0,Math.PI*2);ink.clip();
-  bricks(885,644,470,318,'#82716a',12);
   ink.restore();
+}
+function plazaRings(r){
   for(const radius of [83,215]){
     const n=radius===83?34:84;
     for(let i=0;i<n;i++){

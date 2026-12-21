@@ -2,7 +2,12 @@ const canvas=document.getElementById('world');
 let ink=canvas.getContext('2d');
 ink.imageSmoothingEnabled=false;
 const box=(x,y,w,h,c)=>{ink.fillStyle=c;ink.fillRect(x,y,w,h);};
+// Only a sliding 24-tile window is rasterized on the northern map.
+// The camera can pan two tiles past its centre before the next realignment.
+const northWindow=24;
+let northView;
 function viewFor(area){
+  if(area==='north')return northView;
   if(area==='town')return {scale:4,x:0,y:0};
   const [l,t,w,h]=bounds[area];
   const scale=8;
@@ -20,7 +25,7 @@ function markObjects(room,objects,target,view,shot){
   layer.hidden=!!shot||onTitle||cinematic;
   if(layer.hidden)return;
   const props=objects.filter(hasGlint);
-  const key=room+':'+props.map(o=>o.id).join('/');
+  const key=room+':'+view.x+':'+view.y+':'+props.map(o=>o.id).join('/');
   if(key===glintKey){
     for(const el of layer.children)el.classList.toggle('near',el.dataset.id===target?.id);
     return;
@@ -70,9 +75,14 @@ function drawLayer(o,room){
   ink.drawImage(sprites.get(key),x-32,y-80);
 }
 function drawWorld(room,state,pos,face,step,target,shot){
-  const width=room==='town'?COLS*TILE*4:2176;
+  const valley=room==='north';
+  if(valley){
+    const offset=(p,size)=>-64*Math.max(0,Math.min(size-northWindow,4*Math.round((p+.5-northWindow/2)/4)));
+    northView={scale:4,x:offset(pos[0],northCols),y:offset(pos[1],northRows)};
+  }
+  const width=valley?northWindow*64:room==='town'?COLS*TILE*4:2176;
   if(canvas.width!==width)canvas.width=width;
-  const height=room==='town'?ROWS*TILE*4:1856;
+  const height=valley?width:room==='town'?ROWS*TILE*4:1856;
   if(canvas.height!==height)canvas.height=height;
   ink.setTransform(1,0,0,1,0,0);ink.imageSmoothingEnabled=false;
   positionCamera(room,pos,shot);
@@ -80,8 +90,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const actors=activeObjects(room,state).filter(o=>!shot?.hide?.includes(o.id));
   markObjects(room,actors,target,view,shot);
   const previous=previousField;
-  previousField=shot?null:{room,state,pos,phase:state.phase};
-  const partial=previous?.room===room&&previous.state===state&&!shot&&previous.phase===state.phase&&
+  previousField=shot?null:{room,state,pos,phase:state.phase,view};
+  const partial=previous?.room===room&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
     Math.abs(previous.pos[0]-pos[0])+Math.abs(previous.pos[1]-pos[1])<=1;
   ink.save();
   if(partial){
@@ -91,13 +101,18 @@ function drawWorld(room,state,pos,face,step,target,shot){
   }
   if(backdrop?.room!==room){
     sprites.clear();
+    if(!valley&&northChunks.size){
+      for(const c of northChunks.values())c.width=0;
+      northChunks.clear();northTiles.clear();
+    }
     const make=()=>surface(canvas.width,height,()=>{
       box(0,0,canvas.width,height,'#171421');
       ink.setTransform(unit,0,0,unit,view.x,view.y);terrain(room);
     });
-    backdrop={room,image:room==='town'?(townImage??=make()):make()};
+    backdrop={room,image:valley?null:room==='town'?(townImage??=make()):make()};
   }
-  ink.drawImage(backdrop.image,0,0);
+  if(valley)drawNorthernWindow(view,partial?pos:null);
+  else ink.drawImage(backdrop.image,0,0);
   ink.setTransform(unit,0,0,unit,view.x,view.y);
   if(room==='innUp'){
     for(const x of [13,16,21]){
@@ -117,7 +132,7 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const night=state.phase===1||state.phase===2;
   if(night){
     ink.setTransform(1,0,0,1,0,0);
-    box(0,0,canvas.width,height,room==='town'?'#16245952':'#24235b20');
+    box(0,0,canvas.width,height,valley||room==='town'?'#16245952':'#24235b20');
     ink.setTransform(unit,0,0,unit,view.x,view.y);
   }
   if(room==='town'){
@@ -131,7 +146,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
     });
   }
   ink.setTransform(1,0,0,1,0,0);
-  const vignette=ink.createRadialGradient(canvas.width/2,height/2,height*.26,canvas.width/2,height/2,canvas.width*.61);
+  const cx=valley?view.x+northCols*32:canvas.width/2,cy=valley?view.y+northRows*32:height/2;
+  const vignette=ink.createRadialGradient(cx,cy,height*.26,cx,cy,(valley?northCols*64:canvas.width)*.61);
   vignette.addColorStop(0,'#10112400');vignette.addColorStop(1,'#0c0c2175');
   box(0,0,canvas.width,height,vignette);
   if(shot?.flash)box(0,0,canvas.width,height,shot.flash);

@@ -45,7 +45,7 @@ const {pathToFileURL}=require('node:url');
     await capture('hall');
     for(const [width,height] of [[1366,800],[390,844],[844,390]]){
       await page.setViewportSize({width,height});
-      for(const [room,x,y] of [['town',8,12],['town',25,14],['town',45,8],['manor',16,12],['manorUp',18,13],['home_well',16,13],['barracks',16,14],['inn',15,9],['tavern',17,12],['innUp',21,9],['yard',16,12],['town',17,7]]){
+      for(const [room,x,y] of [['town',8,12],['town',25,14],['town',45,8],['north',17,20],['north',38,18],['north',37,6],['north',17,36],['manor',16,12],['manorUp',18,13],['home_well',16,13],['barracks',16,14],['inn',15,9],['tavern',17,12],['innUp',21,9],['yard',16,12],['town',17,7]]){
         await run("area='"+room+"';pos=["+x+","+y+"];state.phase="+(y===7?2:0)+";face='down';previousField=null;render()");
         assert(await run(`(()=>{
           if(tileBlocked(area,...pos,state))throw new Error('invalid test placement '+area+' '+pos);
@@ -69,6 +69,37 @@ const {pathToFileURL}=require('node:url');
     }
     await page.emulateMedia({reducedMotion:'reduce'});
     assert(await run("[...$('glints').children].every(el=>getComputedStyle(el).animationName==='none')"));
+    const travel=await run(`(async()=>{
+      state=fresh();area='town';pos=[17,2];face='up';render();
+      const started=performance.now();
+      await takeStep('up');
+      if(area!=='north'||String(pos)!=='17,37')throw Error('north gate');
+      const entered=performance.now()-started;
+      let peak=0,steps=0,slowest=0;
+      function follow(goal){
+        const path=pathTo(area,pos,[goal],state);
+        if(!path)throw Error('no path from '+pos+' to '+goal);
+        for(const tile of path){
+          const t=performance.now();
+          face=heading(tile[0]-pos[0],tile[1]-pos[1]);pos=tile;
+          drawWorld(area,state,pos,face,steps%8,null);
+          peak=Math.max(peak,northChunks.size);steps++;
+          slowest=Math.max(slowest,performance.now()-t);
+        }
+        render();
+      }
+      follow([7,7]);follow([21,7]);follow([26,15]);follow([38,23]);
+      face='up';await interact();
+      if(String(pos)!=='38,18')throw Error('ferry north');
+      follow([37,6]);restoreJourney(readGuest());
+      if(area!=='north'||String(pos)!=='37,6')throw Error('resume camp');
+      follow([38,18]);face='down';await interact();
+      if(String(pos)!=='38,23')throw Error('ferry south');
+      follow([17,37]);await takeStep('down');
+      if(area!=='town'||String(pos)!=='17,2'||peak>16||northChunks.size||state.notes.length||Object.keys(state.flags).length)throw Error('return gate or cache');
+      return {steps,peak,entered:Math.round(entered),slowest:Math.round(slowest)};
+    })()`);
+    console.log('PASS valley, both banks, save and cache',travel);
     await run(`(async()=>{
       state=fresh();
       // Enter from the street, restore the exact save inside, then leave by the same door.

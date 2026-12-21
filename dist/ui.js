@@ -42,7 +42,7 @@ window.addEventListener('pagehide',()=>{if(!onTitle&&!cinematic)saveJourney();})
 function render(){
   clearTimeout(saveTimer);
   if(moving)saveTimer=setTimeout(saveJourney,180);else saveJourney();
-  $('location').textContent=area==='town'&&pos[0]>=33?'灰渡镇 · 东街':areaName[area];
+  $('location').textContent=area==='north'?northLocation(pos):area==='town'&&pos[0]>=33?'灰渡镇 · 东街':areaName[area];
   $('phase').textContent=times[state.phase];
   $('count').textContent=state.notes.length||'';
   const quest=mainQuest(state,area);
@@ -187,10 +187,10 @@ function rememberEnding(journey=state){
   try{localStorage.setItem(endingKey,JSON.stringify(unlocked));}catch{}
 }
 function enter(o){
-  sound.fx(o.type==='stairs'?'step':'door',area);
+  sound.fx(o.type==='stairs'||o.type==='sign'||o.type==='winch'?'step':'door',area);
   area=o.door;
   pos=[...o.spawn];
-  face='up';
+  face=o.id==='townGate'||o.id==='crossSouth'?'down':'up';
   render();canvas.focus({preventScroll:true});
 }
 async function interact(o=adjacent()){
@@ -320,7 +320,10 @@ async function takeStep(dir){
   currentStep=null;
   if(version!==sceneVersion)return false;
   if(step.blocked){render();return false;}
-  pos=step.to;sound.fx('step',area);stride=(stride+4)%8;render();
+  pos=step.to;
+  const crossing=gateCrossing(area,pos,step.dir);
+  if(crossing)[area,pos]=crossing;
+  sound.fx('step',area);stride=(stride+4)%8;render();
   return true;
 }
 function updateMovement(before,pressed){

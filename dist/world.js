@@ -55,17 +55,17 @@ const scenes={
   town:[
     ...buildings.map(b=>object(b.kind??'home-'+b.door+'-'+b.y,b.door,b.y+b.h-1,'facade',b.name,b.kind?{door:b.kind,spawn:start[b.kind]}:{say:'门上的小木牌写着「夜里请轻敲」。屋内有人低声说话。'})),
     object('cart',14,5,'cart','带泥的手车',{place:'gate',acts:['cart'],say:'车板的缝隙里粘着泥和枯草。'}),
-    object('guard',20,5,'npc','守门人',{hide:s=>s.phase===2&&!s.flags.evacuated,coat:'#526a83',place:'gate',acts:['raid'],say:'「往北就是林地。天黑之后，过桥得多留个心眼。」'}),
+    object('guard',20,5,'npc','守门人',{hide:s=>s.phase===2&&!s.flags.evacuated,coat:'#526a83',place:'gate',acts:['raid'],say:'「顺着田间大道过石桥就是巡猎林。渡口在下游，得往东走。」'}),
     object('bell',15,3,'bell','北门警钟',{place:'gate',acts:['alarm'],say:'一根粗麻绳从生了铜锈的警钟垂下。'}),
     object('well',17,12,'well','石井',{say:'井沿被往来取水的人磨得光亮。'}),
     object('mayor',18,12,'npc','镇长',{coat:'#95637a',place:'square',acts:['depose','ask'],hide:s=>s.flags.deposed,say:'「路过灰渡的客人都可以歇一晚。房钱就算在我账上。」'}),
-    object('villager',15,12,'npc','镇民',{coat:'#985e43',place:'square',acts:['thanks'],say:'「天快黑了。愿你在灰渡睡个好觉。」'}),
+    object('villager',15,12,'npc','农妇',{coat:'#985e43',place:'square',acts:['thanks'],say:'「天快黑了。愿你在灰渡睡个好觉。」'}),
     object('road',19,19,'sign','王都路牌',{place:'square',acts:['leave'],say:'南行三日即是王都。镇外的山路夜间没有灯。'}),
     object('skirmishA',15,7,'npc','猎魔队员',{face:'up',role:'hunter',show:s=>s.phase===2&&!s.flags.evacuated,say:'再撑一下！先把街上的人送走！'}),
     object('skirmishB',19,7,'npc','守门人',{face:'up',role:'guard',show:s=>s.phase===2&&!s.flags.evacuated,say:'左边守不住了！谁来扶一把伤员？'}),
     ...[[15,'packA'],[19,'packB']].map(([x,id])=>object(id,x,6,'monster','林地魔物',{face:x===19?'left':'right',show:s=>s.phase===2&&!s.flags.evacuated,say:'猎魔队挡住了它的去路。'})),
     object('beast',17,6,'beast','银灰巨兽',{place:'gate',acts:['fight'],show:s=>s.phase===2,say:'巨兽低着头在断木间踱步。几名镇民还没越过拒马。'}),
-    object('refugee',16,8,'npc','被困的镇民',{coat:'#af7154',place:'gate',acts:['evacuate'],show:s=>s.phase===2&&!s.flags.evacuated,say:'横梁挡住了他们通向石屋的路。'}),
+    object('refugee',16,8,'npc','受伤的农夫',{coat:'#af7154',place:'gate',acts:['evacuate'],show:s=>s.phase===2&&!s.flags.evacuated,say:'横梁挡住了他们通向石屋的路。'}),
     object('gardener',8,15,'npc','织工',{coat:'#837297',say:'「白日里，马车都绕过井边。夜里可就另说了。」'})
   ],
   inn:[
@@ -111,6 +111,7 @@ function activeObjects(area,s){
     .map(o=>o.type==='npc'&&poses?.[o.id]?{...o,...poses[o.id]}:o);
 }
 function tileBlocked(area,x,y,s,hidden=[]){
+  if(area==='north')return northBlocked(x,y)||activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.x===x&&o.y===y);
   if(x<1||y<1||x>=COLS-1||y>=ROWS-1)return true;
   const inside=({x:a,y:b,w,h})=>x>=a&&x<a+w&&y>=b&&y<b+h;
   if(area==='town'){

@@ -258,7 +258,19 @@ function drawProp(o,room){
     case 'fire':hearth();break;
     case 'window':windowArt(32,-3,true);timber(2,0,60,11);stroke('#ffdb89',2,20,8,24,2,28,8,20,8);break;
     case 'cage':cage();break;
-    case 'cart':case 'bell':case 'well':case 'post':case 'sign':outdoorItem(o.type);break;
+    case 'cart':case 'bell':case 'well':case 'post':outdoorItem(o.type);break;
+    case 'winch':
+      for(const x of [7,48])timber(x,-5,10,57);
+      timber(1,2,62,15,'#634143');
+      for(let i=0;i<7;i++)rim(15+i*5,0,6,20,'#c58746',ivory);
+      wheel(48,17);stroke(gold,3,48,17,55,32);
+      break;
+    case 'sign':
+      if(o.id==='northGate'){
+        outdoorItem('sign');timber(4,-11,56,23);
+        stroke(ivory,3,29,7,29,-8);stroke(ivory,3,20,1,29,-8,38,1);
+      }else outdoorItem('sign');
+      break;
     case 'tracks':
       for(const x of [10,38])for(let j=0;j<9;j++)stroke(room==='town'?'#302333':'#c9b8a3',3,x+j*2,3+j*6,x+j*2+2,6+j*6);
       for(let j=0;j<6;j++)stroke(j%2?ivory:'#a0c5df',1,18+j,39,34,22+j,42+j,18);

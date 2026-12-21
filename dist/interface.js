@@ -113,6 +113,7 @@ function positionCamera(room,point,shot){
   if(lead&&shot.hideHero){x=lead.x;y=lead.y;}
   const tile=view.scale*TILE;
   let zoom=Math.max(w/canvas.width,h/canvas.height,Math.min(w/13,h/9)/tile);
+  if(room==='north')zoom=Math.max(zoom,w/((northWindow-4)*tile),h/((northWindow-4)*tile));
   if(shot?.hideHero){
     const group=shot.actors.filter(a=>a.role||a.type==='beast'||a.type==='monster');
     if(group.length){

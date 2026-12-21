@@ -9,8 +9,8 @@ const cast={
   keeper:{name:'旅店掌柜',coat:'#60784a',trim:'#e1ceb2',hair:'#725548',shape:'apron'},
   barkeep:{name:'酒保',coat:'#755c47',trim:'#d9bc8f',hair:'#443631',shape:'apron'},
   patron:{name:'木匠',coat:'#9a7c46',trim:'#6c4633',hair:'#7b4d33',shape:'wrap'},
-  villager:{name:'镇民',coat:'#a46d49',trim:'#c59c74',hair:'#64443a',shape:'cap'},
-  refugee:{name:'被困的镇民',coat:'#a46d49',trim:'#c59c74',hair:'#64443a',shape:'cap'},
+  villager:{name:'农妇',coat:'#a46d49',trim:'#c59c74',hair:'#64443a',shape:'cap'},
+  refugee:{name:'农夫',coat:'#a46d49',trim:'#c59c74',hair:'#64443a',shape:'cap'},
   gardener:{name:'织工',coat:'#827396',trim:'#c3a0aa',hair:'#5d4853',shape:'wrap'},
   stranger:{name:'神秘人',coat:'#454554',trim:'#6e6476',hair:'#322c39',shape:'hood'}
 };
@@ -19,11 +19,11 @@ const prompts={
   keeper:'热水在炉边。二楼靠街那间留给了你。',
   mayor:'房钱算在我账上。赶路辛苦，今晚就放心歇着吧。',
   ron:'什么事？……是我的徽章。劳烦递给我。',
-  guard:'往北就是林地。天黑之后，过桥得多留个心眼。',
+  guard:'顺着田间大道过石桥就是巡猎林。渡口在下游，得往东走。',
   veteran:'我还没收起这杆枪。你找我有什么事？',
   barkeep:'要点麦酒吗？先坐，炉火还旺着。',
   patron:'从前林子里一有动静，夜巡的人早就上路了。',
-  villager:'我在这镇上住了一辈子。你也是往王都去的吧？',
+  villager:'我和丈夫在北门外种麦子、管梨园。你要是往王都去，带几个梨路上解渴吧。',
   gardener:'白日里，马车都绕过井边。夜里可就另说了。',
   refugee:'我腿被横梁压住了。看那边，还有人没跑到石屋！'
 };
