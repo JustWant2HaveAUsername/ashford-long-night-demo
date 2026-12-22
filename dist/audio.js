@@ -199,12 +199,17 @@ const sound=(()=>{
       case 'step':{
         if(ctx.currentTime-lastStep<.18)return;
         lastStep=ctx.currentTime;
-        const earth=material==='town'||material==='north'||isWild(material)||material==='backyard',stone=material==='cellar';
+        const earth=material==='town'||material==='north'||isWild(material)||tentSites[material]||material==='backyard',stone=material==='cellar';
         burst('sine',(earth?98:stone?175:142)*vary,55,.115,.125);
         burst('noise',earth?850:stone?1900:480,200,.145,.135,.007,.007);
         if(earth)burst('noise',2800,1200,.085,.046,.026);
         break;
       }
+      case 'flap':
+        burst('noise',480,1850,.27,.19,0,.06);
+        burst('noise',1400,225,.24,.21,.12,.035);
+        burst('sine',116,62,.09,.065,.29);
+        break;
       case 'door':
         burst('noise',1200,310,.13,.33);
         burst('triangle',213*vary,88,.43,.07,.035,.045);

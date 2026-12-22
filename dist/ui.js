@@ -63,7 +63,6 @@ function render(){
 }
 function adjacent(){
   const [dx,dy]=directions[face], [x,y]=pos, objects=activeObjects(area,state);
-  const covers=(o,u,v)=>o.x===u&&v>=o.y&&v<o.y+(o.h||1);
   const front=clearCorner(x,y,dx,dy,playerBlocked)&&objects.find(o=>covers(o,x+dx,y+dy));
   return front||objects.find(o=>covers(o,x,y))||
     objects.find(o=>sides({x,y}).some(([a,b])=>covers(o,a,b)));
@@ -190,17 +189,18 @@ function rememberEnding(journey=state){
   try{localStorage.setItem(endingKey,JSON.stringify(unlocked));}catch{}
 }
 function enter(o){
-  sound.fx(o.type==='stairs'||o.type==='sign'||o.type==='winch'?'step':'door',area);
+  sound.fx(o.flap?'flap':o.type==='stairs'||o.type==='sign'||o.type==='winch'?'step':'door',area);
   area=o.door;
   pos=[...o.spawn];
-  face=o.id==='townGate'||o.id==='crossSouth'||o.id==='trailBack'||o.id==='campBack'?'down':'up';
+  face=o.id==='tentOut'||o.id==='townGate'||o.id==='crossSouth'||o.id==='trailBack'||o.id==='campBack'?'down':'up';
   render();canvas.focus({preventScroll:true});
 }
 async function interact(o=adjacent()){
   if(!o||open||onTitle||cinematic||state.phase===4||o.show&&!o.show(state)||o.hide&&o.hide(state))return;
   stopInput();
+  const closestX=Math.min(o.x+(o.w||1)-1,Math.max(o.x,pos[0]));
   const closestY=Math.min(o.y+(o.h||1)-1,Math.max(o.y,pos[1]));
-  face=heading(o.x-pos[0],closestY-pos[1])??face;
+  face=heading(closestX-pos[0],closestY-pos[1])??face;
   if(!o.door)sound.fx(o.id==='cage'?'cub':o.id==='beast'?'growl':'touch');
   const version=sceneVersion;
   if(!motionPreference.matches){

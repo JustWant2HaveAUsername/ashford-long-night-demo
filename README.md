@@ -31,7 +31,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## 项目结构
 
-`dist/` 包含可直接运行和托管的完整游戏。剧情规则在 `game.js`，镇内地图与居民在 `world.js` 和 `residents.js`，北郊地形、通行和分块渲染在 `north.js`，北门防线、渡口设施及河运仓周边场景在 `frontier.js`，`pixels.js` 负责场景绘制和交互光点，`people.js` 绘制角色与魔物，`art.js` 和 `scenery.js` 绘制建筑和地面，`details.js` 和 `furnishings.js` 绘制物件与家具。剧情过场见 `cutscenes.js`。见闻簿、对白回放和异闻录在 `journal.js`。
+`dist/` 包含可直接运行和托管的完整游戏。剧情规则在 `game.js`，镇内地图与居民在 `world.js` 和 `residents.js`，北郊地形、通行和分块渲染在 `north.js`，北门防线、渡口设施及河运仓周边场景在 `frontier.js`，五顶帐篷的内部布局、陈设与可调查物件在 `tents.js`，`pixels.js` 负责场景绘制和交互光点，`people.js` 绘制角色与魔物，`art.js` 和 `scenery.js` 绘制建筑和地面，`details.js` 和 `furnishings.js` 绘制物件与家具。剧情过场见 `cutscenes.js`。见闻簿、对白回放和异闻录在 `journal.js`。
 
 ## 声音与对白
 

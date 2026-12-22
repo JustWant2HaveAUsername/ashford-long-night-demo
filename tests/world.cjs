@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const run=(code)=>vm.runInContext(code,ctx);
 const ctx=vm.createContext({assert,console});
-for(const file of ['game','world','cast','residents','frontier','north','details','people','cutscenes']){
+for(const file of ['game','world','cast','residents','frontier','tents','north','details','people','cutscenes']){
   run(fs.readFileSync('dist/'+file+'.js','utf8'));
 }
 run(`
@@ -74,6 +74,15 @@ for(const [phase,flags] of cases){
      if(!seen.has(tile.join())&&!tileBlocked(room,...tile,s)){seen.add(tile.join());queue.push(tile);}
     }
    }
+   if(tentSites[room]){
+     const [l,t,w,h]=bounds[room];
+     for(let x=l;x<l+w;x++)for(let y=t;y<t+h;y++){
+       if(!tileBlocked(room,x,y,s))assert(seen.has([x,y].join()),room+' isolated '+[x,y]);
+     }
+     for(const o of items)for(let j=0;j<(o.h||1);j++)for(let i=0;i<(o.w||1);i++){
+       assert(tileBlocked(room,o.x+i,o.y+j,s),room+' passable furniture '+o.name);
+     }
+   }
    if(room==='north'){
      for(const goal of [[7,7],[21,7],[26,15],[38,23],[9,33],[25,30],[38,10],[39,6],[34,6]]){
        assert(seen.has(goal.join()),'north unreachable '+goal);
@@ -97,7 +106,7 @@ for(const [phase,flags] of cases){
        const role=o.role??o.id;
        assert(!present.has(role),role+' in two places');present.add(role);
      }
-     if(o.type!=='facade')for(let j=0;j<(o.h||1);j++)reserve(o.x,o.y+j,o.id);
+     if(o.type!=='facade')for(let j=0;j<(o.h||1);j++)for(let i=0;i<(o.w||1);i++)reserve(o.x+i,o.y+j,o.id);
      const label=room+' '+phase+' '+o.name;
      assert(sides(o).some(t=>seen.has(t.join())),label+' unreachable');
      if(o.type==='tracks')assert(!tileBlocked(room,o.x,o.y,s));

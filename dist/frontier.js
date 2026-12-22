@@ -60,6 +60,10 @@ const trailPath=[[18,20],[18,16],[12,16],[12,13],[6,13],[6,10],[10,10],[10,6],[5
   }
   for(const [x,y] of [[16,15],[14,17],[10,12],[7,14],[5,11],[9,8],[11,9],[7,5],[4,4]])put(x,y,1,1,'rock');
 }
+// The centre of each front flap is both its interaction tile and return landmark.
+const tentSites={
+  chiefTentRoom:[11,5], storesTent:[5,5], armsTent:[17,5], bunkTent:[5,11], medicTent:[18,11]
+};
 {
   const put=woodland('camp','密林深处 · 盗贼营地',[11,18],[
     portal('campBack',11,20,'passage','退回林中暗道','trail',[5,3])
@@ -68,10 +72,12 @@ const trailPath=[[18,20],[18,16],[12,16],[12,13],[6,13],[6,10],[10,10],[10,6],[5
   for(const y of [3,16])put(2,y,20,1,'stakes');
   for(const x of [2,21])put(x,3,1,14,'stakes');
   put(10,16,3,1,'earth');
-  for(const [x,y] of [[4,4],[16,4],[4,10],[17,10]])put(x,y,3,2,'tent');
-  put(9,4,5,2,'pavilion');
+  for(const [id,[x,y]] of Object.entries(tentSites)){
+    if(id==='chiefTentRoom')put(x-2,y-1,5,2,'pavilion');
+    else put(x-1,y-1,3,2,'tent');
+  }
   for(const x of [7,14])put(x,14,2,2,'watch');
-  put(11,10,1,1,'firepit');put(4,7,2,1,'crate');put(6,7,1,1,'barrel');
+  put(11,10,1,1,'firepit');put(3,7,2,1,'crate');put(6,7,1,1,'barrel');
   put(18,7,2,1,'rack');put(4,14,2,1,'rack');put(17,14,2,1,'crate');
   put(19,14,1,1,'barrel');put(14,7,1,1,'cart');
   for(const x of [9,13])put(x,10,1,1,'bench');
@@ -127,7 +133,8 @@ function wildGround(room){
     }
     return;
   }
-  at(736,384,chiefTent);
+  const [x,y]=tentSites.chiefTentRoom;
+  at(x*64+32,(y+1)*64,chiefTent);
   at(736,675,()=>{
     for(const d of [-1,1]){
       stroke(dark,7,42*d,13,0,-89);stroke('#b17c52',3,42*d,13,0,-89);

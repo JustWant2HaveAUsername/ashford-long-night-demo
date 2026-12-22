@@ -249,5 +249,6 @@ function roomGround(room){
 function terrain(room){
   if(room==='town')townGround();
   else if(isWild(room))wildGround(room);
+  else if(tentSites[room])tentGround(room);
   else roomGround(room);
 }

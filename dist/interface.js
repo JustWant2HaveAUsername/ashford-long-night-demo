@@ -114,6 +114,24 @@ function positionCamera(room,point,shot){
   const tile=view.scale*TILE;
   let zoom=Math.max(w/canvas.width,h/canvas.height,Math.min(w/13,h/9)/tile);
   if(room==='north')zoom=Math.max(zoom,w/((northWindow-4)*tile),h/((northWindow-4)*tile));
+  if(tentSites[room]){
+    // Include the high ridge and the exit. On narrow screens follow the player
+    // only on the axis that cannot fit, with room for the mobile controls.
+    const [l,t,cols,rows]=bounds[room];
+    // Use whole CSS pixels per tile so the canvas and the DOM markers round alike.
+    const size=Math.max(1,Math.min(Math.ceil(zoom*tile),Math.floor(h/(rows+3.5))));
+    zoom=size/tile;
+    const center=l+(cols-1)/2,pan=Math.max(0,(cols+1.5-w/size)/2);
+    x=Math.max(center-pan,Math.min(center+pan,x));
+    y=t+(rows-1)/2-.95;
+    if(w<h){
+      const clearance=Math.max(44,Math.min(62,h*.07))*3+64;
+      y=Math.max(y,point[1]+.5-(h/2-clearance)/size);
+    }else if(w<760){
+      // Keep the actor clear of the directional pad even on short landscape phones.
+      x=Math.min(x,point[0]+(w/2-Math.min(w*.37,202))/size);
+    }
+  }
   if(shot?.hideHero){
     const group=shot.actors.filter(a=>a.role||a.type==='beast'||a.type==='monster');
     if(group.length){

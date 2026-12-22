@@ -47,8 +47,8 @@ window.ashfordNPC=Object.freeze({
   async moveTo(id,x,y){
     const npc=availableNpc(id);
     if(!npc||![x,y].every(Number.isInteger)||x<0||x>=(area==='north'?northCols:COLS)||y<0||y>=(area==='north'?northRows:ROWS))return false;
-    const target=activeObjects(area,state).find(o=>o.x===x&&o.y===y&&o.id!==id);
-    return walkNpc(npc,target||x===pos[0]&&y===pos[1]?sides({x,y}):[[x,y]]);
+    const target=activeObjects(area,state).find(o=>covers(o,x,y)&&o.id!==id);
+    return walkNpc(npc,target||x===pos[0]&&y===pos[1]?sides(target??{x,y}):[[x,y]]);
   },
   async talk(id){
     const npc=availableNpc(id);

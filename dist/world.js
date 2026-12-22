@@ -110,10 +110,13 @@ function activeObjects(area,s){
   return scenes[area].filter(o=>(!o.show||o.show(s))&&(!o.hide||!o.hide(s)))
     .map(o=>o.type==='npc'&&poses?.[o.id]?{...o,...poses[o.id]}:o);
 }
+function covers(o,x,y){
+  return x>=o.x&&x<o.x+(o.w??1)&&y>=o.y&&y<o.y+(o.h??1);
+}
 function tileBlocked(area,x,y,s,hidden=[]){
-  if(area==='north')return northBlocked(x,y)||activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.x===x&&o.y===y);
+  if(area==='north')return northBlocked(x,y)||activeObjects(area,s).some(o=>!hidden.includes(o.id)&&covers(o,x,y));
   if(x<1||y<1||x>=COLS-1||y>=ROWS-1)return true;
-  const inside=({x:a,y:b,w,h})=>x>=a&&x<a+w&&y>=b&&y<b+h;
+  const inside=o=>covers(o,x,y);
   if(area==='town'){
     if(gateSolid(x,y,s)||buildings.some(inside)||woods.some(([tx,ty])=>tx===x&&ty===y))return true;
   }else{
@@ -121,7 +124,7 @@ function tileBlocked(area,x,y,s,hidden=[]){
     const [a,b,w,h]=bounds[area];
     if(!inside({x:a,y:b,w,h})||fixtures[area].some(o=>inside(o)&&(!o.show||o.show(s))))return true;
   }
-  return activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.type!=='tracks'&&o.x===x&&y>=o.y&&y<o.y+(o.h||1));
+  return activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.type!=='tracks'&&inside(o));
 }
 // Coordinates are in world tiles. A diagonal needs both side squares clear,
 // including any reserved position (the player during an NPC walk).
@@ -176,7 +179,13 @@ function pathTo(area,from,goals,s,avoid,hidden=[]){
   }
   return null;
 }
-const sides=({x,y})=>[[x,y+1],[x-1,y],[x+1,y],[x,y-1]];
+function sides({x,y,w=1,h=1}){
+  if(w===1&&h===1)return [[x,y+1],[x-1,y],[x+1,y],[x,y-1]];
+  const points=[];
+  for(let i=x;i<x+w;i++)points.push([i,y+h],[i,y-1]);
+  for(let j=y;j<y+h;j++)points.push([x-1,j],[x+w,j]);
+  return points;
+}
 function objectActions(s,o){
   return o.place ? actions({...s,place:o.place}).filter(a=>o.acts.includes(a.id)) : [];
 }

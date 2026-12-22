@@ -15,7 +15,7 @@ function viewFor(area){
 }
 
 // A CSS-only pulse keeps idle frames free of canvas work, including on phones.
-const glintY={facade:18,stairs:14,exit:16,window:-23,bell:-10,well:8,cart:5,post:-5,
+const glintY={battleMap:42,facade:18,stairs:14,exit:16,window:-23,bell:-10,well:8,cart:5,post:-5,
   rack:-26,sign:-3,cage:2,hatch:20,fire:12,tracks:24,bed:18,boots:11,bowl:27,
   cloth:20,linenBasket:9,bread:9,pears:14,shards:15,pot:-7,kettle:-8};
 const hasGlint=o=>!['npc','beast','monster'].includes(o.type);
@@ -35,7 +35,7 @@ function markObjects(room,objects,target,view,shot){
   layer.replaceChildren(...props.map(o=>{
     const star=document.createElement('i');
     star.dataset.id=o.id;star.className=target?.id===o.id?'near':'';
-    star.style.left=100*(view.x+(o.x*64+36)*unit)/canvas.width+'%';
+    star.style.left=100*(view.x+(o.x*64+36+32*((o.w??1)-1))*unit)/canvas.width+'%';
     star.style.top=100*(view.y+(o.y*64+(glintY[o.type]??1))*unit)/canvas.height+'%';
     star.style.animationDelay=-((o.x*71+o.y*43)%1800)+'ms';
     return star;
@@ -44,7 +44,7 @@ function markObjects(room,objects,target,view,shot){
 function highlight(o){
   const y=o.y*64+(o.type==='window'?-54:0);
   for(const d of [-1,1]){
-    const x=o.x*64+32+d*29;
+    const x=o.x*64+32+d*29+(d>0?64*((o.w??1)-1):0);
     for(const e of [-1,1]){
       const b=y+27+e*29+(e>0?64*((o.h||1)-1):0);
       for(const [n,c] of [[4,dark],[2,ivory]])stroke(c,n,x-10*d-n/2,b-n/2,x-n/2,b-n/2,x-n/2,b-9*e-n/2);
@@ -91,7 +91,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   markObjects(room,actors,target,view,shot);
   const previous=previousField;
   const defense=room==='town'||valley?Number(!!state.flags.gateClosed)+2*Number(!!state.flags.barricadesDeployed):0;
-  previousField=shot?null:{room,state,pos,phase:state.phase,view,defense};
+  // Wide highlights can extend past the 7-tile repaint window on the next step.
+  previousField=shot||target?.w>1?null:{room,state,pos,phase:state.phase,view,defense};
   const partial=previous?.room===room&&previous.defense===defense&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
     Math.abs(previous.pos[0]-pos[0])+Math.abs(previous.pos[1]-pos[1])<=1;
   ink.save();

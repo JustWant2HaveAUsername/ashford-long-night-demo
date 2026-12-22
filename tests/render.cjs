@@ -45,12 +45,12 @@ const {pathToFileURL}=require('node:url');
     await capture('hall');
     for(const [width,height] of [[1366,800],[390,844],[844,390]]){
       await page.setViewportSize({width,height});
-      for(const [room,x,y] of [['town',8,12],['town',25,14],['town',45,8],['north',17,20],['north',38,10],['north',34,6],['warehouse',16,15],['vault',21,13],['trail',12,16],['camp',11,15],['north',17,36],['manor',16,12],['manorUp',18,13],['home_well',16,13],['barracks',16,14],['inn',15,9],['tavern',17,12],['innUp',21,9],['yard',16,12],['town',17,7]]){
+      for(const [room,x,y] of [['town',8,12],['town',25,14],['town',45,8],['north',17,20],['north',38,10],['north',34,6],['warehouse',16,15],['vault',21,13],['trail',12,16],['camp',11,15],['chiefTentRoom',6,7],['chiefTentRoom',1,4],['chiefTentRoom',11,4],['bunkTent',5,5],['storesTent',5,5],['medicTent',5,5],['armsTent',5,5],['north',17,36],['manor',16,12],['manorUp',18,13],['home_well',16,13],['barracks',16,14],['inn',15,9],['tavern',17,12],['innUp',21,9],['yard',16,12],['town',17,7]]){
         await run("area='"+room+"';pos=["+x+","+y+"];state.phase="+(y===7?2:0)+";face='down';previousField=null;render()");
         assert(await run(`(()=>{
           if(tileBlocked(area,...pos,state))throw new Error('invalid test placement '+area+' '+pos);
           const a=canvas.getBoundingClientRect(),b=$('glints').getBoundingClientRect();
-          if(a.x!==b.x||a.y!==b.y||a.width!==b.width||a.height!==b.height)return false;
+          if(a.x!==b.x||a.y!==b.y||a.width!==b.width||a.height!==b.height)throw Error('marker bounds '+area+' '+innerWidth+' '+[a.width,a.height,b.width,b.height]);
           const view=viewFor(area);
           const heroY=a.y+(view.y+(pos[1]+.5)*view.scale*TILE)*a.height/canvas.height;
           if(heroY<0||heroY>innerHeight)throw Error('player off screen '+area);
@@ -60,8 +60,9 @@ const {pathToFileURL}=require('node:url');
             const rect=el.getBoundingClientRect();
             const col=(rect.x+rect.width/2-a.x)/a.width*canvas.width;
             const row=(rect.y+rect.height/2-a.y)/a.height*canvas.height;
-            return Math.abs((col-view.x)/(view.scale*TILE)-o.x-.5)<.2&&
-              Math.abs((row-view.y)/(view.scale*TILE)-o.y)<.85;
+            if(Math.abs((col-view.x)/(view.scale*TILE)-o.x-(o.w??1)/2)>=.2||
+               Math.abs((row-view.y)/(view.scale*TILE)-o.y)>=.85)throw Error('marker '+area+' '+o.id+' '+[col,row]);
+            return true;
           });
         })()`));
         await capture(room+'-'+width+'-'+x);
@@ -114,6 +115,30 @@ const {pathToFileURL}=require('node:url');
       closeScene();
       await use([5,3],'up','encampment');restoreJourney(readGuest());
       if(area!=='camp'||String(pos)!=='11,18'||!state.flags.treeClue)throw Error('resume camp');
+      const tents=scenes.camp.filter(o=>o.flap);
+      if(tents.length!==5)throw Error('tent count');
+      let examined=0;
+      for(const door of tents){
+        const outside=[door.x,door.y+1];
+        await use(outside,'up',door.id);
+        restoreJourney(readGuest());render();
+        if(area!==door.door||String(pos)!==String(start[area]))throw Error('tent save '+door.id);
+        for(const o of scenes[area].filter(o=>!o.door)){
+          const stands=sides(o).filter(p=>pathTo(area,pos,[p],state));
+          if(!stands.length)throw Error('unreachable '+o.id);
+          for(const [a,b] of stands){
+            const dx=Math.sign(Math.max(o.x,Math.min(a,o.x+(o.w||1)-1))-a);
+            const dy=Math.sign(Math.max(o.y,Math.min(b,o.y+(o.h||1)-1))-b);
+            await use([a,b],heading(dx,dy),o.id);
+            if(!open||!$('story').textContent.includes(o.say)||face!==heading(dx,dy))throw Error('inspection '+o.id);
+            closeScene();
+          }
+          examined++;
+        }
+        await use(start[area],'down','tentOut');
+        if(area!=='camp'||String(pos)!==String(outside)||face!=='down')throw Error('tent exit '+door.id);
+      }
+      if(examined!==11)throw Error('tent objects');
       await use([11,19],'down','campBack');
       await use([18,19],'down','trailBack');
       await use([38,10],'down','crossSouth');

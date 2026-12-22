@@ -187,6 +187,7 @@ function drawProp(o,room){
   if(!['partition','tracks','window','exit'].includes(o.type)){
     ellipse(w/2,h-11,Math.max(22,w/2-3),9,'#130d205c');
   }
+  if(tentSites[room]&&tentProps[o.type]){tentProps[o.type](r,room);return;}
   switch(o.type){
     case 'passage':
       for(const [x,y] of [[12,38],[42,36],[25,27],[29,15]]){
