@@ -6,7 +6,7 @@
 
 沿猎魔队值房或灰炉酒馆门前的街道向东，可以走到东街。金穗双塔下是镇长宅邸，值房旁的路牌记着街坊们的住处。
 
-出北门沿田间大道前行，西边是麦田，东边是梨园。过石桥可以进入巡猎林，在下游码头靠近绞盘按 E 或点交互键可以拉缆渡河。
+从警钟旁的铁门出镇，西边是麦田，东边是梨园。沿大道过石桥可以进入巡猎林。沿梨园往东走到下游渡口，靠近绞盘按 E 或点交互键可以拉缆渡河，北岸是挂着金穗纹章的镇立河运仓。
 
 ## 本地试玩
 
@@ -31,7 +31,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## 项目结构
 
-`dist/` 包含可直接运行和托管的完整游戏。剧情规则在 `game.js`，镇内地图与居民在 `world.js` 和 `residents.js`，北郊地形、通行和分块渲染在 `north.js`，`pixels.js` 负责场景绘制和交互光点，`people.js` 绘制角色与魔物，`art.js` 和 `scenery.js` 绘制建筑和地面，`details.js` 和 `furnishings.js` 绘制物件与家具。剧情过场见 `cutscenes.js`。见闻簿、对白回放和异闻录在 `journal.js`。
+`dist/` 包含可直接运行和托管的完整游戏。剧情规则在 `game.js`，镇内地图与居民在 `world.js` 和 `residents.js`，北郊地形、通行和分块渲染在 `north.js`，北门防线、渡口设施及河运仓周边场景在 `frontier.js`，`pixels.js` 负责场景绘制和交互光点，`people.js` 绘制角色与魔物，`art.js` 和 `scenery.js` 绘制建筑和地面，`details.js` 和 `furnishings.js` 绘制物件与家具。剧情过场见 `cutscenes.js`。见闻簿、对白回放和异闻录在 `journal.js`。
 
 ## 声音与对白
 

@@ -11,15 +11,17 @@ const northRoads=[
   [32,[17.5,18],[17.5,14.5],[14.5,12.5],[13.5,9.5],[9.5,7.5],[7.5,7.5]],
   [23,[17.5,16.5],[21.5,16.5],[24.3,15.5],[26.5,15.5]],
   [16,[14.5,12.5],[18.5,11.5],[21.5,8.5],[21.5,6.5]],
-  [24,[38.5,18],[38.5,16.5],[35.5,16.5]]
+  [30,[38.5,10],[38.5,8.5],[39.5,7.5],[39.5,5.8]]
 ];
 function layNorth(x,y,w,h,tile){
   for(let j=y;j<y+h;j++)northGrid[j].fill(tile,x,x+w);
 }
+function riverBottom(x){return x>=29?Math.min(24,22+x-28)+Math.max(0,Math.round((x-41)*.34)):riverTop(x)+6;}
 function riverTop(x){
+  if(x>=29)return Math.max(10,44-x);
   if(x<13)return 17+Math.round(Math.cos((13-x)*.39));
   if(x>20&&x<35)return 18-Math.round(2.2*Math.sin((x-20)*Math.PI/15)**2);
-  return x>41?18+Math.round((x-41)*.34):18;
+  return 18;
 }
 function buildNorth(){
   // Fan-shaped forest clearings and patrol trails.
@@ -34,30 +36,25 @@ function buildNorth(){
   for(const [x,y] of [[6,4],[5,4],[4,5],[8,4],[9,5],[10,5],[6,6],[10,6],[21,4],[18,7],[15,10],[23,14],[25,14],[24,17],[26,14]])northGrid[y][x]='rock';
   layNorth(6,5,3,1,'den');layNorth(18,5,2,2,'hide');
   layNorth(22,6,1,1,'rack');layNorth(23,6,1,1,'crate');
-  // The concealed path doubles back behind the landing. Leave no bare
-  // ground joining the two banks or bypassing the palisade.
-  layNorth(33,15,11,4,'gravel');layNorth(36,14,7,2,'grass');
-  layNorth(41,12,2,3,'moss');layNorth(38,12,4,1,'moss');
-  layNorth(38,10,2,3,'moss');layNorth(36,10,3,1,'moss');
-  layNorth(36,8,1,2,'moss');
-  for(const [x,y] of [[34,14],[35,14],[36,13],[37,13],[39,14],[40,14],[43,14],[44,15],[40,11],[41,11],[37,11],[35,9]])northGrid[y][x]='rock';
-  layNorth(32,2,13,7,'earth');
-  for(const x of [32,44])layNorth(x,2,1,7,'stakes');
-  for(const y of [2,8])layNorth(32,y,13,1,'stakes');
-  northGrid[8][36]='earth';
-  for(const x of [33,37,41])layNorth(x,3,3,2,'tent');
-  layNorth(33,6,2,2,'watch');layNorth(38,6,1,1,'firepit');
-  layNorth(41,6,1,1,'rack');layNorth(42,6,2,1,'crate');layNorth(43,7,1,1,'barrel');
-  layNorth(33,16,1,1,'barrel');layNorth(34,16,1,1,'crate');
+  // The bonded warehouse sits on a shelf above the downstream landing.
+  layNorth(29,1,4,6,'pine');
+  layNorth(33,4,12,6,'grass');
+  layNorth(34,7,10,3,'gravel');
+  layNorth(36,2,7,4,'warehouse');
+  northGrid[5][34]='crooked';
+  for(const [x,y] of [[35,4],[33,9],[44,4],[44,5]])northGrid[y][x]='rock';
+  layNorth(33,4,2,1,'pine');
+  layNorth(41,8,2,1,'crate');layNorth(43,8,1,1,'barrel');
+  layNorth(34,8,1,1,'barrel');layNorth(35,8,1,1,'cart');
   // The banks share their contour with the collision mask.
   for(let x=0;x<northCols;x++){
-    const y=riverTop(x);
-    layNorth(x,y,1,6,'water');
-    layNorth(x,y+6,1,39-(y+6),'grass');
-    if(x<=2||x>=45)layNorth(x,y+7,1,39-(y+7),'pine');
+    const y=riverTop(x),bottom=riverBottom(x);
+    layNorth(x,y,1,bottom-y,'water');
+    layNorth(x,bottom,1,39-bottom,'grass');
+    if(x<=2||x>=45)layNorth(x,bottom+1,1,38-bottom,'pine');
   }
   layNorth(16,18,3,6,'bridge');
-  for(const y of [18,22])layNorth(37,y,3,2,'pier');
+  for(const y of [10,22])layNorth(36,y,5,2,'pier');
   for(const [x,y] of [[7,3],[4,4],[7,4],[9,4],[10,4],[17,7],[46,26]])northGrid[y][x]='pine';
   // Plots are separated by walkable furrows. No collision on low crops.
   layNorth(4,27,5,5,'wheat');layNorth(10,27,5,5,'wheat');
@@ -80,11 +77,13 @@ function northBlocked(x,y){
 }
 areaName.north='灰渡镇 · 北郊';
 start.north=[17,37];fixtures.north=[];
-scenes.town.push(portal('northGate',19,1,'sign','出北门 · 田野与石桥','north',start.north));
+scenes.town.push({...portal('northGate',19,2,'sign','出北门 · 田野与石桥','north',start.north),hide:gateSealed});
 scenes.north=[
-  portal('townGate',19,38,'sign','回灰渡镇 · 北门','town',[17,2]),
-  portal('crossNorth',38,22,'winch','拉缆渡河 · 去北岸','north',[38,18]),
-  portal('crossSouth',38,19,'winch','拉缆渡河 · 回南岸','north',[38,23]),
+  {...portal('townGate',19,38,'sign','回灰渡镇 · 北门','town',[17,2]),hide:gateSealed},
+  portal('warehouse',39,5,'facade','镇立河运仓','warehouse',[16,15]),
+  {...portal('crookedTree',34,5,'branch','歪脖子树','trail',[18,18]),show:s=>s.flags.treeClue===true},
+  portal('crossNorth',38,22,'winch','拉缆渡河 · 去北岸','north',[38,10]),
+  portal('crossSouth',38,11,'winch','拉缆渡河 · 回南岸','north',[38,23]),
   object('refugee',11,31,'npc','农夫',{show:s=>s.phase===0||s.phase===3&&!!s.flags.returned&&!s.flags.evacuated,
     greeting:'我和妻子种着这几畦麦子，也照看东边的梨园。她去镇上井边打水了。'}),
   object('fork',19,25,'post','田间路牌',{say:'北行过石桥，通往巡猎林。往西是麦田和菜畦，往东沿梨园走到下游渡口。'}),
@@ -92,14 +91,15 @@ scenes.north=[
 ];
 function northLocation([x,y]){
   if(x>=36&&y>=22&&y<=27)return '下游渡口 · 南岸';
-  if(y>=riverTop(x)+6)return x<16?'北郊 · 农田':x>=21?'北郊 · 梨园':areaName.north;
-  if(x>=32)return y<=8?'林中营地':y<=13?'密林':'下游渡口 · 北岸';
+  if(y>=riverBottom(x))return x<16?'北郊 · 农田':x>=21?'北郊 · 梨园':areaName.north;
+  if(x>=32)return y<=6?'北岸 · 河运仓':'下游渡口 · 北岸';
   if(y>=18)return '灰渡河 · 石桥';
   if(x>19&&y>=14)return '灰渡河 · 旧滩道';
   return x<11?'巡猎林 · 兽穴':y<10&&x>=18?'巡猎林 · 观察哨':'巡猎林';
 }
 // Walk straight through the gate, or use its sign from either side.
-function gateCrossing(room,[x,y],dir){
+function gateCrossing(room,[x,y],dir,s){
+  if(gateSealed(s))return;
   if(x<16||x>18)return;
   if(room==='town'&&y===1&&directions[dir][1]<0)return ['north',[x,37]];
   if(room==='north'&&y===38&&directions[dir][1]>0)return ['town',[x,2]];
@@ -138,8 +138,7 @@ function northTerrain(l,t){
   }
   scan((tile,i,j,x,y,n)=>{
     if(j<15)box(x,y,64,64,'#10223358');
-    if(i>=32&&i<=44&&j>=2&&j<=8)tile='earth';
-    if((tile==='crate'||tile==='barrel')&&j===16)tile='gravel';
+    if(i>=34&&i<=43&&j===8)tile='gravel';
     if(tile==='earth'||tile==='gravel'||tile==='moss'){
       northSprite(tile+n,64,64,()=>{
         const r=rng(456+n*71),dirt=tile==='earth',moss=tile==='moss';
@@ -165,18 +164,13 @@ function northTerrain(l,t){
   if(l<=8&&t<=8)beastTracks();
   if(l>=16&&l<=24&&t>=8&&t<=16)washout();
   scan(northDecoration);
-  if(l>=32&&t<=8)for(const x of [35,37])at(x*64+32,8*64,()=>{
-    timber(-4,-45,8,100);rim(-19,-44,38,6,'#9b6440',gold);
-    poly('#4f1e30',-16,-39,16,-39,16,13,0,2,-16,13);
-    stroke('#e59e63',2,-9,-11,0,-29,9,-11,-9,-11);
-    lamp(0,29);
-  });
+  if(l>=24&&t<=8)landingLandmarks();
 }
-function northDecoration(tile,i,j,x,y,n){
+function northDecoration(tile,i,j,x,y,n,grid=northGrid){
   if(tile==='wheat'||tile==='greens')northSprite(tile+n,64,64,()=>cropTile(tile,n),x,y);
   if(tile==='pine'){
     // Shorter understory on the south edge of a trail leaves the path readable.
-    const above=northernGround.has(northGrid[j-1]?.[i]);
+    const above=northernGround.has(grid[j-1]?.[i]);
     if(above&&j<18)northSprite('bush'+n,88,82,()=>shrub(44,52,33,rng(n+93)),x-12,y-18);
     else{
       const r=rng(i*881+j*479);
@@ -192,8 +186,9 @@ function northDecoration(tile,i,j,x,y,n){
   }
   if(tile==='hay')northSprite('hay',72,95,hayStack,x-4,y-31);
   if(tile==='firepit')northSprite('pit',114,114,campFire,x-25,y-50);
-  if(['tent','barn','hide','watch','den'].includes(tile)&&northGrid[j][i-1]!==tile&&northGrid[j-1]?.[i]!==tile){
-    northSprite(tile,224,208,()=>at(16,80,()=>shelter(tile)),x-16,y-80);
+  if(['tent','barn','hide','watch','den'].includes(tile)&&grid[j][i-1]!==tile&&grid[j-1]?.[i]!==tile){
+    const fabric=tile==='tent'?(i<10?'#885342':'#516260'):'';
+    northSprite(tile+fabric,224,208,()=>at(16,80,()=>shelter(tile,fabric)),x-16,y-80);
   }
 }
 function beastTracks(){
@@ -221,26 +216,28 @@ function washout(){
 }
 // Interpolate neighbouring bank heights at half-tile boundaries. The
 // navigable centre of each land tile stays dry even around the bends.
-function waterBand(left,right,variant,clear,lilies){
+function waterBand(left,right,variant,clear,lilies,height,bl,br){
   const r=rng(389+variant*387);
   for(let x=0;x<64;x++){
     const d=32-x;
     const offset=d>0?d*left:-d*right;
     const y=40+offset+Math.round(2*Math.sin(x*Math.PI/32));
-    box(x,y,1,384,'#214959');
+    const bottom=40+height+(d>0?d*bl:-d*br);
+    box(x,y,1,bottom-y,'#214959');
     for(const s of [0,1]){
-      const a=s?y+384:y;
+      const a=s?bottom:y;
       for(const [h,c] of [[24,'#285e63'],[12,'#4a8177'],[7,'#92b19b'],[4,'#2a3541']])box(x,s?a-h:a,1,h,c);
     }
   }
-  for(let k=0;k<520;k++){
-    const x=r(64),y=40+(x<32?(32-x)*left:(x-32)*right)+22+r(332);
+  for(let k=0;k<height*1.4;k++){
+    const x=r(64),a=x<32?(32-x)*left:(x-32)*right,b=x<32?(32-x)*bl:(x-32)*br;
+    const y=62+a+r(height+b-a-46);
     box(x,y,2+r(21),1+r(4),['#173b50','#285a68','#285268','#31727a'][r(4)]);
     if(k%8===0)box(x,y,4+r(16),1,k%3?'#51939a':'#88b9b8');
   }
   for(let x=0;x<64;x+=4){
     const y=40+(x<32?(32-x)*left:(x-32)*right);
-    for(const a of [y,y+384]){
+    for(const a of [y,40+height+(x<32?(32-x)*bl:(x-32)*br)]){
       ellipse(x,a,5,4,'#26343b');ellipse(x,a-2,4,3,'#807561');box(x-2,a-4,5,1,'#c6af7e');
       if(!r(4)&&!clear){
         for(let k=0;k<5;k++)stroke(k%2?'#56733c':'#b0b353',2,x,a,x+r(17)-8,a-6-r(18));
@@ -255,10 +252,10 @@ function waterBand(left,right,variant,clear,lilies){
 }
 function riverSection(l,t){
   for(let i=l;i<l+8;i++){
-    const top=riverTop(i),clear=[16,17,18,37,38,39].includes(i);
+    const top=riverTop(i),bottom=riverBottom(i),height=(bottom-top)*64,clear=[16,17,18,36,37,38,39,40].includes(i);
     const lilies=[3,8,14,21,26,32,36,43].includes(i);
-    const signature=[riverTop(i-1)-top,riverTop(i+1)-top,i%3,clear,lilies];
-    northSprite('river'+signature,64,464,()=>waterBand(...signature),i*64,top*64-40);
+    const signature=[riverTop(i-1)-top,riverTop(i+1)-top,i%3,clear,lilies,height,riverBottom(i-1)-bottom,riverBottom(i+1)-bottom];
+    northSprite('river'+signature,64,height+80,()=>waterBand(...signature),i*64,top*64-40);
   }
   if((l===8||l===16)&&t===16)at(16*64,18*64,()=>{
     for(const s of [-1,1])at(s===1?192:0,0,()=>{
@@ -288,29 +285,8 @@ function riverSection(l,t){
     stroke(gold,2,176,22,183,10,190,22,176,22);
     for(const j of [0,368])box(23,j,145,16,'#40354640');
   });
-  if(l===32&&t===16)at(37*64,18*64,()=>{
-    for(const v of [0,256]){
-      box(0,v,192,128,dark);
-      for(let j=0;j<8;j++)timber(1,v+j*16,190,17,j%2?'#805239':'#915d42');
-      for(const x of [8,180])for(const y of [v+10,v+109]){
-        timber(x-6,y-11,13,27);ellipse(x,y-10,8,6,dark);ellipse(x,y-11,6,4,'#cd996b');
-        rim(x-8,y,16,6,'#c29861');
-      }
-    }
-    for(const x of [73,117])box(x,112,2,161,'#cda269');
-    // Shallow draft cable barge with paired oars and a load of barrels.
-    at(96,192,()=>{
-      for(const [a,b,c] of [[90,52,dark],[86,48,'#cc8852'],[80,42,'#452635']])
-        poly(c,-a,0,-a+26,-b,a-26,-b,a,0,a-26,b,-a+26,b);
-      for(let i=-6;i<=6;i++)timber(i*10-4,-34,11,68,i%2?'#80503d':'#704534');
-      for(const i of [-40,0,40])timber(i-6,-44,13,88,'#ae7651');
-      for(const s of [-1,1]){stroke(dark,6,10*s,0,50*s,56*s);stroke('#e4b77b',3,11*s,0,51*s,56*s);}
-      at(-53,-27,cask);
-    });
-  });
+  if(l>=32&&t>=8&&t<=16)ferryLanding();
 }
-
-
 function northRock(n){
   const r=rng(500+n*341);
   for(let i=0;i<4;i++){
@@ -400,7 +376,7 @@ function campFire(){
   }
   radiance(56,60,57,'#ff841590');
 }
-function shelter(tile){
+function shelter(tile,fabric){
   const r=rng(712);
   if(tile==='den'){
     for(const [x,y] of [[0,12],[112,10],[26,-19],[78,-23],[54,-32]])at(x,y-36,()=>northRock(r(6)));
@@ -416,7 +392,7 @@ function shelter(tile){
     poly('#735142',0,119,23,4,96,-28,171,4,190,119);
     for(let i=0;i<12;i++){
       const x=i*16;
-      poly(i%2?'#92533e':'#884035',96,-28,x+15,112,x,115);
+      poly(shade(fabric,i%2?9:-9),96,-28,x+15,112,x,115);
       stroke('#e4a074',1,96,-28,x,115);
     }
     poly('#281929',47,124,93,4,144,124);

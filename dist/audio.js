@@ -199,7 +199,7 @@ const sound=(()=>{
       case 'step':{
         if(ctx.currentTime-lastStep<.18)return;
         lastStep=ctx.currentTime;
-        const earth=material==='town'||material==='north'||material==='backyard',stone=material==='cellar';
+        const earth=material==='town'||material==='north'||isWild(material)||material==='backyard',stone=material==='cellar';
         burst('sine',(earth?98:stone?175:142)*vary,55,.115,.125);
         burst('noise',earth?850:stone?1900:480,200,.145,.135,.007,.007);
         if(earth)burst('noise',2800,1200,.085,.046,.026);

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const run=(code)=>vm.runInContext(code,ctx);
 const ctx=vm.createContext({assert,console});
-for(const file of ['game','world','cast','residents','north','details','people','cutscenes']){
+for(const file of ['game','world','cast','residents','frontier','north','details','people','cutscenes']){
   run(fs.readFileSync('dist/'+file+'.js','utf8'));
 }
 run(`
@@ -40,6 +40,19 @@ for(const name of compass){
 }
 assert(!canStep(11,11,-1,1,(x,y)=>tileBlocked('town',x,y,fresh())));
 assert.deepEqual(pathTo('town',[11,11],[[10,12]],fresh()),[[11,12],[10,12]]);
+for(const flag of ['gateClosed','barricadesDeployed']){
+  const s=fresh();s.flags[flag]=true;
+  for(const x of [16,17,18]){
+    assert(tileBlocked('town',x,1,s));
+    assert(!gateCrossing('town',[x,1],'up',s));
+    assert(!gateCrossing('north',[x,38],'down',s));
+  }
+  assert.equal(tileBlocked('town',17,2,s),flag==='barricadesDeployed');
+  assert(!activeObjects('north',s).some(o=>o.id==='townGate'));
+  assert(!activeObjects('town',s).some(o=>o.id==='northGate'));
+}
+assert(!activeObjects('north',fresh()).some(o=>o.id==='crookedTree'));
+cases.push([0,{treeClue:true,warehouseHatch:true}]);
 let reached=0, portals=0;
 for(const [phase,flags] of cases){
  const s={...fresh(),phase,flags};
@@ -62,17 +75,18 @@ for(const [phase,flags] of cases){
     }
    }
    if(room==='north'){
-     for(const goal of [[7,7],[21,7],[26,15],[38,23],[9,33],[25,30],[38,18],[36,8],[37,6]]){
+     for(const goal of [[7,7],[21,7],[26,15],[38,23],[9,33],[25,30],[38,10],[39,6],[34,6]]){
        assert(seen.has(goal.join()),'north unreachable '+goal);
      }
      for(let y=1;y<northRows-1;y++)for(let x=1;x<northCols-1;x++){
        if(!tileBlocked(room,x,y,s))assert(seen.has([x,y].join()),'isolated clearing '+[x,y]);
      }
-     assert(!pathTo(room,start.north,[[37,6]],s),'ridge bypass');
-     assert(pathTo(room,[38,18],[[37,6]],s),'hidden trail blocked');
+     for(let y=12;y<22;y++)assert.equal(northGrid[y][38],'water');
+     assert(!pathTo(room,start.north,[[34,6]],s),'ridge bypass');
+     assert(pathTo(room,[38,10],[[34,6]],s),'landing blocked');
      assert(pathTo(room,start.north,[[7,7]],s).some(([x,y])=>x>=16&&x<=18&&y===20),'bridge bypass');
-     for(let x=1;x<northCols-1;x++)for(let y=riverTop(x);y<riverTop(x)+6;y++){
-       if(x<16||x>18&&x<37||x>39||x>=37&&[20,21].includes(y))assert(tileBlocked(room,x,y,s),'river '+x+','+y);
+     for(let x=1;x<northCols-1;x++)for(let y=riverTop(x);y<riverBottom(x);y++){
+       if(northGrid[y][x]==='water')assert(tileBlocked(room,x,y,s),'river '+x+','+y);
      }
    }
    for(const bed of (fixtures[room]||[]).filter(o=>o.resident)){
@@ -90,7 +104,7 @@ for(const [phase,flags] of cases){
      if(o.door){
        const dest=o.spawn;
        assert(!tileBlocked(o.door,...dest,s),label+' blocked arrival');
-       if(o.door!==room)assert(pathTo(o.door,dest,[start[o.door]],s),label+' isolated arrival');
+       if(o.door!==room)assert(pathTo(o.door,dest,[o.door==='north'&&dest[1]<12?[38,10]:start[o.door]],s),label+' isolated arrival');
        else assert(seen.has(dest.join()),label+' ferry');
        portals++;
      }
@@ -116,6 +130,9 @@ frameShot=()=>{};line=async()=>{};sceneWait=async()=>{};
  for(const [sequence,phase,where] of [[opening,0],[strangerAtInn,0],[strangerEscapes,1],[attackOnTown,1,[16,3]],[rescueOpening,2,[17,7]],[eliteDuel,2,[17,7]]]){
    state={...fresh(),phase,flags:{evacuated:sequence===eliteDuel}};pos=where||[12,15];
    await sequence();
+   state.flags.gateClosed=state.flags.barricadesDeployed=true;
+   await sequence();
+   assert(state.flags.gateClosed&&state.flags.barricadesDeployed);
  }
  console.log('PASS scripted paths');
 })()

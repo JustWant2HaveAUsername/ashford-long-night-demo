@@ -8,7 +8,7 @@ const northWindow=24;
 let northView;
 function viewFor(area){
   if(area==='north')return northView;
-  if(area==='town')return {scale:4,x:0,y:0};
+  if(area==='town'||isWild(area))return {scale:4,x:0,y:0};
   const [l,t,w,h]=bounds[area];
   const scale=8;
   return {scale,x:(canvas.width-w*TILE*scale)/2-l*TILE*scale,y:(canvas.height-h*TILE*scale)/2-t*TILE*scale};
@@ -62,7 +62,7 @@ function surface(w,h,fn){
 }
 function drawLayer(o,room){
   const x=Math.round(o.x*64),y=Math.round(o.y*64);
-  if(o.type==='facade')return;
+  if(o.type==='facade'||o.type==='branch')return;
   if(o.type==='beast'||o.type==='monster'){drawAnimal(o);return;}
   const actor=o.type==='npc',role=o.role??o.id;
   const paint=()=>actor?person(0,0,o.coat,o.face,o.frame,role==='hero',role):drawProp(o,room);
@@ -80,9 +80,9 @@ function drawWorld(room,state,pos,face,step,target,shot){
     const offset=(p,size)=>-64*Math.max(0,Math.min(size-northWindow,4*Math.round((p+.5-northWindow/2)/4)));
     northView={scale:4,x:offset(pos[0],northCols),y:offset(pos[1],northRows)};
   }
-  const width=valley?northWindow*64:room==='town'?COLS*TILE*4:2176;
+  const width=valley?northWindow*64:isWild(room)?24*64:room==='town'?COLS*TILE*4:2176;
   if(canvas.width!==width)canvas.width=width;
-  const height=valley?width:room==='town'?ROWS*TILE*4:1856;
+  const height=valley?width:isWild(room)?22*64:room==='town'?ROWS*TILE*4:1856;
   if(canvas.height!==height)canvas.height=height;
   ink.setTransform(1,0,0,1,0,0);ink.imageSmoothingEnabled=false;
   positionCamera(room,pos,shot);
@@ -90,8 +90,9 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const actors=activeObjects(room,state).filter(o=>!shot?.hide?.includes(o.id));
   markObjects(room,actors,target,view,shot);
   const previous=previousField;
-  previousField=shot?null:{room,state,pos,phase:state.phase,view};
-  const partial=previous?.room===room&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
+  const defense=room==='town'||valley?Number(!!state.flags.gateClosed)+2*Number(!!state.flags.barricadesDeployed):0;
+  previousField=shot?null:{room,state,pos,phase:state.phase,view,defense};
+  const partial=previous?.room===room&&previous.defense===defense&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
     Math.abs(previous.pos[0]-pos[0])+Math.abs(previous.pos[1]-pos[1])<=1;
   ink.save();
   if(partial){
@@ -101,7 +102,7 @@ function drawWorld(room,state,pos,face,step,target,shot){
   }
   if(backdrop?.room!==room){
     sprites.clear();
-    if(!valley&&northChunks.size){
+    if(!valley&&(northChunks.size||northTiles.size)){
       for(const c of northChunks.values())c.width=0;
       northChunks.clear();northTiles.clear();
     }
@@ -114,6 +115,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   if(valley)drawNorthernWindow(view,partial?pos:null);
   else ink.drawImage(backdrop.image,0,0);
   ink.setTransform(unit,0,0,unit,view.x,view.y);
+  if(room==='town'||valley)paintDefenses(state,valley);
+  if(valley)ferryBoat(pos);
   if(room==='innUp'){
     for(const x of [13,16,21]){
       const near=Math.abs(pos[0]-x)<1.12&&Math.abs(pos[1]-10)<1.65;
@@ -124,7 +127,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   }
   const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step};
   const depth=o=>o.y+(o.h??1);
-  const layers=[...(fixtures[room]??[]),...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])].sort((a,b)=>depth(a)-depth(b));
+  const props=(fixtures[room]??[]).filter(o=>!o.show||o.show(state));
+  const layers=[...props,...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])].sort((a,b)=>depth(a)-depth(b));
   for(const o of layers){
     if(partial&&(o.x>pos[0]+5||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+6||depth(o)<pos[1]-4))continue;
     drawLayer(o,room);
@@ -132,7 +136,7 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const night=state.phase===1||state.phase===2;
   if(night){
     ink.setTransform(1,0,0,1,0,0);
-    box(0,0,canvas.width,height,valley||room==='town'?'#16245952':'#24235b20');
+    box(0,0,canvas.width,height,valley||room==='town'||isWild(room)?'#16245952':'#24235b20');
     ink.setTransform(unit,0,0,unit,view.x,view.y);
   }
   if(room==='town'){

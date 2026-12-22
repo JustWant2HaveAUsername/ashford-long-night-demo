@@ -55,7 +55,7 @@ const scenes={
   town:[
     ...buildings.map(b=>object(b.kind??'home-'+b.door+'-'+b.y,b.door,b.y+b.h-1,'facade',b.name,b.kind?{door:b.kind,spawn:start[b.kind]}:{say:'门上的小木牌写着「夜里请轻敲」。屋内有人低声说话。'})),
     object('cart',14,5,'cart','带泥的手车',{place:'gate',acts:['cart'],say:'车板的缝隙里粘着泥和枯草。'}),
-    object('guard',20,5,'npc','守门人',{hide:s=>s.phase===2&&!s.flags.evacuated,coat:'#526a83',place:'gate',acts:['raid'],say:'「顺着田间大道过石桥就是巡猎林。渡口在下游，得往东走。」'}),
+    object('guard',19,5,'npc','守门人',{hide:s=>s.phase===2&&!s.flags.evacuated,coat:'#526a83',place:'gate',acts:['raid'],say:'「顺着田间大道过石桥就是巡猎林。渡口在下游，得往东走。」'}),
     object('bell',15,3,'bell','北门警钟',{place:'gate',acts:['alarm'],say:'一根粗麻绳从生了铜锈的警钟垂下。'}),
     object('well',17,12,'well','石井',{say:'井沿被往来取水的人磨得光亮。'}),
     object('mayor',18,12,'npc','镇长',{coat:'#95637a',place:'square',acts:['depose','ask'],hide:s=>s.flags.deposed,say:'「路过灰渡的客人都可以歇一晚。房钱就算在我账上。」'}),
@@ -115,10 +115,11 @@ function tileBlocked(area,x,y,s,hidden=[]){
   if(x<1||y<1||x>=COLS-1||y>=ROWS-1)return true;
   const inside=({x:a,y:b,w,h})=>x>=a&&x<a+w&&y>=b&&y<b+h;
   if(area==='town'){
-    if(buildings.some(inside)||woods.some(([tx,ty])=>tx===x&&ty===y))return true;
+    if(gateSolid(x,y,s)||buildings.some(inside)||woods.some(([tx,ty])=>tx===x&&ty===y))return true;
   }else{
+    if(isWild(area)&&!northernGround.has(wildGrids[area][y]?.[x]))return true;
     const [a,b,w,h]=bounds[area];
-    if(!inside({x:a,y:b,w,h})||fixtures[area].some(inside))return true;
+    if(!inside({x:a,y:b,w,h})||fixtures[area].some(o=>inside(o)&&(!o.show||o.show(s))))return true;
   }
   return activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.type!=='tracks'&&o.x===x&&y>=o.y&&y<o.y+(o.h||1));
 }

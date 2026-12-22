@@ -188,6 +188,13 @@ function drawProp(o,room){
     ellipse(w/2,h-11,Math.max(22,w/2-3),9,'#130d205c');
   }
   switch(o.type){
+    case 'passage':
+      for(const [x,y] of [[12,38],[42,36],[25,27],[29,15]]){
+        ellipse(x,y,12,8,dark);ellipse(x,y-2,11,7,'#716778');box(x-7,y-7,12,2,'#b9afa2');
+      }
+      stroke(gold,2,23,16,29,8,35,16,23,16);
+      break;
+    case 'spoils':stolenGoods(w);break;
     case 'partition':
       if(h>64){
         timber(10,-6,44,h+15);for(let j=0;j<h;j+=24)rim(14,j,36,22,'#67414a');
@@ -199,6 +206,9 @@ function drawProp(o,room){
     case 'barrel':cask();break;
     case 'chest':case 'crate':
       for(let j=0;j<6;j++)timber(4,j*9,w-8,10);
+      if(o.id==='looseCrate')for(const x of [9,44]){
+        stroke('#ba8660',2,x,55,x-12,62);stroke('#49303a',2,x+3,56,x-8,63);
+      }
       if(o.type==='crate'){
         for(const s of [0,1])stroke('#bf814b',5,6,2+s*45,53,47-s*45);
       }else{

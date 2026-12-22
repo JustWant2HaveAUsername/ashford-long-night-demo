@@ -21,11 +21,17 @@ function skipScene(){
   playingScene.waits.clear();
 }
 const actor=(role,x,y,type='npc')=>({role,x,y,type,face:'down',frame:0});
-function frameShot(){
-  if(shot)drawWorld(shot.area,{...state,phase:shot.phase??state.phase},pos,face,0,null,shot);
+// The original escape and raid choreography assumes an open passage.
+function shotState(){
+  const s={...state,phase:shot.phase??state.phase};
+  if(shot.openPassage&&gateSealed(s))s.flags={...s.flags,gateClosed:false,barricadesDeployed:false};
+  return s;
 }
-function setShot(area,actors,hide=[],phase){
-  shot={area,actors,hide,phase,hideHero:true};
+function frameShot(){
+  if(shot)drawWorld(shot.area,shotState(),pos,face,0,null,shot);
+}
+function setShot(area,actors,hide=[],phase,openPassage=false){
+  shot={area,actors,hide,phase,openPassage,hideHero:true};
   frameShot();
   $('location').textContent=areaName[area];
   $('phase').textContent=times[phase??state.phase];
@@ -93,14 +99,14 @@ async function followShotRoute(a,route){
   a.frame=0;frameShot();
 }
 async function walkShot(a,x,y){
-  const sceneState={...state,phase:shot.phase??state.phase};
+  const sceneState=shotState();
   const route=pathTo(shot.area,[a.x,a.y],[[x,y]],sceneState,null,shot.hide);
   if(!route)throw new Error('Unreachable scene position: '+shot.area+' '+[x,y]);
   await followShotRoute(a,route);
 }
 async function threshold(a,id,leave=true){
   const door=scenes[shot.area].find(o=>o.id===id);
-  const sceneState={...state,phase:shot.phase??state.phase};
+  const sceneState=shotState();
   const path=pathTo(shot.area,[a.x,a.y],sides(door),sceneState,null,shot.hide);
   if(!path)throw new Error('Unreachable doorway: '+id);
   await followShotRoute(a,path);
@@ -193,7 +199,7 @@ async function strangerAtInn(){
 }
 async function strangerEscapes(){
   const stranger=actor('stranger',7,11), hero=actor('hero',7,11);
-  setShot('town',[stranger],[],state.phase);
+  setShot('town',[stranger],[],state.phase,true);
   await walkShot(stranger,8,12);
   shot.actors.push(hero);await walkShot(hero,7,12);
   for(const args of encounterLines.ledger)await line(...args);
@@ -206,7 +212,7 @@ async function attackOnTown(){
   const hunters=[actor('hunter',26,7),actor('guard',26,7)];
   const civilian=actor('refugee',7,11);
   const giant=actor(null,16,-2,'beast'), hero=actor('hero',pos[0],pos[1]);
-  setShot('town',[...prowlers,hero],['beast','skirmishA','skirmishB','packA','packB','refugee'],1);
+  setShot('town',[...prowlers,hero],['beast','skirmishA','skirmishB','packA','packB','refugee'],1,true);
   sound.fx('growl');
   await animateActors([[prowlers[0],16,2],[prowlers[1],18,2]],600);
   await line('guard','林子边上全是影子……它们在围着镇子走。快，敲钟！');
@@ -230,7 +236,7 @@ async function rescueOpening(){
   const hunters=[actor('hunter',15,7),actor('guard',19,7)];
   const prowlers=[actor(null,15,6,'monster'),actor(null,19,6,'monster')];
   hunters.forEach(a=>a.face='up');prowlers[1].face='left';
-  setShot('town',[hero,civilian,...hunters,...prowlers],['skirmishA','skirmishB','packA','packB','refugee'],2);
+  setShot('town',[hero,civilian,...hunters,...prowlers],['skirmishA','skirmishB','packA','packB','refugee'],2,true);
   sound.fx('growl');
   await line('hunter','它们压过来了！剩下的人在石屋前，你去清出一条路！');
   await threshold(civilian,'yard');

@@ -20,8 +20,11 @@ function restoreJourney(saved){
       state=saved;
       area=scenes[saved.area]?saved.area:scenes[saved.place]?saved.place:'town';
       const candidate=saved.pos;
-      pos=Array.isArray(candidate)&&candidate.length===2&&candidate.every(Number.isInteger)&&!tileBlocked(area,...candidate,state)?candidate:
-        [...start[area]];
+      // Old saves on the former trail or dock resume at the new north quay.
+      const valid=Array.isArray(candidate)&&candidate.length===2&&candidate.every(Number.isInteger);
+      if(valid&&!tileBlocked(area,...candidate,state))pos=candidate;
+      else if(valid&&area==='north'&&candidate[0]>=32&&candidate[1]<=19)pos=[38,10];
+      else pos=[...start[area]];
     }
   }catch{state=fresh();area='inn';pos=[...start.inn];}
 }
@@ -190,11 +193,11 @@ function enter(o){
   sound.fx(o.type==='stairs'||o.type==='sign'||o.type==='winch'?'step':'door',area);
   area=o.door;
   pos=[...o.spawn];
-  face=o.id==='townGate'||o.id==='crossSouth'?'down':'up';
+  face=o.id==='townGate'||o.id==='crossSouth'||o.id==='trailBack'||o.id==='campBack'?'down':'up';
   render();canvas.focus({preventScroll:true});
 }
 async function interact(o=adjacent()){
-  if(!o||open||onTitle||cinematic||state.phase===4)return;
+  if(!o||open||onTitle||cinematic||state.phase===4||o.show&&!o.show(state)||o.hide&&o.hide(state))return;
   stopInput();
   const closestY=Math.min(o.y+(o.h||1)-1,Math.max(o.y,pos[1]));
   face=heading(o.x-pos[0],closestY-pos[1])??face;
@@ -220,6 +223,16 @@ async function interact(o=adjacent()){
     }finally{gesture=null;reaching=false;}
   }
   if(onTitle||version!==sceneVersion||$('journal').open)return;
+  if(o.id==='crookedTree'){
+    if(!state.flags.treeClue)return;
+    enter(o);
+    showScene('歪脖子树','你顺着树枝发现了密林中暗藏的道路');
+    return;
+  }
+  if(o.id==='looseCrate'){
+    state={...state,flags:{...state.flags,warehouseHatch:true}};
+  }
+  if(o.id==='waybill')state={...state,flags:{...state.flags,treeClue:true}};
   if(o.door){enter(o);return;}
   const first=objectLine(o,area,state.phase);
   if(o.note&&!state.notes.includes(o.note)){
@@ -321,7 +334,7 @@ async function takeStep(dir){
   if(version!==sceneVersion)return false;
   if(step.blocked){render();return false;}
   pos=step.to;
-  const crossing=gateCrossing(area,pos,step.dir);
+  const crossing=gateCrossing(area,pos,step.dir,state);
   if(crossing)[area,pos]=crossing;
   sound.fx('step',area);stride=(stride+4)%8;render();
   return true;

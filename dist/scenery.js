@@ -164,7 +164,7 @@ function carpet(x,y,w,h,c){
 function roomGround(room){
   const [l,t,cols,rows]=bounds[room],w=cols*64,h=rows*64,r=rng(322+room.length);
   const grand=room==='manor'||room==='manorUp';
-  const stone=room==='cellar',yard=room==='backyard',up=room==='innUp';
+  const stone=room==='cellar'||room==='vault',yard=room==='backyard',up=room==='innUp';
   at(l*64,t*64,()=>{
     bricks(-19,-64,w+38,h+78,stone?'#404150':'#50404b');
     bricks(-9,-63,w+18,94,stone?'#494755':yard?'#767174':'#70515a',13);
@@ -197,7 +197,8 @@ function roomGround(room){
         }
       }
       const color=room==='tavern'?'#205053':room==='yard'?'#353852':up?'#643244':'#742f41';
-      if(up)carpet(112,370,652,61,color);
+      if(room==='warehouse'){for(const a of [402,486])box(a,35,6,h-40,'#331c2455');}
+      else if(up)carpet(112,370,652,61,color);
       else if(room.startsWith('home'))carpet(173,282,272,117,color);
       else carpet(245,h-222,w-480,128,color);
     }
@@ -247,5 +248,6 @@ function roomGround(room){
 }
 function terrain(room){
   if(room==='town')townGround();
+  else if(isWild(room))wildGround(room);
   else roomGround(room);
 }

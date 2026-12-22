@@ -45,7 +45,7 @@ const {pathToFileURL}=require('node:url');
     await capture('hall');
     for(const [width,height] of [[1366,800],[390,844],[844,390]]){
       await page.setViewportSize({width,height});
-      for(const [room,x,y] of [['town',8,12],['town',25,14],['town',45,8],['north',17,20],['north',38,18],['north',37,6],['north',17,36],['manor',16,12],['manorUp',18,13],['home_well',16,13],['barracks',16,14],['inn',15,9],['tavern',17,12],['innUp',21,9],['yard',16,12],['town',17,7]]){
+      for(const [room,x,y] of [['town',8,12],['town',25,14],['town',45,8],['north',17,20],['north',38,10],['north',34,6],['warehouse',16,15],['vault',21,13],['trail',12,16],['camp',11,15],['north',17,36],['manor',16,12],['manorUp',18,13],['home_well',16,13],['barracks',16,14],['inn',15,9],['tavern',17,12],['innUp',21,9],['yard',16,12],['town',17,7]]){
         await run("area='"+room+"';pos=["+x+","+y+"];state.phase="+(y===7?2:0)+";face='down';previousField=null;render()");
         assert(await run(`(()=>{
           if(tileBlocked(area,...pos,state))throw new Error('invalid test placement '+area+' '+pos);
@@ -90,13 +90,36 @@ const {pathToFileURL}=require('node:url');
       }
       follow([7,7]);follow([21,7]);follow([26,15]);follow([38,23]);
       face='up';await interact();
-      if(String(pos)!=='38,18')throw Error('ferry north');
-      follow([37,6]);restoreJourney(readGuest());
-      if(area!=='north'||String(pos)!=='37,6')throw Error('resume camp');
-      follow([38,18]);face='down';await interact();
+      if(String(pos)!=='38,10')throw Error('ferry north');
+      const use=async(goal,dir,id)=>{
+        follow(goal);face=dir;render();
+        if(adjacent()?.id!==id)throw Error('target '+id+' '+area+' '+pos);
+        await interact();
+      };
+      follow([34,6]);face='up';render();
+      if(adjacent()||$('glints').querySelector('[data-id="crookedTree"]'))throw Error('tree leaked');
+      await interact(scenes.north.find(o=>o.id==='crookedTree'));
+      if(area!=='north'||open)throw Error('tree bypass');
+      await use([39,6],'up','warehouse');
+      await use([22,7],'right','looseCrate');closeScene();
+      if(!tileBlocked('warehouse',23,6,state))throw Error('crate not moved to wall');
+      await use([22,7],'right','down');
+      await use([19,12],'up','waybill');closeScene();
+      await use([21,13],'down','up');
+      await use([16,15],'down','out');
+      restoreJourney(readGuest());render();
+      if(!$('glints').querySelector('[data-id="crookedTree"]'))throw Error('missing tree after restore');
+      await use([34,6],'up','crookedTree');
+      if(!open||area!=='trail'||!$('story').textContent.includes('你顺着树枝发现了密林中暗藏的道路'))throw Error('discovery');
+      closeScene();
+      await use([5,3],'up','encampment');restoreJourney(readGuest());
+      if(area!=='camp'||String(pos)!=='11,18'||!state.flags.treeClue)throw Error('resume camp');
+      await use([11,19],'down','campBack');
+      await use([18,19],'down','trailBack');
+      await use([38,10],'down','crossSouth');
       if(String(pos)!=='38,23')throw Error('ferry south');
       follow([17,37]);await takeStep('down');
-      if(area!=='town'||String(pos)!=='17,2'||peak>16||northChunks.size||state.notes.length||Object.keys(state.flags).length)throw Error('return gate or cache');
+      if(area!=='town'||String(pos)!=='17,2'||peak>16||northChunks.size||state.notes.length!==1||Object.keys(state.flags).length!==2)throw Error('return gate or cache');
       return {steps,peak,entered:Math.round(entered),slowest:Math.round(slowest)};
     })()`);
     console.log('PASS valley, both banks, save and cache',travel);
