@@ -83,7 +83,7 @@ const tentSites={
   for(const x of [9,13])put(x,10,1,1,'bench');
   put(11,8,1,1,'bench');put(11,12,1,1,'bench');
 }
-function wildGround(room){
+function wildGround(room,layers){
   const grid=wildGrids[room],r=rng(958);
   meadow(0,0,1536,1408,r);
   box(0,0,1536,1408,'#0b223089');
@@ -116,9 +116,11 @@ function wildGround(room){
   }
   for(let j=0;j<22;j++)for(let i=0;i<24;i++){
     const type=grid[j][i],x=i*64,y=j*64;
-    if(type==='bench')at(x,y,()=>drawProp({type,x:i,y:j},room));
-    else if(type==='pine'&&grid[j-1]?.[i]==='moss')shrub(x+32,y+53,32,r);
-    else northDecoration(type,i,j,x,y,(i+j*7)%5,grid);
+    if(type==='bench'){
+      const seat=northImage('campSeat',64,80,()=>at(0,16,()=>drawProp({type,x:i,y:j},room)));
+      scenery(layers,seat,x,y-16,y+64);
+    }else if(type==='pine'&&grid[j-1]?.[i]==='moss')shrub(x+32,y+53,32,r);
+    else northDecoration(layers,type,i,j,x,y,(i+j*7)%5,grid);
   }
   if(room==='trail'){
     for(const [i,j] of [[16,15],[14,17],[11,12],[6,14],[5,10],[8,9],[11,7],[4,5],[6,3],[19,18]]){
@@ -134,8 +136,9 @@ function wildGround(room){
     return;
   }
   const [x,y]=tentSites.chiefTentRoom;
-  at(x*64+32,(y+1)*64,chiefTent);
-  at(736,675,()=>{
+  const pavilion=surface(340,276,()=>at(170,256,chiefTent));
+  scenery(layers,pavilion,x*64+32-170,(y+1)*64-256,(y+1)*64);
+  const spit=surface(100,116,()=>at(50,96,()=>{
     for(const d of [-1,1]){
       stroke(dark,7,42*d,13,0,-89);stroke('#b17c52',3,42*d,13,0,-89);
     }
@@ -143,16 +146,17 @@ function wildGround(room){
     stroke(iron,2,-20,-42,0,-61,20,-42);
     ellipse(0,-32,21,17,dark);rim(-24,-47,48,7,'#4d4352',iron);
     stroke('#be6441',3,-16,-27,-9,-20,7,-20,16,-26);
-  });
+  }));
+  scenery(layers,spit,686,579,704);
   for(const x of [9,13]){
-    at(x*64+32,1024,()=>{
+    const flag=surface(80,160,()=>at(40,92,()=>{
       timber(-5,-88,10,138);rim(-25,-85,50,7,'#915a39');
       poly('#661e39',-19,-78,19,-78,19,-14,0,-28,-19,-14);
       stroke(gold,3,-12,-42,0,-67,12,-42,-12,-42);lamp(0,24);
-    });
+    }));
+    scenery(layers,flag,x*64-8,932,1088);
   }
 }
-
 
 function chiefTent(){
   ellipse(0,-6,158,21,'#1f142690');
@@ -178,11 +182,11 @@ function chiefTent(){
   ellipse(0,-134,32,32,dark);ellipse(0,-134,30,30,gold);ellipse(0,-134,27,27,'#422338');
   stroke(ivory,4,-18,-122,0,-156,18,-122,-18,-122);
 }
-function paintDefenses(s,outside){
+function defenseLayers(s,outside){
   // Composite the gate after static terrain so a switch does not repaint the whole town.
   const closed=!!s.flags.gateClosed,ready=!!s.flags.barricadesDeployed;
-  const key='gate:'+closed+':'+ready+':'+outside;
-  if(!sprites.has(key))sprites.set(key,surface(512,328,()=>{
+  const key='gate:'+closed+':'+outside+':'+(outside&&ready);
+  if(!sprites.has(key))sprites.set(key,surface(512,256,()=>{
     if(outside&&ready)for(const x of [192,256,320])barricade(x,237);
     at(256,outside?247:125,()=>{
       for(const side of [-1,1])at(122*side,0,()=>{
@@ -210,12 +214,15 @@ function paintDefenses(s,outside){
       });
       if(closed){rim(-18,-47,36,13,'#b78a51',ivory);rim(-5,-43,10,14,gold);box(-1,-39,3,6,dark);}
     });
-    if(!outside){
-      if(ready)for(const x of [192,256,320])barricade(x,181);
-      else for(const x of [64,448])barricade(x,310);
-    }
   }));
-  ink.drawImage(sprites.get(key),17*64+32-256,outside?40*64-247:0);
+  const gate={image:sprites.get(key),x:13.5,y:outside?40-247/64:0,h:outside?247/64:closed?2:3};
+  if(outside)return [gate];
+  if(!sprites.has('stakes'))sprites.set('stakes',surface(84,80,()=>barricade(42,69)));
+  const row=ready?2:4;
+  const stakes=(ready?[16,17,18]:[14,20]).map(x=>({
+    image:sprites.get('stakes'),x:x-10/64,y:row-15/64,h:1+15/64
+  }));
+  return [gate,...stakes];
 }
 function barricade(x,y){
   at(x,y,()=>{
@@ -247,9 +254,9 @@ function stolenGoods(w){
   for(const x of [27,w-30]){ellipse(x,11,7,7,ivory);ellipse(x,11,5,5,'#3d90b8');}
   rim(w/2-5,28,10,14,gold,ivory);box(w/2-1,32,3,6,dark);
 }
-function landingLandmarks(){
+function landingLandmarks(layers){
   // The warehouse shares the mayor's wheat crest.
-  at(36*64,2*64,()=>{
+  const warehouse=surface(448,256,()=>{
     bricks(6,103,436,153,'#776969',14);
     for(let x=8;x<435;x+=13)timber(x,111,14,117,'#745045');
     for(const x of [10,107,168,270,331,424])timber(x,106,13,146,'#452b33');
@@ -279,7 +286,8 @@ function landingLandmarks(){
     rim(170,124,108,17,'#57303a',gold);
     for(let i=0;i<6;i++)box(189+13*i,130,7,4,gold);
   });
-  at(34*64+32,5*64+52,()=>{
+  scenery(layers,warehouse,36*64,2*64,6*64);
+  const tree=surface(304,260,()=>at(214,244,()=>{
     const r=rng(663);
     ellipse(0,0,43,12,'#1613279a');
     for(const [x,y] of [[-32,6],[33,7],[7,10]])stroke('#532e32',8,-6,-35,x,y);
@@ -296,7 +304,8 @@ function landingLandmarks(){
     }
     for(const x of [-80,-65,-53])vine(x,-118,14+r(25),r);
     ellipse(-8,-67,8,13,'#442735');ellipse(-8,-67,4,9,'#231e2b');
-  });
+  }));
+  scenery(layers,tree,34*64+32-214,5*64+52-244,6*64);
 }
 function ferryLanding(){
   at(36*64,10*64,()=>{

@@ -1,10 +1,10 @@
 // Static surfaces are painted once per room. Paths and borders are in tile space.
 // Reuse small native-size variants rather than redrawing a million blades per visit.
 const grassPatches=[],pines=[];
-function conifer(x,y,n){
+function conifer(layers,x,y,n){
   const variant=n*3+(x+y)%3;
   pines[variant]??=surface(104,176,()=>paintPine(51,160,n,variant));
-  ink.drawImage(pines[variant],x-51,y-160);
+  scenery(layers,pines[variant],x-51,y-160,y);
 }
 function paintPine(x,y,n,variant){
   const r=rng(23+variant*107+y*71),h=105+r(41);
@@ -115,21 +115,30 @@ function plazaRings(r){
     }
   }
 }
-function townGround(){
+function townGround(layers){
   const r=rng(830);
   meadow(0,0,COLS*64,ROWS*64,r);roads();
-  for(let i=0;i<COLS;i++)if(i<15||i>19)conifer(i*64+27,65+r(35),i%2);
-  for(let j=1;j<23;j++)for(const x of [21,COLS*64-25])conifer(x,j*64+36,j%2);
+  for(let i=0;i<COLS;i++)if(i<15||i>19)conifer(layers,i*64+27,65+r(35),i%2);
+  for(let j=1;j<23;j++)for(const x of [21,COLS*64-25])conifer(layers,x,j*64+36,j%2);
   for(const [x,y] of woods){
     if(y===3&&[14,20].includes(x)){
-      bricks(x*64,y*64-58,64,119,'#676275',13);
-      for(let i=0;i<4;i++)rim(x*64+16*i,y*64-70,12,15,iron);
-      lamp(x*64+32,y*64-5);
-    }else conifer(x*64+31,y*64+51,(x+y)%2);
+      const tower=surface(80,135,()=>{
+        bricks(8,12,64,119,'#676275',13);
+        for(let i=0;i<4;i++)rim(8+16*i,0,12,15,iron);
+        lamp(40,65);
+      });
+      scenery(layers,tower,x*64-8,y*64-70,(y+1)*64);
+    }else conifer(layers,x*64+31,y*64+51,(x+y)%2);
   }
   for(const b of buildings){
-    if(b.kind==='manor')manorExterior(b);
-    else house(b);
+    if(b.kind==='manor')manorCourt(b);
+    const x=b.x*64-12,y=b.y*64-48,base=(b.y+b.h)*64;
+    const image=surface(b.w*64+24,b.h*64+64,()=>{
+      ink.translate(-x,-y);
+      if(b.kind==='manor')manorExterior(b);
+      else house(b);
+    });
+    scenery(layers,image,x,y,base);
   }
   for(const [x,y,w] of [[4,2,4],[24,2,6],[4,14,3],[24,15,4],[12,15,2],[29,9,1],[33,3,4],[35,9,4],[49,10,3],[48,17,2]]){
     at(x*64,y*64,()=>{
@@ -246,9 +255,9 @@ function roomGround(room){
     for(const o of scenes[room])if(o.type==='fire')radiance((o.x-l)*64+32,(o.y-t)*64+16,178,'#ff8c2890');
   });
 }
-function terrain(room){
-  if(room==='town')townGround();
-  else if(isWild(room))wildGround(room);
+function terrain(room,layers){
+  if(room==='town')townGround(layers);
+  else if(isWild(room))wildGround(room,layers);
   else if(tentSites[room])tentGround(room);
   else roomGround(room);
 }

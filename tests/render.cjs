@@ -39,6 +39,34 @@ const {pathToFileURL}=require('node:url');
       return {checks,markers:markers.size,times};
     })()`);
     console.log(report);
+    // Compare the same pixels with and without the actor. A foreground roof
+    // or crown must keep its own colour over the boots, but not in front.
+    await run(`(()=>{
+      state=fresh();
+      for(const [room,x,y,behind] of [
+        ['town',7,6,true],['town',7,12,false],['town',19,14,true],['town',19,16,false],
+        ['north',30,29,true],['north',30,33,false],['camp',5,9,true],['camp',5,12,false]
+      ]){
+        if(tileBlocked(room,x,y,state))throw Error('invalid depth test '+[room,x,y]);
+        const draw=(px,shot)=>drawWorld(room,state,[px,y],'down',0,null,shot);
+        const read=()=>{
+          const view=viewFor(room);
+          return ink.getImageData(view.x+x*64+22,view.y+y*64-32,20,90).data;
+        };
+        const hidden={hideHero:true,actors:[]};
+        draw(x,hidden);
+        const blank=read();
+        draw(x);
+        const normal=read();
+        const changed=(start,end)=>normal.some((v,i)=>i>=start*80&&i<end*80&&v!==blank[i]);
+        if(changed(80,90)===behind||!changed(0,18))throw Error('depth '+[room,x,y]);
+        draw(x+.25);draw(x);
+        if(read().some((v,i)=>v!==normal[i]))throw Error('partial repaint '+[room,x,y]);
+        draw(x,{hideHero:true,actors:[{x,y,type:'npc',role:'hero',face:'down',frame:0}]});
+        if(read().some((v,i)=>v!==normal[i]))throw Error('cutscene depth '+[room,x,y]);
+      }
+    })()`);
+    console.log('PASS foreground occlusion, partial repaints and cutscene actors');
     await run("state=fresh();area='innUp';pos=[21,9];face='right';render()");
     assert.equal(await run('adjacent()?.id'),'bed');
     await run("pos=[21,10];render();pos=[21,11];render();pos=[21,12];render()");

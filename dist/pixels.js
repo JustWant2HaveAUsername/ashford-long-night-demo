@@ -52,7 +52,24 @@ function highlight(o){
   }
 }
 // Keep the outdoor background and at most one current interior in memory.
-let backdrop,previousField,townImage;
+let backdrop,previousField,townBackdrop;
+// Foreground sprites use world pixels for bounds and tile units for depth.
+// Their sort anchor is the foot of the object, independent of its overhang.
+function scenery(layers,image,x,y,base){
+  layers.push({image,x,y,depth:base/64});
+}
+function buildBackdrop(room,view,unit){
+  const layers=[];
+  let image=null;
+  if(room==='north')northScenery(layers);
+  else image=surface(canvas.width,canvas.height,()=>{
+    box(0,0,canvas.width,canvas.height,'#171421');
+    ink.setTransform(unit,0,0,unit,view.x,view.y);
+    terrain(room,layers);
+  });
+  layers.sort((a,b)=>a.depth-b.depth);
+  return {room,image,layers};
+}
 const sprites=new Map();
 function surface(w,h,fn){
   const s=document.createElement('canvas'),front=ink;
@@ -107,16 +124,11 @@ function drawWorld(room,state,pos,face,step,target,shot){
       for(const c of northChunks.values())c.width=0;
       northChunks.clear();northTiles.clear();
     }
-    const make=()=>surface(canvas.width,height,()=>{
-      box(0,0,canvas.width,height,'#171421');
-      ink.setTransform(unit,0,0,unit,view.x,view.y);terrain(room);
-    });
-    backdrop={room,image:valley?null:room==='town'?(townImage??=make()):make()};
+    backdrop=room==='town'?(townBackdrop??=buildBackdrop(room,view,unit)):buildBackdrop(room,view,unit);
   }
   if(valley)drawNorthernWindow(view,partial?pos:null);
   else ink.drawImage(backdrop.image,0,0);
   ink.setTransform(unit,0,0,unit,view.x,view.y);
-  if(room==='town'||valley)paintDefenses(state,valley);
   if(valley)ferryBoat(pos);
   if(room==='innUp'){
     for(const x of [13,16,21]){
@@ -129,11 +141,28 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step};
   const depth=o=>o.y+(o.h??1);
   const props=(fixtures[room]??[]).filter(o=>!o.show||o.show(state));
-  const layers=[...props,...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])].sort((a,b)=>depth(a)-depth(b));
+  const layers=[...props,...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])];
+  if(room==='town'||valley)layers.push(...defenseLayers(state,valley));
+  layers.sort((a,b)=>depth(a)-depth(b));
+  // Merge the cached, sorted scenery with this frame's actors. Cull to the
+  // same rectangle as the background, including crowns reaching in from below.
+  const left=partial?(pos[0]-3)*64:-view.x,top=partial?(pos[1]-3)*64:-view.y;
+  const right=left+(partial?448:width/unit),bottom=top+(partial?448:height/unit);
+  let index=0;
+  function paintTo(limit){
+    const fixed=backdrop.layers;
+    while(index<fixed.length&&fixed[index].depth<=limit){
+      const {image,x,y}=fixed[index++];
+      if(x<right&&y<bottom&&x+image.width>left&&y+image.height>top)ink.drawImage(image,x,y);
+    }
+  }
   for(const o of layers){
+    paintTo(depth(o));
+    if(o.image){ink.drawImage(o.image,o.x*64,o.y*64);continue;}
     if(partial&&(o.x>pos[0]+5||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+6||depth(o)<pos[1]-4))continue;
     drawLayer(o,room);
   }
+  paintTo(Infinity);
   const night=state.phase===1||state.phase===2;
   if(night){
     ink.setTransform(1,0,0,1,0,0);

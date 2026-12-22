@@ -297,9 +297,9 @@ function aimStep(step,dir){
   step.blocked=!canStep(...pos,dx,dy,playerBlocked);
   step.to=[pos[0]+dx,pos[1]+dy];
   step.from=step.point;
-  step.began=gameNow();
+  step.lastFrame=gameNow();
+  step.elapsed=0;
   step.duration=stepTime*Math.hypot(step.to[0]-step.from[0],step.to[1]-step.from[1]);
-  step.turnAt=null;
 }
 async function takeStep(dir){
   const version=sceneVersion;
@@ -310,16 +310,12 @@ async function takeStep(dir){
   await new Promise(resolve=>{
     function frame(now){
       if(version!==sceneVersion||step.blocked){resolve();return;}
-      const {to,duration,began,turnAt}=step;
-      // Start the faster finish at the existing fraction of the stride.
-      // Keep that timeline even when the two keys are released frames apart.
-      if(turnAt!==null&&turnAt+45<began+duration){
-        const progress=(turnAt-began)/duration;
-        step.duration=45/(1-progress);
-        step.began=turnAt-progress*step.duration;
-        step.turnAt=null;
-      }
-      const fraction=Math.min(1,Math.max(0,(now-step.began)/step.duration));
+      const {to,duration}=step;
+      // Steering never changes travel speed. Discard excess time after a
+      // stalled frame rather than jumping through the rest of a tile.
+      step.elapsed+=Math.min(40,Math.max(0,now-step.lastFrame));
+      step.lastFrame=Math.max(now,step.lastFrame);
+      const fraction=Math.min(1,step.elapsed/duration);
       if(!motionPreference.matches){
         step.point=step.from.map((u,i)=>u+(to[i]-u)*fraction);
         const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
@@ -344,12 +340,12 @@ function updateMovement(before,pressed){
   if(dir===before)return;
   if(pending?.repeat)pending=null;
   if(!dir){
-    if(step&&!pending){step.turnAt=null;face=step.dir;}
+    if(step&&!pending)face=step.dir;
     return;
   }
   if(step){
     if(dir===step.dir&&!step.blocked){
-      step.turnAt=null;face=dir;pending=null;return;
+      face=dir;pending=null;return;
     }
     const [dx,dy]=directions[dir],[sx,sy]=directions[step.dir];
     // Merge near-simultaneous presses into the current tile traversal. Start
@@ -359,7 +355,6 @@ function updateMovement(before,pressed){
       pending=null;aimStep(step,dir);return;
     }
     face=dir;
-    step.turnAt??=gameNow();
   }
   submitInput({dir,repeat:!pressed||!!before});
 }

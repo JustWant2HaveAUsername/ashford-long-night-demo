@@ -123,9 +123,12 @@ function drawNorthernWindow(view,partial){
     ink.drawImage(northChunks.get(key),view.x+x*64,view.y+y*64);
   }
 }
-function northSprite(id,w,h,draw,x,y){
+function northImage(id,w,h,draw){
   if(!northTiles.has(id))northTiles.set(id,surface(w,h,draw));
-  ink.drawImage(northTiles.get(id),x,y);
+  return northTiles.get(id);
+}
+function northSprite(id,w,h,draw,x,y){
+  ink.drawImage(northImage(id,w,h,draw),x,y);
 }
 function northTerrain(l,t){
   ink.translate(-l*64,-t*64);
@@ -163,32 +166,41 @@ function northTerrain(l,t){
   if(t<=24&&t+8>=15)riverSection(l,t);
   if(l<=8&&t<=8)beastTracks();
   if(l>=16&&l<=24&&t>=8&&t<=16)washout();
-  scan(northDecoration);
-  if(l>=24&&t<=8)landingLandmarks();
+  scan((tile,i,j,x,y,n)=>{
+    if(tile==='wheat'||tile==='greens')northSprite(tile+n,64,64,()=>cropTile(tile,n),x,y);
+  });
 }
-function northDecoration(tile,i,j,x,y,n,grid=northGrid){
-  if(tile==='wheat'||tile==='greens')northSprite(tile+n,64,64,()=>cropTile(tile,n),x,y);
+// One reference per object, shared sprites per variant. Don't cut a tree
+// into different sorting layers at a terrain chunk boundary.
+function northScenery(layers){
+  for(let j=0;j<northRows;j++)for(let i=0;i<northCols;i++){
+    northDecoration(layers,northGrid[j][i],i,j,i*64,j*64,(i*5+j*11+i*j)%5,northGrid);
+  }
+  landingLandmarks(layers);
+}
+function northDecoration(layers,tile,i,j,x,y,n,grid){
+  const place=(id,w,h,draw,u,v,rows=1)=>scenery(layers,northImage(id,w,h,draw),u,v,y+rows*64);
   if(tile==='pine'){
     // Shorter understory on the south edge of a trail leaves the path readable.
     const above=northernGround.has(grid[j-1]?.[i]);
-    if(above&&j<18)northSprite('bush'+n,88,82,()=>shrub(44,52,33,rng(n+93)),x-12,y-18);
+    if(above&&j<18)place('bush'+n,88,82,()=>shrub(44,52,33,rng(n+93)),x-12,y-18);
     else{
       const r=rng(i*881+j*479);
-      conifer(x+24+r(18),y+44+r(14),(i+j)%2);
-      if(!r(5))northSprite('fern'+n,88,82,()=>shrub(44,52,27,rng(n+838)),x-9,y-8);
+      conifer(layers,x+24+r(18),y+44+r(14),(i+j)%2);
+      if(!r(5))place('fern'+n,88,82,()=>shrub(44,52,27,rng(n+838)),x-9,y-8);
     }
   }
-  if(tile==='rock')northSprite('ledge'+n,84,100,()=>northRock(n),x-10,y-36);
-  if(tile==='pear')northSprite('pear'+n,128,160,()=>pearTree(n),x-32,y-96);
-  if(tile==='rail'||tile==='stakes')northSprite(tile,64,96,()=>northFence(tile==='stakes'),x,y-32);
+  if(tile==='rock')place('ledge'+n,84,100,()=>northRock(n),x-10,y-36);
+  if(tile==='pear')place('pear'+n,128,160,()=>pearTree(n),x-32,y-96);
+  if(tile==='rail'||tile==='stakes')place(tile,64,96,()=>northFence(tile==='stakes'),x,y-32);
   if(['crate','barrel','cart','rack'].includes(tile)){
-    northSprite('prop-'+tile,80,144,()=>at(8,74,()=>drawProp({type:tile,x:0,y:0},'north')),x-8,y-74);
+    place('prop-'+tile,80,144,()=>at(8,74,()=>drawProp({type:tile,x:0,y:0},'north')),x-8,y-74);
   }
-  if(tile==='hay')northSprite('hay',72,95,hayStack,x-4,y-31);
-  if(tile==='firepit')northSprite('pit',114,114,campFire,x-25,y-50);
+  if(tile==='hay')place('hay',72,95,hayStack,x-4,y-31);
+  if(tile==='firepit')place('pit',114,114,campFire,x-25,y-50);
   if(['tent','barn','hide','watch','den'].includes(tile)&&grid[j][i-1]!==tile&&grid[j-1]?.[i]!==tile){
     const fabric=tile==='tent'?(i<10?'#885342':'#516260'):'';
-    northSprite(tile+fabric,224,208,()=>at(16,80,()=>shelter(tile,fabric)),x-16,y-80);
+    place(tile+fabric,224,208,()=>at(16,80,()=>shelter(tile,fabric)),x-16,y-80,tile==='den'?1:2);
   }
 }
 function beastTracks(){

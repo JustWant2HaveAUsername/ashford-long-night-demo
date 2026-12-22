@@ -186,7 +186,9 @@ function house(b){
     for(const x of [10,w-10])for(let i=0;i<3;i++)vine(x+(x<20?1:-1)*r(15),eave+3,26+r(47),r);
     // Slates are staggered and clipped to the hip, with a cast shadow under the fascia.
     box(4,eave,w-8,22,'#25162c57');
-    for(let y=10;y<eave;y+=9){
+    // Three rows of rear overhang cover the boots of a passer-by behind the house.
+    const ridge=-22;
+    for(let y=ridge+5;y<eave;y+=9){
       const cut=Math.floor((eave-y)*.26);
       box(cut,y,w-2*cut,12,dark);
       for(let x=cut+2;x<w-cut-3;){
@@ -199,14 +201,14 @@ function house(b){
         x+=n;
       }
     }
-    const cut=Math.floor(eave*.26);
-    timber(cut,5,w-2*cut,9,edge);
-    for(let j=cut;j<w-cut-8;j+=13)rim(j,5,12,6,shade(roof,5));
+    const cut=Math.floor((eave-ridge)*.26);
+    timber(cut,ridge,w-2*cut,9,edge);
+    for(let j=cut;j<w-cut-8;j+=13)rim(j,ridge,12,6,shade(roof,5));
     timber(0,eave,w,11,edge);box(1,eave+2,w-2,2,trim);
     for(let x=6;x<w-7;x+=32)rim(x,eave+9,7,6,tim);
     if(!fort){
       const cx=w-(hall?83:49);
-      bricks(cx-12,0,24,39,'#785255',7);rim(cx-16,0,32,7,'#826361');box(cx-13,0,26,3,dark);
+      bricks(cx-12,ridge-5,24,48,'#785255',7);rim(cx-16,ridge-5,32,7,'#826361');box(cx-13,ridge-5,26,3,dark);
     }
     const dormers=inn?[84,door,w-84]:pub?[door]:fort?[door+32]:[Math.floor(w/2)];
     for(const cx of dormers){
@@ -269,11 +271,10 @@ function sheaf(x,y){
     rim(-6,7,13,5,'#bc773c',ivory);
   });
 }
-function manorExterior(b){
-  const x=b.door*64+32,y=(b.y+b.h)*64;
-  const [edge,roof,trim,stone]=b.palette,r=rng(1830);
-  at(x,y,()=>{
-    // Clipped rose beds flanking a walkable marble forecourt.
+// Keep the walkable forecourt below actors, separate from the towers.
+function manorCourt(b){
+  const r=rng(1830);
+  at(b.door*64+32,(b.y+b.h)*64,()=>{
     bricks(-79,0,158,191,'#ad9180',18);
     carpet(-34,6,68,169,'#912b43');
     for(const s of [-1,1]){
@@ -287,6 +288,11 @@ function manorExterior(b){
         }
       });
     }
+  });
+}
+function manorExterior(b){
+  const [edge,roof,trim,stone]=b.palette,r=rng(1830);
+  at(b.door*64+32,(b.y+b.h)*64,()=>{
     function slate(cx,base,w,h,peak){
       for(let j=0;j<h;j+=8){
         const a=peak+Math.round((w-peak)*(j+8)/h);
