@@ -62,7 +62,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**发布交接**　[游戏版本 b6a6af7](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/b6a6af7) 已推送到 GitHub，七项本地测试通过，云端相关测试使用模拟服务。此次推送后核对正式站时，地图仍是上一版，`court.webp` 返回首页。Cloudflare Pages 待授权发布。接手时先复查线上文件，如仍未更新，在原账号确认同名项目及生产分支，发布该版本的 `dist/`，逐一比对改动文件后更新此行。勿另建站点替代原网址。
+**发布交接**　[游戏版本 b6a6af7](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/b6a6af7) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 fbf16df8](https://fbf16df8.ashford-long-night-demo.pages.dev/)）。七项本地测试通过，云存档测试使用模拟服务。已从正式域名直接下载全部 34 个文件并与本地逐字节比对，全部一致。仅修改交接文档的后续提交不改变游戏版本。
 
 | 版本 | 已实现 | 验证与限制 |
 | --- | --- | --- |
@@ -128,3 +128,15 @@ node tests/render.cjs && node tests/cloud.cjs
 ```
 
 - 每次交接核对 `git status -sb`、`git log -3 --oneline` 和远端 `main`。确认此次更新包含 README、新资源和测试。Cloudflare Pages 项目为 `ashford-long-night-demo`，生产资源目录为 `dist/`。上线后从本页顶部正式网址下载变更脚本和图集与本地比对。只看到首页可访问不足以判断版本。发布受阻时记录实际状态，保留原网址与原有项目。
+
+### 发布到已有的 Cloudflare Pages 项目
+
+原项目使用 **Direct Upload**，项目列表显示 Git Provider 为 No。推送 GitHub 只更新仓库。游戏发布需要单独上传，保持正式域名和玩家存储来源不变。以下为本次实际使用的工具版本。发布前确认工作区干净，当前提交对应已测试的游戏版本，且原项目仍为直接上传、生产分支为 main。
+
+```sh
+git status -sb
+npx --yes wrangler@4.177.0 pages project list --json
+npx --yes wrangler@4.177.0 pages deploy dist --project-name ashford-long-night-demo --branch main --commit-hash "$(git rev-parse HEAD)"
+```
+
+若发布工具未登录，需由项目所有者在浏览器完成 Cloudflare 授权。检查目标为原项目及原域名，勿新建临时项目。部署完成后先核对正式站未带查询参数的文件，留意分发期间可能短暂出现新旧资源混合，以及缺失的图集路径返回首页的情况。验证完成再更新本页的游戏提交、部署链接及实测结果。
