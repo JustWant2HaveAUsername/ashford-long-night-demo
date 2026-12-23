@@ -35,9 +35,10 @@ const prompts={
 };
 function voicedAction(id,s){
   switch(id){
+    case 'askKeeper':return ['keeper',s.story];
     case 'witness':return ['witness','谢谢。我在这儿丢了钱，镇长给我画了条讨伐路线。那帮人就在他标出的石桥后面等我。我愿意作证，你别把我一个人留给镇长。'];
     case 'drunk':return ['ron','你说，捉到幼崽也算活捉，对吧？只要王都肯收，我明天就不用在这里等死。'];
-    case 'find':return ['ron','别碰笼子！……是我从林地带回来的。我以为它还小，没什么要紧。你听，外面每叫一声，它就抬头。'];
+    case 'find':return s.phase<2?['ron','是我抱回来的……我就想拿它换个去王都受训的机会。你听，它又在叫了。']:['ron','别碰笼子！……是我从林地带回来的。我以为它还小，没什么要紧。你听，外面每叫一声，它就抬头。'];
     case 'mentor':return ['ron','那份晋升申请，我已经烧了。幼兽有人照料。今晚的巡逻我带队。等哪天我真有本事，再自己去王都。'];
     case 'flee':return ['ron','徽章留在这儿。幼兽我托给了林地的饲养人。你若问我打算去哪儿，我也答不上来。'];
     case 'guard':return ['veteran','这是他最后一笔亲手写下的记录。我来带新人守北门。你去广场，把事情和大伙说清楚。'];

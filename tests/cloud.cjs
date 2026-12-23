@@ -75,7 +75,10 @@ const mock=async route=>{
  const second=await device({width:390,height:844});
  await login(second);await synced(second);await second.click('#closeAccount');
  assert.equal(await second.evaluate('state.notes[0]'),'guest');
- await a.click('#continueGame');await a.evaluate("state.notes.push('A');saveJourney()");
+ // Keep the first device paused after its edit. If left running, elapsed
+ // minutes are a second local edit and correctly trigger another conflict.
+ await a.click('#continueGame');await a.keyboard.press('Escape');
+ await a.evaluate("state=advanceTime(state,1155);state.notes.push('A');saveJourney()");
  await synced(a);
  await second.click('#continueGame');
  await second.evaluate("state.notes.push('B');saveJourney()");
@@ -86,12 +89,13 @@ const mock=async route=>{
  assert.deepEqual(await second.evaluate('state.notes'),['guest','A']);
  await second.click('#closeAccount');await second.reload();await synced(second);
  assert.deepEqual(await second.evaluate('state.notes'),['guest','A']);
+ assert(await second.evaluate('state.clock.minute===1155&&markedDoor(state)&&!state.flags.scout'));
  await second.click('#continueGame');
  await second.context().setOffline(true);
  await second.evaluate("state.notes.push('offline');saveJourney()");
  await second.context().setOffline(false);await synced(second);
  assert.equal(db.get(uid).payload.journey.notes.at(-1),'offline');
- await a.keyboard.press('Escape');await a.click('#titleButton');
+ await a.click('#titleButton');
  await a.click('#accountButton');await a.click('#signOut');await a.waitForSelector('#authForm');
  assert.deepEqual(await a.evaluate('state.notes'),['guest']);
  await second.evaluate("state.phase=4;state.story='demo ending';rememberEnding();saveJourney()");

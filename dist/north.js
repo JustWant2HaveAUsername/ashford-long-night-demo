@@ -94,7 +94,7 @@ scenes.north=[
 ];
 for(const [id,[room,x,y,face,say]] of Object.entries(courtMembers)){
   scenes[room].push(object(id,x,y,'npc',cast[id].name,{face,say,coat:cast[id].coat,
-    hide:s=>s.flags.raid||id==='burglar'&&s.phase===1&&s.flags.scout&&!s.flags.ledger}));
+    hide:s=>s.flags.raid}));
 }
 function northLocation([x,y]){
   if(x>=36&&y>=22&&y<=27)return '下游渡口 · 南岸';

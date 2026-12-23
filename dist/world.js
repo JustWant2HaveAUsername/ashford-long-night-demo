@@ -72,13 +72,13 @@ const scenes={
     portal('out',12,16,'exit','走出旅店','town',[7,12]),
     {...portal('stairs',22,7,'stairs','去旅店二楼','innUp',start.innUp),upstairs:true},
     object('witness',13,10,'npc','养伤的旅人',{coat:'#a16b50',place:'inn',acts:['witness'],say:'旅人裹紧领口，望着炉火咳了几声。'}),
-    object('keeper',17,7,'npc','旅店掌柜',{coat:'#667c55',say:'「上楼后，靠街那间留给了你。」'}),
+    object('keeper',17,7,'npc','旅店掌柜',{coat:'#667c55',place:'inn',acts:['askKeeper'],say:'「上楼后，靠街那间留给了你。」'}),
     object('fire',10,8,'fire','炉火',{say:'湿木偶尔在炉膛里轻响。'})
   ],
   innUp:[
     portal('stairs',20,15,'stairs','回旅店一楼','inn',[22,8]),
-    object('window',22,6,'window','临街木窗',{place:'inn',acts:['scout','ledger'],say:'透过它能看见旅店后门和柜台侧面的半扇窗。'}),
-    object('bed',22,8,'bed','你的床铺',{h:2,resident:'hero',place:'inn',acts:['night'],say:'床头放着用细绳捆好的行囊。'})
+    object('window',22,6,'window','临街木窗',{say:'街对面的屋檐淌着水，窗玻璃上映着屋里的烛光。'}),
+    object('bed',22,8,'bed','你的床铺',{h:2,resident:'hero',place:'inn',acts:['night','dawn'],say:'床头放着用细绳捆好的行囊。'})
   ],
   tavern:[
     portal('out',12,16,'exit','走出酒馆','town',[26,14]),

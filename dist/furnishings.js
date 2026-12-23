@@ -283,6 +283,19 @@ function drawProp(o,room){
       }else outdoorItem('sign');
       break;
     case 'tracks':
+      if(o.id==='chalk'){
+        stroke('#613d35',5,56,34,60,24,64,34,56,34);
+        stroke('#fff0c9',2,56,34,60,24,64,34,56,34);
+        box(53,38,2,2,ivory);box(58,41,3,1,ivory);break;
+      }
+      if(o.id==='mud'){
+        for(const [x,y] of [[18,39],[42,14]]){
+          ellipse(x,y,8,12,'#30202b');ellipse(x,y-1,6,9,'#53362e');
+          box(x-6,y+13,12,7,'#2c2029');box(x-5,y+14,x===42?6:10,5,'#644135');
+          for(let i=0;i<3;i++)stroke('#906043',1,x-5,y-6+i*5,x+5,y-8+i*5);
+          box(x+9,y-4,2,4,'#33202a');box(x-12,y+8,3,2,'#452129');
+        }break;
+      }
       for(const x of [10,38])for(let j=0;j<9;j++)stroke(room==='town'?'#302333':'#c9b8a3',3,x+j*2,3+j*6,x+j*2+2,6+j*6);
       for(let j=0;j<6;j++)stroke(j%2?ivory:'#a0c5df',1,18+j,39,34,22+j,42+j,18);
       break;

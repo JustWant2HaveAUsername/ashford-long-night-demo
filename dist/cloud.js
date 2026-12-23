@@ -20,7 +20,7 @@
   function describe(p){
     if(!hasData(p))return '尚无进度';
     const s=p.journey;
-    return (s.phase===4?'已通关':times[s.phase]+' · '+(areaName[s.area]||'灰渡镇'))+
+    return (s.phase===4?'已通关':times[s.phase]+' '+clockText(restoreClock(s).clock.minute)+' · '+(areaName[s.area]||'灰渡镇'))+
       '　见闻 '+s.notes.length+' · 结局 '+p.endings.length;
   }
   function say(text,warn=false){

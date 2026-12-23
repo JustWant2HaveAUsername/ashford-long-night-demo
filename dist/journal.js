@@ -1,7 +1,7 @@
 // Existing saves use the original note strings as discovery keys. Keep them
 // stable, and save the chosen dialogue separately from the quest state.
 const actionTitles={
-  witness:'石桥伏击的证人',scout:'窗框上的三角记号',drunk:'罗恩的醉话',old:'老队长的最后一笔',
+  witness:'石桥伏击的证人',inquiry:'柜台前的陌生人',askKeeper:'没留下的口信',scout:'门柱下的三角记号',erase:'擦去白痕',drunk:'罗恩的醉话',old:'老队长的最后一笔',
   cart:'手车里的银毛',cage:'林间的回应',find:'巨兽寻子',return:'母兽带走幼崽',
   keep:'石窖的钥匙',ledger:'盖着镇印的分账单',fight:'北门退敌',mentor:'罗恩的夜巡表',
   flee:'留下的徽章',guard:'旧巡夜人归队',raid:'渡口截赃',depose:'镇长下台',thanks:'写给王都的信'
@@ -20,7 +20,7 @@ function actionLine(o,id,s){
   return {role,name:cast[role].name,text};
 }
 function memoryLines(id,first,result){
-  const lines=(encounterLines[id]??[]).map(([role,text,other])=>({name:cast[role].name,role,text,other}));
+  const lines=(id==='scout'?[]:encounterLines[id]??[]).map(([role,text,other])=>({name:cast[role].name,role,text,other}));
   return [first,...lines,result].filter(line=>line?.text);
 }
 function oldMemory(note){
@@ -30,6 +30,8 @@ function oldMemory(note){
     const o=objects.find(item=>item.note===note);
     if(o)return {title:objectTitle(o),lines:[objectLine(o,room,state.phase)]};
   }
+  if(note==='自己的窗框被刻了三角记号'||note==='客房外的泥靴和窗台留下了相同的缺角印。')
+    return {title:'旧日窗边的印记',lines:[{name:'旧日见闻',text:note}]};
   const late=state.flags.returned==='late';
   const contexts=[
     ['inn',0,{}],['inn',1,{scout:true}],['tavern',0,{}],['gate',0,{}],
@@ -38,7 +40,7 @@ function oldMemory(note){
     ['gate',3,{ledger:true}],['square',3,{...state.flags,thanked:false,deposed:false}]
   ];
   for(const [place,phase,flags] of contexts){
-    const a=actions({place,phase,flags}).find(item=>item.note===note);
+    const a=actions(restoreClock({place,phase,flags})).find(item=>item.note===note);
     if(!a)continue;
     const source=Object.values(scenes).flat().find(o=>o.acts?.includes(a.id));
     const line=actionLine(source,a.id,{flags:state.flags,story:a.story});

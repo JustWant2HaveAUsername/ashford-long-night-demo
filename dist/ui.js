@@ -10,16 +10,19 @@ const stepTime=118/movementRate;
 const pressedDirections=new Map();
 let currentStep=null;
 let accountSave=null;
+let clockSample=null,clockElapsed=0;
 function readGuest(){
   try{return JSON.parse(localStorage.getItem(key));}catch{return null;}
 }
 function restoreJourney(saved){
+  resetClockSample();
   state=fresh();area='inn';pos=[...start.inn];face='up';
   try{
     if(saved && places[saved.place] && times[saved.phase] && saved.flags && Array.isArray(saved.notes) && Array.isArray(saved.loot)){
-      state=saved;
+      state=restoreClock(saved);
       area=scenes[saved.area]?saved.area:scenes[saved.place]?saved.place:'town';
       const candidate=saved.pos;
+      if(Array.isArray(candidate))state=keepPlayerTile(state,area,candidate);
       // Old saves on the former trail or dock resume at the new north quay.
       const valid=Array.isArray(candidate)&&candidate.length===2&&candidate.every(Number.isInteger);
       if(valid&&!tileBlocked(area,...candidate,state))pos=candidate;
@@ -46,7 +49,7 @@ function render(){
   clearTimeout(saveTimer);
   if(moving)saveTimer=setTimeout(saveJourney,180);else saveJourney();
   $('location').textContent=area==='north'?northLocation(pos):area==='town'&&pos[0]>=33?'灰渡镇 · 东街':areaName[area];
-  $('phase').textContent=times[state.phase];
+  displayHour();
   $('count').textContent=state.notes.length||'';
   const quest=mainQuest(state,area);
   $('mainQuest').hidden=!quest||onTitle||cinematic||open;
@@ -66,7 +69,8 @@ function drawField(){
   drawWorld(area,state,pos,face,0,open?null:target);
 }
 function adjacent(){
-  const [dx,dy]=directions[face], [x,y]=pos, objects=activeObjects(area,state);
+  const [dx,dy]=directions[face], [x,y]=pos, walks=localWalks(area,state);
+  const objects=activeObjects(area,state).filter(o=>!walks?.some(w=>w.route.length&&w.sprite.id===o.id));
   const front=clearCorner(x,y,dx,dy,playerBlocked)&&objects.find(o=>covers(o,x+dx,y+dy));
   return front||objects.find(o=>covers(o,x,y))||
     objects.find(o=>sides({x,y}).some(([a,b])=>covers(o,a,b)));
@@ -156,7 +160,7 @@ function showGame(){
   $('titleScreen').hidden=true;$('tools').hidden=false;$('controls').hidden=false;
 }
 async function begin(){
-  clearNotice();stopInput();clearTimeout(saveTimer);
+  clearNotice();stopInput();clearTimeout(saveTimer);resetClockSample();
   const version=++sceneVersion;
   if(playingScene){
     const finished=playingScene.finished;
@@ -258,7 +262,7 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
   if(cinematic)return;
   const previous=state.phase,version=sceneVersion;
   sound.fx(id==='return'?'cub':id==='night'?'door':'touch');
-  if(id==='scout')await runCutscene(strangerAtInn);
+  if(!objectActions(state,o).some(a=>a.id===id))return;
   if(id==='ledger')await runCutscene(strangerEscapes);
   if(id==='alarm')await runCutscene(attackOnTown);
   if(id==='evacuate')await runCutscene(rescueOpening);
@@ -266,6 +270,8 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
   if(version!==sceneVersion)return;
   const before=state;
   state=act({...state,place:o.place},id);
+  if(id==='night')state=keepPlayerTile(state,area,pos);
+  if(id==='ledger'){area='town';pos=[8,14];face='up';}
   const result=actionLine(o,id,state);
   if(state.notes.length>before.notes.length){
     const note=state.notes[state.notes.length-1];
@@ -400,6 +406,7 @@ async function processInput(){
         const dir=heldDirection();
         if(advanced&&dir&&!pending)pending={dir,repeat:true};
       }else if(request.interact)await interact();
+      if(typeof drainClock==='function')drainClock();
     }
   }finally{moving=false;}
 }
@@ -502,6 +509,7 @@ document.addEventListener('keydown',e=>{
     }
     return;
   }
+  if(k==='t'&&!e.repeat){e.preventDefault();offerWait();return;}
   if(dir){
     e.preventDefault();
     if(!e.repeat)pushDirection(k);
@@ -513,7 +521,8 @@ document.addEventListener('keyup',e=>{
 });
 window.addEventListener('blur',stopInput);
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)stopInput();
+  clockSample=null;
+  if(document.hidden){stopInput();if(!onTitle&&!cinematic)saveJourney();}
 });
 for(const channel of ['music','effects']){
   const input=$(channel);
@@ -568,4 +577,88 @@ $('newGame').onclick=()=>hasJourney()?restartNight():begin();
 $('continueGame').onclick=()=>{showGame();render();canvas.focus({preventScroll:true});};
 $('reset').onclick=restartNight;
 if(state.phase===4)rememberEnding();
+$('phase').onclick=offerWait;
+setInterval(sampleClock,100);
 showTitle();
+
+// Only free exploration consumes time. No catch-up after losing visibility,
+// pausing, a slow frame, or restoring a local/cloud journey.
+const msPerMinute=2000;
+function resetClockSample(){clockSample=null;clockElapsed=0;}
+function clockRunning(){
+  return state.begun&&!onTitle&&!cinematic&&!open&&!reaching&&!npcWalking&&
+    pauseStart===null&&!document.hidden&&!$('journal').open&&!$('confirmBox').open&&
+    !$('accountDialog')?.open&&state.phase<2&&state.clock.minute<midnight;
+}
+function displayHour(){
+  const button=$('phase');
+  button.disabled=open||state.phase>=2||state.clock.minute>=midnight;
+  button.textContent=clockText(state.clock.minute)+(button.disabled?'':' · 等候');
+}
+function sampleClock(){
+  if(!clockRunning()){clockSample=null;return;}
+  const now=gameNow();
+  if(clockSample!==null)clockElapsed+=Math.max(0,Math.min(250,now-clockSample));
+  clockSample=now;
+  if(!moving)drainClock();
+}
+function drainClock(){
+  if(clockElapsed<msPerMinute||!clockRunning()||currentStep)return;
+  clockElapsed-=msPerMinute;
+  void passTime(state.clock.minute+1);
+}
+function offerWait(){
+  if(!clockRunning()||moving)return;
+  const now=state.clock.minute;
+  const choices=[...new Set([15,60].map(dt=>Math.min(midnight,now+dt)))];
+  showScene('原地等候 · '+clockText(now),'留在这里，听一会儿周围的动静。',choices.map(until=>[
+    '等到 '+clockText(until),()=>{closeScene();resetClockSample();void passTime(until,true);}
+  ]));
+}
+// Observe only local events. Sleeping uses the same queue without an observer.
+// Fast-forward stops on a witnessed encounter so the player can respond.
+function encounterAt(event){
+  const [x,y]=pos;
+  if(event.id==='inquiry'&&area==='inn'&&Math.hypot(x-17,y-9)<=8)
+    return {play:strangerAtInn,lines:'scout',flag:'inquiry',note:'灰兜帽在柜台打听我的住处'};
+  if(area==='innUp'&&x>=17&&y>=10&&Math.hypot(x-21,y-11)<=5){
+    if(event.id==='mark')return {play:strangerMarks,lines:'mark',flag:'scout',note:'自己的房门下有个粉笔三角'};
+    if(event.id==='attempt')return {play:burglarArrives};
+  }
+}
+async function passTime(until,waiting=false){
+  const before=state,version=sceneVersion;
+  const context={guarding:area==='innUp'&&pos[0]>=20&&pos[1]<=12};
+  let next=advanceTime(before,until,context),seen;
+  if(next===before)return;
+  for(const event of next.clock.events.slice(before.clock.events.length)){
+    if(!['answered','chalk','picking'].includes(event.result))continue;
+    seen=encounterAt(event);
+    if(seen){next=advanceTime(before,event.at,context);break;}
+  }
+  if(!waiting&&next.clock.events.length===before.clock.events.length){
+    // Preserve ongoing forest steps and avoid writing a full cloud save per tick.
+    state.clock=next.clock;
+    displayHour();
+    if(!moving&&state.clock.minute%10===0)saveJourney();
+    return;
+  }
+  state=keepPlayerTile(next,area,pos);
+  if(!seen&&!waiting)animateRoutineChanges(before);
+  if(seen?.note){
+    const {flag,note,lines}=seen;
+    state.flags={...state.flags,[flag]:true};
+    state.notes=[...new Set([...state.notes,note])];
+    const dialogue=encounterLines[lines].map(([role,text,other])=>({name:cast[role].name,role,text,other}));
+    state.memories={...state.memories,[note]:{title:actionTitles[flag],lines:dialogue}};
+  }
+  sound.sync(state.phase);
+  if(occurred(state,'pack')==='atGate'&&!occurred(before,'pack'))sound.fx('growl');
+  render();
+  if(!seen)return;
+  saveJourney();
+  await runCutscene(seen.play);
+  if(version!==sceneVersion||!seen.note)return;
+  const memory=state.memories[seen.note];
+  recordMemory(seen.note,memory.title,memory.lines);
+}

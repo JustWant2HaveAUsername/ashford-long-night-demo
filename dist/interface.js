@@ -109,7 +109,7 @@ function positionCamera(room,point,shot){
   const w=window.innerWidth,h=window.innerHeight;
   const view=viewFor(room);
   let [x,y]=point;
-  const lead=shot?.actors?.find(a=>a.role==='hero')??shot?.actors?.[0];
+  const lead=shot?.focus??shot?.actors?.find(a=>a.role==='hero')??shot?.actors?.[0];
   if(lead&&shot.hideHero){x=lead.x;y=lead.y;}
   const tile=view.scale*TILE;
   let zoom=Math.max(w/canvas.width,h/canvas.height,Math.min(w/13,h/9)/tile);

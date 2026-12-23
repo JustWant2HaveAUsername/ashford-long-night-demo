@@ -277,3 +277,8 @@ dialog::backdrop{background:#060912ac}
   84%{opacity:.70;transform:translate(-50%,-50%) scale(.69)}
 }
 @media(prefers-reduced-motion:reduce){#glints i{animation:none;opacity:.96}}
+.status{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;row-gap:.25em}
+#tools #phase{margin:0;border:1px solid #b38a50;border-radius:2px;padding:.12em .5em;min-height:0;background:#302738;box-shadow:none;color:var(--gold);font:inherit;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:auto}
+#tools #phase:disabled{opacity:1;pointer-events:none;border-color:transparent;background:none}
+#tools #phase:enabled:hover,#tools #phase:focus-visible{background:#584029;color:#fff0ce}
+@media(max-width:480px){#tools #phase{min-height:1.9rem}#location{width:100%}}

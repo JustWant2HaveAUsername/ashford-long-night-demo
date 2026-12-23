@@ -164,7 +164,7 @@ async function opening(){
   await animateActors([[hero,16,20]],300);
   await walkShot(hero,17,17);await walkShot(mayor,17,16);
   await line('mayor','欢迎来灰渡镇。这里是王国的边境，再往南走三天就到王都。我是镇长，叫我镇长就好。');
-  await line('hero','我是个跑商路的猎魔人，接护送和清剿的活。这趟去王都参加皇家猎魔人的考核。');
+  await line('hero','我是个跑商路的猎魔人，接护送和清剿的活。我得去一趟王都，天亮就走。');
   await line('mayor','今夜先在渡鸦旅店睡一觉。房钱我付了，明早再赶路。来，我领你过去。');
   await walkShot(ron,26,14);
   await walkShot(mayor,24,14);await walkShot(hero,23,14);
@@ -186,23 +186,53 @@ const encounterLines={
     ['stranger','刚进镇的那位猎魔人，住的是哪一间？我是替商队捎话的。','keeper'],
     ['keeper','楼上靠街。你把话留给我，我转告。','stranger']
   ],
+  mark:[
+    ['hero','他在门柱下画了个三角……那是我的房间。']
+  ],
   ledger:[
     ['burglar','……你还醒着？见鬼！']
   ]
 };
+// Ambient encounters only play in the room the player is actually in.
+async function visitInn(role,room,entry,goals,lines,exit,hide=[]){
+  const visitor=actor(role,...entry),hero=actor('hero',...pos);
+  hero.face=heading(goals[0][0]-hero.x,goals[0][1]-hero.y)||'up';
+  setShot(room,[visitor,hero],hide,state.phase);
+  shot.focus=visitor;
+  const route=pathTo(room,entry,goals,state,pos,hide);
+  // In a tight corridor, stop on the near side of the player.
+  const nearby=sides(hero).filter(([x,y])=>y>10);
+  await followShotRoute(visitor,route??pathTo(room,entry,nearby,state,pos,hide)??[]);
+  visitor.face='up';frameShot();
+  for(const args of lines)await line(...args);
+  await threshold(visitor,exit);
+}
 async function strangerAtInn(){
-  const stranger=actor('stranger',12,16);
-  setShot('inn',[stranger],[],state.phase);
-  await walkShot(stranger,17,9);
-  for(const args of encounterLines.scout)await line(...args);
-  await threshold(stranger,'out');
+  await visitInn('stranger','inn',[12,16],[[17,9],[18,9]],encounterLines.scout,'stairs');
+}
+async function strangerMarks(){
+  await visitInn('stranger','innUp',[20,15],[[21,11],[22,11]],encounterLines.mark,'stairs');
+}
+async function burglarArrives(){
+  const thief=activeObjects('innUp',state).find(o=>o.id==='burglar');
+  if(!thief)return;
+  const entry=[20,15],visitor=actor('burglar',...entry),hero=actor('hero',...pos);
+  setShot('innUp',[visitor,hero],['burglar'],state.phase);
+  shot.focus=visitor;
+  const route=pathTo('innUp',entry,[[thief.x,thief.y]],state,pos,shot.hide);
+  await followShotRoute(visitor,route??pathTo('innUp',entry,[[thief.x,thief.y]],state,null,shot.hide)??[]);
+  visitor.face='upLeft';sound.fx('touch');frameShot();
 }
 async function strangerEscapes(){
+  const lock=activeObjects('innUp',state).find(o=>o.id==='burglar')??{x:22,y:11};
+  const intruder=actor('burglar',lock.x,lock.y),watcher=actor('hero',...pos);
+  setShot('innUp',[intruder,watcher],['burglar'],state.phase);
+  for(const args of encounterLines.ledger)await line(...args);
+  await threshold(intruder,'stairs');
   const thief=actor('burglar',7,11), hero=actor('hero',7,11);
   setShot('town',[thief],[],state.phase,true);
   await walkShot(thief,8,12);
   shot.actors.push(hero);await walkShot(hero,7,12);
-  for(const args of encounterLines.ledger)await line(...args);
   await walkShot(thief,8,13);
   shot.actors.push({type:'book',x:8,y:13});
   await Promise.all([northExit(thief,16),walkShot(hero,8,14)]);

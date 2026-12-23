@@ -115,3 +115,57 @@ function tickPatrol(){
   }
   patrolTimer=setTimeout(tickPatrol,forestSteps.size?55:1100);
 }
+
+// A routine commits once at its scheduled minute. Animate only the visible
+// leg, without locking the keyboard or persisting half a step in the save.
+const routineDoors={
+  town:{villager:'home_well',gardener:'home_dyer',mayor:'manor'},
+  north:{refugee:'townGate'},inn:{witness:'stairs'},innUp:{witness:'stairs',burglar:'stairs'},
+  tavern:{ron:'out',patron:'out'},cellar:{ron:'stairs'},manor:{mayor:'out'},
+  home_well:{villager:'out',refugee:'out'},home_patron:{patron:'out'},home_dyer:{gardener:'out'},
+  camp:{stranger:'campBack',burglar:'campBack'}
+};
+let routineRun=null;
+function localWalks(room,s){
+  return routineRun?.room===room&&routineRun.owner===s?routineRun.walks:null;
+}
+function animateRoutineChanges(before){
+  routineRun=null;
+  if(motionPreference.matches||!routineDoors[area])return;
+  const old=activeObjects(area,before),now=activeObjects(area,state),walks=[];
+  for(const [id,doorId] of Object.entries(routineDoors[area])){
+    const from=old.find(o=>o.id===id),to=now.find(o=>o.id===id);
+    if(!!from===!!to)continue;
+    const door=now.find(o=>o.id===doorId||o.door===doorId);
+    if(!door)continue;
+    const origin=from||door;
+    const route=pathTo(area,[origin.x,origin.y],to?[[to.x,to.y]]:sides(door),state,pos,[id]);
+    if(!route||to&&!route.length)continue;
+    if(!to)route.push([door.x,door.y]);
+    walks.push({sprite:{...(from||to),x:origin.x,y:origin.y},route,delay:walks.length*390});
+  }
+  if(!walks.length)return;
+  const run=routineRun={room:area,owner:state,walks};
+  let last=gameNow();
+  function tick(){
+    if(run!==routineRun)return;
+    if(!localWalks(area,state)||onTitle||cinematic||npcWalking){routineRun=null;return;}
+    const now=gameNow(),dt=Math.min(95,now-last);
+    last=now;
+    if(!open&&!reaching&&!document.hidden){
+      for(const w of walks){
+        if((w.delay-=dt)>0||!w.route.length)continue;
+        const a=w.sprite,[u,v]=w.route[0],dx=u-a.x,dy=v-a.y;
+        const proportion=Math.min(1,dt/(stepTime*Math.hypot(dx,dy)));
+        a.face=heading(dx,dy);a.frame=Math.floor(now/55)%8;
+        a.x+=dx*proportion;a.y+=dy*proportion;
+        if(proportion===1)w.route.shift();
+      }
+      if(walks.every(w=>!w.route.length))routineRun=null;
+      previousField=null;
+      if(!currentStep)drawField();
+    }
+    if(routineRun===run)setTimeout(tick,45);
+  }
+  setTimeout(tick,45);
+}

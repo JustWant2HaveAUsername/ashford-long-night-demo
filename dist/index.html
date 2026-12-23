@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
 <link rel="manifest" href="./site.webmanifest">
 <link rel="stylesheet" href="./style.css">
+<script defer src="./timeline.js"></script>
 <script defer src="./game.js"></script>
 <script defer src="./world.js"></script>
 <script defer src="./cast.js"></script>
@@ -21,6 +22,7 @@
 <script defer src="./north.js"></script>
 <script defer src="./art.js"></script>
 <script defer src="./details.js"></script>
+<script defer src="./routines.js"></script>
 <script defer src="./scenery.js"></script>
 <script defer src="./furnishings.js"></script>
 <script defer src="./people.js"></script>
@@ -41,7 +43,7 @@
 <body>
 <main class="game">
   <header id="tools" hidden>
-    <div class="status"><span id="location"></span><span id="phase"></span></div>
+    <div class="status"><span id="location"></span><button id="phase" title="原地等候 (T)" aria-keyshortcuts="T"></button></div>
     <section id="mainQuest" aria-label="主线任务" aria-live="polite" aria-atomic="true" hidden>
       <div><span>主线</span><strong id="questName"></strong></div>
       <p id="objective"></p>
