@@ -63,7 +63,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接**　第一阶段已通过下列九项本地测试。时间测试对照 361 个逐分钟与快进结果，检查 15 种日程状态。隔离浏览器复测现场、错过、读档、擦除、追赶、换岗中移动和双设备冲突，云端使用模拟服务。两个单文件版本已重建并通过夜间测试。GitHub 与正式站发布状态待本次上传后核对。
+**当前交接**　第一阶段已通过下列九项本地测试。时间测试对照 361 个逐分钟与快进结果，检查 15 种日程状态。隔离浏览器复测现场、错过、读档、擦除、追赶、换岗中移动和双设备冲突，云端使用模拟服务。两个单文件版本已重建并通过夜间测试。[游戏提交 776909e](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/776909e) 已同步 GitHub，并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 e99695f6](https://e99695f6.ashford-long-night-demo.pages.dev/)）。首次检查时 `game.js` 仍为旧版，分发后从正式域名重新下载全部 36 个文件，逐字节比对全部一致。后续交接文档提交不改变游戏版本。
 
 **上一版发布记录**　[游戏版本 b6a6af7](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/b6a6af7) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 fbf16df8](https://fbf16df8.ashford-long-night-demo.pages.dev/)）。七项本地测试通过，云存档测试使用模拟服务。已从正式域名直接下载全部 34 个文件并与本地逐字节比对，全部一致。仅修改交接文档的后续提交不改变游戏版本。
 
