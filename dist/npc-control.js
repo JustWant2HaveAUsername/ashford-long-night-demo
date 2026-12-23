@@ -58,3 +58,60 @@ window.ashfordNPC=Object.freeze({
     await interact(here);return true;
   }
 });
+
+// Local patrols use the existing per-phase pose store. Keep fractional steps
+// out of saves, and don't acquire the scripted walk lock or stop player input.
+let patrolTimer;
+function inPatrolArea(){
+  return !onTitle&&area==='north'&&state.phase<2&&!state.flags.raid&&pos[1]<=23&&pos[0]<28;
+}
+function schedulePatrol(){
+  if(!inPatrolArea()){
+    clearTimeout(patrolTimer);patrolTimer=null;
+    forestSteps.clear();
+    return;
+  }
+  if(!patrolTimer)patrolTimer=setTimeout(tickPatrol,300);
+}
+function tickPatrol(){
+  patrolTimer=null;
+  if(!inPatrolArea()){
+    forestSteps.clear();
+    return;
+  }
+  if(!open&&!cinematic&&!reaching&&!npcWalking&&pauseStart===null&&!document.hidden&&!$('journal').open){
+    const now=gameNow();
+    let dirty=false;
+    for(const npc of activeObjects(area,state)){
+      const route=forestRoutes[npc.id];
+      if(!route)continue;
+      const {id,x,y}=npc;
+      let walk=forestSteps.get(id);
+      if(walk&&(walk.owner!==state||walk.x!==x||walk.y!==y)){
+        forestSteps.delete(id);walk=null;
+      }
+      if(!walk){
+        const index=route.findIndex(([a,b])=>x===a&&y===b);
+        if(index<0)continue; // A scripted command took this NPC off patrol.
+        const [u,v]=route[(index+1)%route.length];
+        const near=([a,b])=>Math.min(Math.hypot(a-x,b-y),Math.hypot(a-u,b-v))<2.4;
+        if(near(pos)||currentStep&&near(currentStep.to)||tileBlocked(area,u,v,state))continue;
+        walk={x,y,u,v,owner:state,last:now,t:0,face:heading(u-x,v-y)};
+        forestSteps.set(id,walk);
+      }
+      walk.t=Math.min(1,walk.t+Math.min(85,now-walk.last)/510);
+      walk.last=now;
+      if(walk.t===1){
+        const phase=(state.npcs??={})[state.phase]??={};
+        (phase.north??={})[id]={x:walk.u,y:walk.v,face:walk.face};
+        forestSteps.delete(id);
+      }
+      if(!motionPreference.matches||walk.t===1)dirty=true;
+    }
+    if(dirty){
+      previousField=null;
+      if(!currentStep)drawField();
+    }
+  }
+  patrolTimer=setTimeout(tickPatrol,forestSteps.size?55:1100);
+}

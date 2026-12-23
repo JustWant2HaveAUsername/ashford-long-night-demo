@@ -187,7 +187,7 @@ const encounterLines={
     ['keeper','楼上靠街。你把话留给我，我转告。','stranger']
   ],
   ledger:[
-    ['stranger','屋里的门闩怎么换了？……啧，有人跟着！']
+    ['burglar','……你还醒着？见鬼！']
   ]
 };
 async function strangerAtInn(){
@@ -198,14 +198,14 @@ async function strangerAtInn(){
   await threshold(stranger,'out');
 }
 async function strangerEscapes(){
-  const stranger=actor('stranger',7,11), hero=actor('hero',7,11);
-  setShot('town',[stranger],[],state.phase,true);
-  await walkShot(stranger,8,12);
+  const thief=actor('burglar',7,11), hero=actor('hero',7,11);
+  setShot('town',[thief],[],state.phase,true);
+  await walkShot(thief,8,12);
   shot.actors.push(hero);await walkShot(hero,7,12);
   for(const args of encounterLines.ledger)await line(...args);
-  await walkShot(stranger,8,13);
+  await walkShot(thief,8,13);
   shot.actors.push({type:'book',x:8,y:13});
-  await Promise.all([northExit(stranger,16),walkShot(hero,8,14)]);
+  await Promise.all([northExit(thief,16),walkShot(hero,8,14)]);
 }
 async function attackOnTown(){
   const prowlers=[actor(null,16,-2,'monster'),actor(null,18,-2,'monster')];

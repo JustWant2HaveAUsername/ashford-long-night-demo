@@ -16,6 +16,12 @@ const wardrobe={
   refugee: ['#9a765c','#432e2d','#604237','#cd9561',96],
   gardener:['#73385f','#57302b','#9e4777','#f0ac54',96],
   stranger:['#36283e','#322232','#49384f','#ad805d',103],
+  chief:   ['#852638','#817578','#75223a','#edb954',108],
+  burglar: ['#344567','#d19b56','#253052','#be7e46',99],
+  tracker: ['#68432d','#b34f22','#596934','#e2ad60',98],
+  sentry:  ['#604233','#352329','#a96725','#e2a437',109],
+  clerk:   ['#6d344c','#54372d','#591f3f','#d6a958',96],
+  medic:   ['#296064','#332631','#d4ba92','#ebcd9e',96],
   potter:  ['#bb926e','#633528','#ad532f','#e3a460',98],
   scribe:  ['#603251','#a06935','#722737','#edbd81',97],
   dyer:    ['#733c5a','#d7c9b3','#cfaa88','#8d2d4a',89],
@@ -32,12 +38,12 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
   // Paint a three-quarter pose facing right, then mirror the completed
   // figure for the left views. The near arm and leg swap sides on a rear view.
   const near=back?1:-1,turn=diagonal?near:0;
-  const heavy=is('mayor','barkeep','cobbler','guard'),skirt=is('dyer','gardener','keeper','villager');
-  const apron=is('keeper','dyer','barkeep','patron','potter','cobbler');
-  const military=is('guard','hunter','ron'),cloak=is('hero','stranger','veteran','mayor','carver','refugee','witness','villager');
+  const heavy=is('chief','sentry','mayor','barkeep','cobbler','guard'),skirt=is('medic','dyer','gardener','keeper','villager');
+  const apron=is('medic','keeper','dyer','barkeep','patron','potter','cobbler');
+  const military=is('guard','hunter','ron'),cloak=is('chief','tracker','hero','stranger','veteran','mayor','carver','refugee','witness','villager');
   const reach=gesture?.role===role?gesture.amount:gesture?.reply===role?gesture.response:0;
   const stride=[0,7,12,8,0,-7,-12,-8][step%8],rise=Math.abs(stride)>>2;
-  const shadow=shade(cloth,-34),hi=shade(cloth,45),skin='#e9a270',flesh='#a45642';
+  const shadow=shade(cloth,-34),hi=shade(cloth,45),skin=is('sentry')?'#af6644':'#e9a270',flesh=is('sentry')?'#72362e':'#a45642';
   const width=(side?8:diagonal?9:11)+(heavy?2:0);
   const locks=shade(hair,-34),hairLight=shade(hair,49);
   // Legs follow opposing arcs. Each boot remains planted through its support phase.
@@ -62,7 +68,7 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
     box(foot-2,sole-5,4,1,'#e2a367');
   }
   function mantle(){
-    const length=is('hero','stranger','mayor')?56:is('villager','refugee')?28:41;
+    const length=is('hero','stranger','mayor','chief')?56:is('villager','refugee')?28:41;
     const offset=side?-9-Math.round(stride/3):diagonal?-7-Math.round(stride/4):Math.round(stride/4),d=length-76;
     if(diagonal){
       const end=offset-16;
@@ -103,8 +109,8 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
     rim(joint-4,mid-2,9,4,shade(sleeve,-19),hi);
     rim(end-4,y-6,8,4,apron?'#c1784f':'#7e4641',accent);
     ellipse(end,y,3,4,dark);ellipse(end,y-1,2,3,skin);box(end-2,y-2,2,3,'#ffd494');box(end+1,y,2,2,flesh);
-    if(military||is('hero','carver')){
-      const c=military?'#677396':'#87523e';
+    if(military||is('hero','carver','sentry','chief')){
+      const c=military||is('sentry')?'#677396':'#87523e';
       at(shoulder,-75,()=>{
         poly(dark,-7,6,-6,-2,-2,-6,5,-5,9,4,5,9);
         poly(c,-6,4,-4,-2,0,-5,5,-3,7,4,4,7);
@@ -134,29 +140,29 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
       }
       for(const i of side?[3]:diagonal?[-1,4]:[-4,2]){
         box(i,-86,3,1,locks);box(i,-84,3,1,ivory);box(i+1,-85,2,2,dark);
-        if(role==='scribe'){ellipse(i+1,-84,3,3,gold);ellipse(i+1,-84,2,2,'#745353');box(i,-85,2,1,ivory);}
+        if(is('scribe','clerk')){ellipse(i+1,-84,3,3,gold);ellipse(i+1,-84,2,2,'#745353');box(i,-85,2,1,ivory);}
       }
       box(side?5:diagonal?3:0,-83,1,2,'#ffd699');box(side?4:diagonal?2:0,-81,3,1,'#9a4532');
-      if(is('mayor','barkeep','patron','ferryman','veteran','cobbler','witness')){
+      if(is('chief','sentry','mayor','barkeep','patron','ferryman','veteran','cobbler','witness')){
         const cx=side?3:diagonal?2:0;
         poly(locks,cx-7,-84,cx,-80,cx+6,-83,cx+4,-77,cx,-75,cx-6,-78);
         stroke(hair,2,cx-5,-81,cx,-82,cx+4,-81);box(cx-3,-79,4,2,hairLight);
       }
     }
-    if(!is('barkeep','cobbler')){
+    if(!is('sentry','barkeep','cobbler')){
       for(let i=-7;i<=5;i+=3){
         const a=Math.floor(Math.abs(i)*.48),length=back?12:Math.abs(i)>5?10:6;
         poly(hair,i,-94+a,i+4,-96+a,i+5,-91+a,i+1,-94+a+length,i+1,-89+a,i-1,-87+a);
         stroke(hairLight,1,i,-92+a,i+2,-95+a,i+3,-95+a);
       }
     }else{
-      ellipse(0,-91,6,5,skin);box(-3,-95,5,2,'#ffc78e');
+      ellipse(0,-91,6,5,skin);box(-3,-95,5,2,shade(skin,40));
     }
     if(diagonal&&back){
       // A thin cheek and ear show past the swept hair on the far edge.
       poly(flesh,4,-89,7,-87,8,-83,6,-80,3,-81);
       box(5,-85,2,3,skin);stroke(hairLight,1,-6,-88,-1,-84,1,-86);
-      if(!is('barkeep','cobbler'))poly(hair,-7,-89,-4,-84,3,-87,2,-81,-4,-80);
+      if(!is('sentry','barkeep','cobbler'))poly(hair,-7,-89,-4,-84,3,-87,2,-81,-4,-80);
     }
     if(role==='guard'){
       ellipse(0,-91,9,9,dark);ellipse(0,-90,8,8,'#6e7080');
@@ -165,10 +171,10 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
       for(const a of diagonal?[-7,8]:[-9,6])rim(a,-87,4,11,iron);
       if(diagonal)stroke(gold,1,-5,-97,-1,-94,1,-91);
     }
-    if(is('mayor','scribe','ferryman')){
+    if(is('mayor','scribe','ferryman','clerk')){
       ellipse(-2,-94,11,6,dark);ellipse(-2,-95,10,5,cape);
       stroke(shade(cape,46),2,-11,-95,-4,-99,4,-99);stroke(accent,2,-9,-89,7,-92);
-      if(role!=='ferryman'){
+      if(is('mayor','scribe')){
         poly('#cf905f',-5,-91,-18,-94,-23,-89,-19,-99,-11,-99);
         stroke(ivory,2,-21,-93,-17,-98,-11,-97,-6,-93);ellipse(-6,-92,2,2,gold);
       }
@@ -184,6 +190,22 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
       }
       else if(role==='stranger')box(-5,-88,11,5,'#2414289c');
     }
+    if(is('clerk')&&!back)stroke(locks,2,side?1:-4,-81,side?5:1,-82,side?8:5,-81);
+    if(is('medic')){
+      poly('#867160',-11,-76,-10,-92,-4,-98,6,-97,10,-91,7,-88,4,-93,-5,-90,-6,-76);
+      poly(ivory,-12,-80,-9,-93,0,-98,7,-96,9,-90,4,-94,-7,-89,-7,-81);
+      if(back)poly(cape,-9,-92,7,-93,7,-82,-8,-72,-11,-81);
+      stroke('#b3987f',2,-11,-81,-7,-93,3,-96);
+    }
+    if(is('tracker')){
+      ellipse(-9,-93,4,4,hair);box(-12,-92,5,2,gold);
+      const flick=Math.round(stride/4);
+      poly(locks,-12,-94,-7,-91,-10,-80,-13+flick,-67,-17+flick,-76,-15,-86);
+      stroke(hair,4,-12,-90,-15,-81,-15+flick,-73);
+      stroke(hairLight,1,-12,-89,-15,-81,-14+flick,-74);
+    }
+    if(is('burglar')&&!back)rim(-7,-84,3,5,gold,ivory);
+    if(is('chief')&&!back)stroke('#783e33',1,-3,-88,-5,-82);
     if(role==='witness'){stroke('#dbb78f',4,-8,-89,5,-92);box(-4,-90,4,3,'#a02930');}
   }
   at(Math.round(x*4)+32,Math.round(y*4)+58,()=>{
@@ -218,22 +240,54 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
       stroke(shadow,3,0,-72,0,-40);stroke(accent,1,-1,-72,-1,-40);
       for(let i=-71;i<-58;i+=4)box(2,i,2,2,gold);
     }
-    if(is('hero','hunter','ron','veteran','witness')){
+    if(is('hero','hunter','ron','veteran','witness','chief','tracker','sentry','burglar','medic')){
       stroke('#341e2b',5,-width,-78,6,-58);stroke('#b27648',2,-width,-77,8,-56);
       if(role==='ron')stroke(gold,2,-7,-71,0,-64,8,-71);
     }
     ink.restore();
     rim(1-width,-57,width*2-1,6,'#442431','#b26b42');
     if(!back){rim(-2-turn*4,-57,6,6,'#a65e39',ivory);box(-turn*4,-55,3,2,dark);}
-    if(is('hero','ron','hunter','guard','veteran')){
+    if(is('chief','hero','ron','hunter','guard','veteran')){
       stroke(dark,5,-9,-54,-18,-18);stroke('#83453c',2,-8,-54,-17,-18);
       stroke(gold,2,-16,-20,-13,-19);stroke(gold,2,-13,-55,-2,-52);stroke('#c3c6d0',3,-8,-55,-6,-66);
+    }
+    if(is('medic','burglar','clerk')){
+      rim(-13,-55,10,13,'#6e392f',gold);rim(-12,-53,8,5,'#ab7045');
+      if(is('medic'))for(const x of [-6,0]){
+        rim(x,-65,5,9,x?'#50ae93':'#bf9153',ivory);box(x+1,-67,3,3,ivory);
+      }
+      if(is('burglar')){
+        stroke(dark,5,7,-59,15,-36);stroke(iron,3,8,-59,16,-37);stroke(gold,2,4,-54,15,-58);
+        stroke('#754439',3,width-2,-76,-6,-57);
+      }
     }
     if(!vx)arm(-1);
     if(cloak&&back)mantle();
     if(cloak){
       stroke(shade(cape,-26),6,-14,-77,-3,-72,9,-78);
       stroke(shade(cape,40),2,-13,-76,0,-72,11,-77);
+    }
+    if(is('chief')){
+      for(let i=-15;i<16;i+=3){
+        const y=-75-Math.round(i*i/28);
+        ellipse(i,y,4,5,'#2d222c');box(i-1,y-4,2,3,'#746065');
+        if(!back)box(i,y+7,3,2,gold);
+      }
+      if(!back)rim(-11,-77,6,6,'#cd9142',ivory);
+    }
+    if(is('tracker')){
+      at(back?4:-16,0,()=>{
+        for(const x of [-3,1,5]){
+          stroke('#c59b63',1,x,-91,x+5,-67);stroke('#ddd5b7',2,x-2,-94,x+1,-88);
+        }
+        stroke(dark,10,-4,-77,4,-52);stroke('#99512f',7,-2,-76,6,-53);
+        stroke(gold,2,-3,-73,5,-75);
+      });
+    }
+    if(is('burglar','sentry')){
+      const color=is('sentry')?accent:cape;
+      stroke(shade(color,-35),8,-14,-81,-2,-76,6,-82);
+      stroke(color,5,-13,-80,0,-75,9,-81);stroke(shade(color,48),1,-13,-79,0,-74,10,-80);
     }
     if(role==='mayor'&&!back)for(let i=-9;i<=9;i+=3)ellipse(i-turn*3,-64-Math.round(i*i/8),1,2,gold);
     if(is('hero','witness','veteran','stranger')){
@@ -243,7 +297,13 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
     }
     if(is('ferryman','witness'))for(let j=0;j<4;j++)stroke(j%2?'#a36a47':'#e1ae6d',2,-14+j,-41,-17+j,-71,-9+j,-79,0,-75);
     at(0,diagonal?2:0,()=>arm(1));
-    if(is('veteran','hunter','guard')&&!reach){
+    if(courtMembers[role]&&!back)stroke(gold,1,3,-66,6,-71,9,-66,3,-66);
+    if(is('tracker')&&!reach){
+      stroke(dark,3,15,-74,24,-64,26,-45,22,-30,14,-19);
+      stroke('#dc9852',1,16,-73,25,-63,27,-44,23,-29,15,-18);
+      stroke('#e4c795',1,15,-72,14,-20);
+    }
+    if(is('veteran','hunter','guard','sentry')&&!reach){
       const x=side?8:diagonal?near*15:19;
       stroke(dark,3,x,-94,x-3,-3);stroke('#cb8c4c',1,x,-93,x-2,-5);
       poly('#7997b0',x-4,-89,x+1,-107,x+5,-89,x,-85);stroke(ivory,1,x+1,-105,x-3,-90,x,-87);

@@ -104,7 +104,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   ink.setTransform(1,0,0,1,0,0);ink.imageSmoothingEnabled=false;
   positionCamera(room,pos,shot);
   const view=viewFor(room),unit=view.scale/4,tile=64*unit;
-  const actors=activeObjects(room,state).filter(o=>!shot?.hide?.includes(o.id));
+  let actors=activeObjects(room,state).filter(o=>!shot?.hide?.includes(o.id));
+  if(valley&&!shot&&forestSteps.size)actors=actors.map(o=>patrolPose(o,state));
   markObjects(room,actors,target,view,shot);
   const previous=previousField;
   const defense=room==='town'||valley?Number(!!state.flags.gateClosed)+2*Number(!!state.flags.barricadesDeployed):0;

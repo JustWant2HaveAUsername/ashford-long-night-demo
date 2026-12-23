@@ -15,16 +15,37 @@ for(const room in scenes){
     assert(back,room+' missing return from '+o.door);
     if(o.type==='facade')assert.deepEqual(back.spawn,[o.x,o.y+1]);
   }
-  for(const bed of [...(fixtures[room]||[]),...scenes[room]].filter(o=>o.type==='bed'&&o.resident)){
+  for(const bed of [...(fixtures[room]||[]),...scenes[room]].filter(o=>['bed','fieldCot','furBed'].includes(o.type)&&o.resident)){
     assert(!homes.has(bed.resident),bed.resident+' duplicate residence');
     homes.set(bed.resident,room);
   }
 }
-assert.deepEqual([...homes.keys()].sort(),Object.keys(cast).filter(k=>k!=='stranger').sort());
+assert.deepEqual([...homes.keys()].sort(),Object.keys(cast).sort());
 assert.equal(homes.get('villager'),homes.get('refugee'));
 assert.equal(homes.get('dyer'),homes.get('gardener'));
 assert.equal(homes.get('hunter'),homes.get('veteran'));
 assert.equal(homes.get('mayor'),'manorUp');
+assert.equal(Object.keys(courtMembers).length,7);
+for(const [id,[room,x,y]] of Object.entries(courtMembers)){
+  assert(tentSites[homes.get(id)],id+' has no place in camp');
+  assert(!tileBlocked(room,x,y,fresh(),[id]),id+' on terrain');
+  assert(!activeObjects(room,{...fresh(),flags:{raid:true}}).some(o=>o.id===id));
+}
+assert.equal(encounterLines.scout[0][0],'stranger');
+assert.equal(encounterLines.ledger[0][0],'burglar');
+assert.equal(northGrid[3][4],'den');
+assert.equal(northGrid.flat().filter(k=>k==='outpost').length,15);
+for(const route of Object.values(forestRoutes)){
+  route.forEach(([x,y],i)=>{
+    const [a,b]=route[(i+1)%route.length];
+    assert.equal(Math.abs(a-x)+Math.abs(b-y),1);
+    assert(!northBlocked(x,y));
+  });
+}
+for(const [x,y] of forestRoutes.tracker)for(const [u,v] of forestRoutes.sentry){
+  const s={...fresh(),npcs:{0:{north:{tracker:{x,y},sentry:{x:u,y:v}}}}};
+  assert(pathTo('north',[17,17],[[4,4]],s),'blocked den at '+[x,y,u,v]);
+}
 const cases=[[0,{}],[1,{}],[2,{}],[2,{evacuated:true}],[3,{fought:true,evacuated:true}],[3,{kept:true,fought:true}],[3,{returned:'early',deposed:true}]];
 for(const name of compass){
   const [dx,dy]=directions[name];
@@ -84,7 +105,7 @@ for(const [phase,flags] of cases){
      }
    }
    if(room==='north'){
-     for(const goal of [[7,7],[21,7],[26,15],[38,23],[9,33],[25,30],[38,10],[39,6],[34,6]]){
+     for(const goal of [[4,4],[21,13],[7,7],[21,7],[26,15],[38,23],[9,33],[25,30],[38,10],[39,6],[34,6]]){
        assert(seen.has(goal.join()),'north unreachable '+goal);
      }
      for(let y=1;y<northRows-1;y++)for(let x=1;x<northCols-1;x++){

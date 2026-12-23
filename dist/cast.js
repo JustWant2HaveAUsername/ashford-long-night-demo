@@ -12,6 +12,12 @@ const cast={
   villager:{name:'农妇',coat:'#a46d49',trim:'#c59c74',hair:'#64443a',shape:'cap'},
   refugee:{name:'农夫',coat:'#a46d49',trim:'#c59c74',hair:'#64443a',shape:'cap'},
   gardener:{name:'织工',coat:'#827396',trim:'#c3a0aa',hair:'#5d4853',shape:'wrap'},
+  chief:   {name:'德尔塔庭院首领 · 维克托',coat:'#852638',trim:'#edb954',hair:'#787077',shape:'sword'},
+  burglar: {name:'莱尔',coat:'#344567',trim:'#af743d',hair:'#d19b56',shape:'knife'},
+  tracker: {name:'林巡弓手 · 茜拉',coat:'#576334',trim:'#c78541',hair:'#ac4924',shape:'bow'},
+  sentry:  {name:'巡哨 · 布鲁诺',coat:'#604233',trim:'#dba133',hair:'#352329',shape:'spear'},
+  clerk:   {name:'仓管 · 霍尔',coat:'#6d344c',trim:'#c38b47',hair:'#54372d',shape:'cap'},
+  medic:   {name:'草药师 · 伊芙',coat:'#296064',trim:'#ccbda3',hair:'#332631',shape:'apron'},
   stranger:{name:'神秘人',coat:'#454554',trim:'#6e6476',hair:'#322c39',shape:'hood'}
 };
 const prompts={

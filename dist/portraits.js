@@ -22,18 +22,32 @@ const faces={
   ferryman:[560,1119,271,277,757,1222,742,1180,770,1186],
   carver:  [842,1119,280,277,1034,1219,1018,1183,1050,1182]
 };
+// A separate atlas keeps existing crops stable. Eye centres follow the art,
+// including the narrower far eye. Leave the clerk's spectacle rims intact.
+const courtFaces={
+  chief:  [0,0,280,280,185,106,164,68,197,74],
+  burglar:[280,0,280,280,461,106,447,71,478,78],
+  tracker:[560,0,280,280,758,112,742,76,772,81],
+  sentry: [0,280,280,280,188,366,164,328,198,334],
+  clerk:  [280,280,280,280,463,388,452,349,486,359],
+  medic:  [560,280,280,280,751,384,734,347,766,352]
+};
+Object.assign(faces,courtFaces);
+const courtSheet=new Image();
+courtSheet.src='./court.webp';
 const portraitSheet=new Image();
 portraitSheet.src='./portraits.webp';
 let portraitLoop=0,memoryLoop=0;
 function paintBust(surface,id,opening,blink,bob){
+  const sheet=courtFaces[id]?courtSheet:portraitSheet;
   const [left,top,width,height,mx,my,ex,ey,fx,fy]=faces[id];
   const p=surface.getContext('2d');
   p.clearRect(0,0,256,256);
-  if(!portraitSheet.naturalWidth)return;
+  if(!sheet.naturalWidth)return;
   p.save();
   p.imageSmoothingEnabled=false;
   const scale=252/Math.max(width,height);
-  const crop=(x,y,w,h)=>p.drawImage(portraitSheet,x,y,w,h,x,y,w,h);
+  const crop=(x,y,w,h)=>p.drawImage(sheet,x,y,w,h,x,y,w,h);
   p.translate(Math.round((256-width*scale)/2),Math.round(256-height*scale)+bob);
   p.scale(scale,scale);p.translate(-left,-top);
   crop(left,top,width,height);
@@ -44,15 +58,15 @@ function paintBust(surface,id,opening,blink,bob){
       const d=Math.abs(i)/width;
       const height=Math.max(1,Math.round(gap*(1-d*d)));
       const y=my+Math.round(d);
-      p.drawImage(portraitSheet,mx+i,my+1,1,3,mx+i,y+height,1,3);
+      p.drawImage(sheet,mx+i,my+1,1,3,mx+i,y+height,1,3);
       p.fillStyle='#4a2122';p.fillRect(mx+i,y,1,height);
       if(height>=3&&d<.65){p.fillStyle='#ca9d83';p.fillRect(mx+i,y,1,1);}
       if(height===4){p.fillStyle='#a2544a';p.fillRect(mx+i,y+3,1,1);}
     }
   }
-  if(blink&&id!=='stranger'){
+  if(blink&&id!=='stranger'&&id!=='clerk'){
     for(const [x,y] of [[ex,ey],[fx,fy]]){
-      p.drawImage(portraitSheet,x-6,y+4,12,2,x-6,y-2,12,6);
+      p.drawImage(sheet,x-6,y+4,12,2,x-6,y-2,12,6);
       p.fillStyle='#4b2b27';p.fillRect(x-6,y+1,12,1);p.fillRect(x-4,y+2,8,1);
     }
   }
@@ -76,13 +90,15 @@ function drawPortrait(role,other=role==='hero'?'mayor':'hero',recall=false){
     if(recall)memoryLoop=requestAnimationFrame(update);
     else portraitLoop=requestAnimationFrame(update);
   }
+  const sheets=pair.filter(id=>faces[id]).map(id=>courtFaces[id]?courtSheet:portraitSheet);
   let last=-1;
   function update(){
     if(recall ? !memory : $('sceneDialog').hidden||onTitle)return;
     const age=motionPreference.matches?0:clock()-start;
     const tick=Math.floor(age/92);
-    if(tick!==last||!portraitSheet.naturalWidth){
-      last=portraitSheet.naturalWidth?tick:-1;
+    const loaded=sheets.every(sheet=>sheet.complete);
+    if(tick!==last||!loaded){
+      last=loaded?tick:-1;
       surfaces.forEach((surface,i)=>{
         if(surface.hidden)return;
         const speaking=pair[i]===role&&(recall?memory.job:writing)?.speaking;
@@ -90,7 +106,7 @@ function drawPortrait(role,other=role==='hero'?'mayor':'hero',recall=false){
         paintBust(surface,pair[i],mouth,(tick+13*i)%43===29,speaking?Math.round(Math.sin(tick*.55)+1):0);
       });
     }
-    if(!motionPreference.matches||!portraitSheet.complete)schedule();
+    if(!motionPreference.matches||!loaded)schedule();
   }
   schedule();
 }

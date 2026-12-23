@@ -13,7 +13,7 @@ function makeTent(id,name,fabric,furniture,items){
 }
 const tentFabric={};
 makeTent('chiefTentRoom','盗贼首领的主帐','#80223e',[
-  ['furBed',1,1,2,2],['standardLight',4,1],['highSeat',6,1,1,2],['standardLight',8,1],
+  ['furBed',1,1,2,2,'chief'],['standardLight',4,1],['highSeat',6,1,1,2],['standardLight',8,1],
   ['rack',10,1,2],['stool',9,3],['cloakStand',1,6],['barrel',2,7],
   ['stool',4,4],['stool',8,4],['sideboard',10,6,2],['chest',10,7,2]
 ],[
@@ -42,16 +42,16 @@ makeTent('armsTent','军械帐','#39545a',[
   object('quiver',2,3,'quiver','盛满短矢的皮筒',{say:'黑羽短矢捆成十支一束，每一束都用不同颜色的线收尾。'})
 ]);
 makeTent('bunkTent','夜哨寝帐','#784330',[
-  ['fieldCot',1,1,1,2],['fieldCot',3,1,1,2],['fieldCot',7,1,1,2],['fieldCot',9,1,1,2],
+  ['fieldCot',1,1,1,2,'stranger'],['fieldCot',3,1,1,2,'burglar'],['fieldCot',7,1,1,2,'tracker'],['fieldCot',9,1,1,2,'sentry'],
   ['cloakStand',5,1],['boots',2,1],['chest',1,6,2],['chest',8,5,2],
   ['stool',1,4],['stool',4,4],['linenBasket',9,3]
 ],[
   object('dice',2,4,'diceTable','一局没掷完的骰子',{w:2,
     say:'六枚铜子排成两行。两颗骰子停在桌边，第三颗嵌在了木板缝里。'}),
-  object('roster',8,1,'letter','压在枕边的换哨表',{say:'一张纸翻来覆去写满了轮值的记号。有个人把自己的夜哨全换成了清晨。'})
+  object('roster',8,1,'letter','压在枕边的换哨表',{say:'纸背写着铺位。主帐归维克托。寝帐从左到右，灰兜帽、莱尔、茜拉、布鲁诺。医帐两铺归伊芙和霍尔，有伤员就腾出来。'})
 ]);
 makeTent('medicTent','草药医帐','#33575b',[
-  ['bottles',1,1,2],['linen',4,1,2],['fieldCot',7,1,1,2],['fieldCot',9,1,1,2],
+  ['bottles',1,1,2],['linen',4,1,2],['fieldCot',7,1,1,2,'medic'],['fieldCot',9,1,1,2,'clerk'],
   ['linenBasket',9,4],['barrel',1,5],['bowl',2,5],['bench',6,4,2],['stool',4,3]
 ],[
   object('mortar',2,3,'apothecary','沾了绿汁的石臼',{w:2,
@@ -60,6 +60,16 @@ makeTent('medicTent','草药医帐','#33575b',[
 ]);
 
 
+// The scout and the burglar are distinct actors, even during the inn scenes.
+const courtMembers={
+  chief:   ['chiefTentRoom',8,5,'downLeft','隔着一条河，镇里的人看不见这儿。你倒是找到了。说吧，谁带的路？'],
+  stranger:['camp',10,14,'downRight','我见过你。……也许是在渡口。那儿人多，容易记岔。'],
+  burglar: ['camp',14,10,'left','嘘，听见那声轻响了吗？就差一簧了。等我把这把旧锁打开再说。'],
+  medic:   ['medicTent',5,2,'downLeft','把靴底的泥刮干净再进来。我才把绷带煮过。'],
+  clerk:   ['warehouse',13,13,'down','梨筐过秤，麦袋点数。渡工管船，我管账。提货得先给我看票。'],
+  tracker: ['north',11,9,'downLeft','瞧这爪印，比我张开的手还大。刚才林子里闪过一片白，我连弓都没敢抬。'],
+  sentry:  ['north',16,12,'left','别往林子里喊。刚才我吹了声哨，回来三声狼嚎，一声比一声近。']
+};
 // A cutaway canvas roof, stitched panels and tiebacks surround the walkable floor.
 function tentGround(room){
   const [l,t,cols,rows]=bounds[room],w=cols*64,h=rows*64,c=w/2;

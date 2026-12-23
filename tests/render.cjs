@@ -117,7 +117,7 @@ const {pathToFileURL}=require('node:url');
         }
         render();
       }
-      follow([7,7]);follow([21,7]);follow([26,15]);follow([38,23]);
+      follow([21,13]);follow([4,4]);follow([7,7]);follow([21,7]);follow([26,15]);follow([38,23]);
       face='up';await interact();
       if(String(pos)!=='38,10')throw Error('ferry north');
       const use=async(goal,dir,id)=>{
@@ -166,7 +166,7 @@ const {pathToFileURL}=require('node:url');
         await use(start[area],'down','tentOut');
         if(area!=='camp'||String(pos)!==String(outside)||face!=='down')throw Error('tent exit '+door.id);
       }
-      if(examined!==11)throw Error('tent objects');
+      if(examined!==13)throw Error('tent objects');
       await use([11,19],'down','campBack');
       await use([18,19],'down','trailBack');
       await use([38,10],'down','crossSouth');

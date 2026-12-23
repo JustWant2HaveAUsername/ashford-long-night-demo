@@ -55,6 +55,10 @@ function render(){
     if($('questName').textContent!==name)$('questName').textContent=name;
     if($('objective').textContent!==objective)$('objective').textContent=objective;
   }
+  drawField();
+  schedulePatrol();
+}
+function drawField(){
   const target=adjacent();
   $('hint').hidden=!target;
   $('hint').textContent=target?.name??'';
@@ -281,7 +285,12 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
   showScene(result.name,result.text,[],false,result.role);
 }
 const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
-const playerBlocked=(x,y)=>tileBlocked(area,x,y,state);
+const playerBlocked=(x,y)=>{
+  if(area==='north')for(const w of forestSteps.values()){
+    if(w.owner===state&&w.u===x&&w.v===y)return true;
+  }
+  return tileBlocked(area,x,y,state);
+};
 function heldDirection(){
   // Count each sign once even when e.g. W and ArrowUp are both down.
   let left=false,right=false,up=false,down=false;

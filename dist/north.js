@@ -8,9 +8,8 @@ const northRoads=[
   [27,[9.5,32.5],[9.5,26.5],[17.5,26.5]],
   [33,[17.5,26.5],[24,26.5],[32.5,26.8],[38.5,25.5],[38.5,24]],
   [24,[17.5,34.5],[22.5,34.5],[32.5,34.5],[35.5,32],[35.5,26.5]],
-  [32,[17.5,18],[17.5,14.5],[14.5,12.5],[13.5,9.5],[9.5,7.5],[7.5,7.5]],
+  [27,[17.5,18],[17.5,15.5],[19.5,14.5],[21.5,13.6]],
   [23,[17.5,16.5],[21.5,16.5],[24.3,15.5],[26.5,15.5]],
-  [16,[14.5,12.5],[18.5,11.5],[21.5,8.5],[21.5,6.5]],
   [30,[38.5,10],[38.5,8.5],[39.5,7.5],[39.5,5.8]]
 ];
 function layNorth(x,y,w,h,tile){
@@ -23,19 +22,23 @@ function riverTop(x){
   if(x>20&&x<35)return 18-Math.round(2.2*Math.sin((x-20)*Math.PI/15)**2);
   return 18;
 }
+// The worn patches follow the actual gaps in the trees. No paving past the post.
+const wolfTrail=[[16,14],[14,13],[14,11],[12,10],[10,10],[9,8],[7,8],[7,6],[5,6],[4,4]];
 function buildNorth(){
-  // Fan-shaped forest clearings and patrol trails.
-  for(const [x,y,rx,ry] of [[7,7,5,4],[12,9,4,3],[14,12,4,3],[18,12,3,2],[21,7,4,5],[17,15,4,3]]){
-    for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++){
-      if((i/rx)**2+(j/ry)**2<=1)northGrid[y+j][x+i]='grass';
-    }
-  }
-  layNorth(15,14,6,5,'grass');layNorth(19,15,8,3,'gravel');
-  layNorth(23,14,4,2,'gravel');
+  // Clearings linked by staggered, narrow gaps, with a deep screen of pines
+  // between the den and the guard post.
+  for(const [x,y,w,h] of [
+    [2,3,5,3],[3,6,6,1],[6,7,4,2],[9,8,5,3],[10,10,6,2],
+    [13,11,6,3],[14,14,11,2],[15,16,6,3],[16,10,8,4],
+    [17,8,7,2],[19,6,4,2],[15,9,3,1]
+  ])layNorth(x,y,w,h,'grass');
+  layNorth(19,15,8,3,'gravel');layNorth(23,14,4,2,'gravel');
   for(let x=27;x<=32;x++)for(let y=0;y<19;y++)if((x*y+3*y)%5!==1)northGrid[y][x]='rock';
-  for(const [x,y] of [[6,4],[5,4],[4,5],[8,4],[9,5],[10,5],[6,6],[10,6],[21,4],[18,7],[15,10],[23,14],[25,14],[24,17],[26,14]])northGrid[y][x]='rock';
-  layNorth(6,5,3,1,'den');layNorth(18,5,2,2,'hide');
-  layNorth(22,6,1,1,'rack');layNorth(23,6,1,1,'crate');
+  for(const [x,y] of [[2,3],[2,4],[3,2],[5,2],[6,3],[6,4],[3,6],[8,7],[12,8],[10,11],[18,9],[22,6],[23,14],[25,14],[24,17],[26,14]])northGrid[y][x]='rock';
+  layNorth(3,3,3,1,'den');layNorth(19,10,5,3,'outpost');
+  for(const x of [14,15])northGrid[15][x]='rail';
+  layNorth(24,13,1,1,'rack');layNorth(23,13,1,1,'crate');
+  layNorth(19,13,1,1,'barrel');
   // The bonded warehouse sits on a shelf above the downstream landing.
   layNorth(29,1,4,6,'pine');
   layNorth(33,4,12,6,'grass');
@@ -55,7 +58,7 @@ function buildNorth(){
   }
   layNorth(16,18,3,6,'bridge');
   for(const y of [10,22])layNorth(36,y,5,2,'pier');
-  for(const [x,y] of [[7,3],[4,4],[7,4],[9,4],[10,4],[17,7],[46,26]])northGrid[y][x]='pine';
+  northGrid[26][46]='pine';
   // Plots are separated by walkable furrows. No collision on low crops.
   layNorth(4,27,5,5,'wheat');layNorth(10,27,5,5,'wheat');
   layNorth(5,34,4,3,'greens');layNorth(10,34,5,3,'wheat');
@@ -87,15 +90,21 @@ scenes.north=[
   object('refugee',11,31,'npc','农夫',{show:s=>s.phase===0||s.phase===3&&!!s.flags.returned&&!s.flags.evacuated,
     greeting:'我和妻子种着这几畦麦子，也照看东边的梨园。她去镇上井边打水了。'}),
   object('fork',19,25,'post','田间路牌',{say:'北行过石桥，通往巡猎林。往西是麦田和菜畦，往东沿梨园走到下游渡口。'}),
-  object('watchSign',18,14,'post','猎魔队的路标',{say:'西北 · 兽穴　　东北 · 观察哨。桥东旧滩道已塌。'})
+  object('watchSign',18,14,'post','猎魔队的路标',{say:'东北 · 猎魔队林口哨站。巡猎林以外无路，切勿独行。桥东旧滩道已塌。'})
 ];
+for(const [id,[room,x,y,face,say]] of Object.entries(courtMembers)){
+  scenes[room].push(object(id,x,y,'npc',cast[id].name,{face,say,coat:cast[id].coat,
+    hide:s=>s.flags.raid||id==='burglar'&&s.phase===1&&s.flags.scout&&!s.flags.ledger}));
+}
 function northLocation([x,y]){
   if(x>=36&&y>=22&&y<=27)return '下游渡口 · 南岸';
   if(y>=riverBottom(x))return x<16?'北郊 · 农田':x>=21?'北郊 · 梨园':areaName.north;
   if(x>=32)return y<=6?'北岸 · 河运仓':'下游渡口 · 北岸';
   if(y>=18)return '灰渡河 · 石桥';
   if(x>19&&y>=14)return '灰渡河 · 旧滩道';
-  return x<11?'巡猎林 · 兽穴':y<10&&x>=18?'巡猎林 · 观察哨':'巡猎林';
+  if(x<=6&&y<=5)return '鸦之森 · 白狼王巢穴';
+  if(x>=18&&y>=10)return '巡猎林 · 林口哨站';
+  return x<13?'鸦之森 · 密林':'鸦之森 · 巡猎林';
 }
 // Walk straight through the gate, or use its sign from either side.
 function gateCrossing(room,[x,y],dir,s){
@@ -164,7 +173,7 @@ function northTerrain(l,t){
   });
   pave(routes,rng(319),[l,t]);
   if(t<=24&&t+8>=15)riverSection(l,t);
-  if(l<=8&&t<=8)beastTracks();
+  if(l<=16&&t<=8)beastTracks();
   if(l>=16&&l<=24&&t>=8&&t<=16)washout();
   scan((tile,i,j,x,y,n)=>{
     if(tile==='wheat'||tile==='greens')northSprite(tile+n,64,64,()=>cropTile(tile,n),x,y);
@@ -198,22 +207,84 @@ function northDecoration(layers,tile,i,j,x,y,n,grid){
   }
   if(tile==='hay')place('hay',72,95,hayStack,x-4,y-31);
   if(tile==='firepit')place('pit',114,114,campFire,x-25,y-50);
-  if(['tent','barn','hide','watch','den'].includes(tile)&&grid[j][i-1]!==tile&&grid[j-1]?.[i]!==tile){
+  if(tile==='outpost'&&grid[j][i-1]!==tile&&grid[j-1]?.[i]!==tile)
+    place('outpost',352,332,forestPost,x-16,y-140,3);
+  if(['tent','barn','watch','den'].includes(tile)&&grid[j][i-1]!==tile&&grid[j-1]?.[i]!==tile){
     const fabric=tile==='tent'?(i<10?'#885342':'#516260'):'';
     place(tile+fabric,224,208,()=>at(16,80,()=>shelter(tile,fabric)),x-16,y-80,tile==='den'?1:2);
   }
 }
 function beastTracks(){
   const r=rng(930);
-  for(let i=0;i<10;i++){
-    const x=464+i*33,y=413+i*23+(i%2)*21;
-    ellipse(x,y,9,7,'#342631a8');
-    for(let d=-1;d<=1;d++){
-      const a=x+d*8-7,b=y-10+d*-3;
-      ellipse(a,b,3,4,'#38252cbe');box(a-3,b-5,2,3,'#bd915e');
+  for(let i=1;i<wolfTrail.length;i++){
+    const [x,y]=wolfTrail[i-1],[u,v]=wolfTrail[i];
+    for(let j=0;j<54;j++){
+      const f=j/54,a=Math.round(32+64*(x+(u-x)*f)),b=Math.round(32+64*(y+(v-y)*f));
+      if(r(6))ellipse(a+r(11)-5,b+r(13)-6,8+r(10),5+r(7),'#85563d33');
+      for(let k=0;k<4;k++)box(a+r(40)-20,b+r(34)-17,1+r(5),2,k%2?'#c7a26766':'#36263866');
+      if(i>=4&&j%26===9){
+        const d=(u-x)*3,e=(v-y)*3;
+        ellipse(a,b,6,5,'#2d2230b3');
+        for(let z=-1;z<=1;z++)ellipse(a+d-z*e,b+e+z*d,2,2,'#2d2230b3');
+        if(!r(3))stroke('#bdc9c6',1,a+12,b-4,a+19,b-12);
+      }
     }
-    if(i%3===0)for(let n=0;n<7;n++)stroke(n%2?iron:ivory,1,x+15+n,y+9,x+10+n,y-r(12));
   }
+}
+function forestPost(){
+  // Two timber galleries around an elevated central lookout.
+  const r=rng(416);
+  function slate(x,y,w,rows){
+    for(let j=0;j<rows;j++){
+      const start=x-j*3,edge=x+w+j*3;
+      for(let a=start;a<edge;){
+        const width=Math.min(a===start&&j%2?8:16,edge-a);
+        rim(a,y+8*j,width,11,shade('#43586b',r(25)-14),'#8997a0','#202639');
+        if(width>9)box(a+2,y+8*j+6,4,1,'#acb8b6');
+        a+=width;
+      }
+    }
+    timber(x-rows*3,y+8*rows,w+rows*6,9,'#774836');
+    timber(x,y-4,w,7,'#936043');
+  }
+  bricks(19,288,314,44,'#666272');
+  for(const x of [22,230]){
+    for(let y=177;y<292;y+=13)timber(x,y,100,14,'#684539');
+    windowArt(x+50,263);
+    for(const a of [x,x+86])timber(a,177,14,132,'#492f31');
+    timber(x-3,286,106,10);slate(x+11,126,78,8);
+  }
+  box(116,78,120,254,'#231e2a');
+  for(const x of [119,218])timber(x,69,15,262,'#714635');
+  for(const a of [0,1]){
+    const x=133+84*a,u=217-84*a;
+    stroke('#402534',11,x-5,206,u-5,314);
+    stroke('#996042',6,x-2,206,u-2,314);
+    rim(x-12,305,19,27,'#7d7370');
+    timber(154+38*a,194,7,137,'#ac7445');
+  }
+  for(let y=201;y<331;y+=14)timber(152,y,49,6,'#b17b4a');
+  for(let j=0;j<5;j++)timber(99,134+j*13,154,14,'#814830');
+  for(let x=104;x<=246;x+=28)timber(x,118,8,74);
+  timber(94,121,164,10,'#af7640');timber(95,192,162,12,'#50343a');
+  for(const x of [110,242]){lamp(x,166);lamp(x,230);}
+  for(const x of [137,209])timber(x,82,7,46);
+  slate(119,24,114,9);
+  for(const d of [-1,1]){
+    const x=176+d*57;
+    timber(x,3,5,32);poly('#943348',x,4,x+d*41,11,x+d*24,16,x+d*39,22,x,19);
+    stroke(gold,1,x,4,x+d*38,11);
+  }
+  // Steel wolf-head device on a blue swallowtail banner.
+  poly('#152035',148,124,204,124,204,200,176,217,148,200);
+  poly('#334f77',151,126,201,126,201,198,176,214,151,198);
+  stroke(gold,2,152,127,152,197,176,211,199,197,199,127);
+  for(const d of [-1,1]){
+    poly('#c3cacf',176,149,176+d*8,148,176+d*19,138,176+d*16,157,176+d*19,169,176+d*12,166,176,191);
+    poly('#737e99',176,149,176+d*8,154,176+d*15,147,176+d*5,166,176,182);
+    stroke(dark,3,175+d*12,157,175+d*4,162);
+  }
+  ellipse(176,182,4,3,dark);
 }
 function washout(){
   // Broken retaining stakes and pale scree mark the abrupt end of the old road.
@@ -392,10 +463,27 @@ function shelter(tile,fabric){
   const r=rng(712);
   if(tile==='den'){
     for(const [x,y] of [[0,12],[112,10],[26,-19],[78,-23],[54,-32]])at(x,y-36,()=>northRock(r(6)));
-    arch(96,-24,49,85,'#343143');arch(96,-16,44,76,'#111421');
-    ellipse(96,56,61,10,'#151626');
-    for(let j=0;j<42;j++)box(31+r(125),48+r(12),r(8)+2,2,j%2?'#846650':'#c2b59e');
-    for(const x of [58,120,135])stroke(ivory,3,x,52,x+11,43);
+    // Broken basalt ribs and roots around a low, irregular hollow.
+    ellipse(96,52,75,13,'#151626');
+    poly('#11121e',32,54,44,6,69,-17,110,-24,144,-4,157,48,119,59);
+    poly('#090e19',55,49,72,4,99,-1,131,18,141,52);
+    for(const d of [-1,1])at(96,0,()=>{
+      ink.scale(d,1);
+      for(const [x,y,w,h] of [[51,18,26,38],[44,-6,24,29],[29,-22,25,24],[4,-29,32,18]]){
+        poly('#26253a',x-5,y+7,x+12,y-8,x+w,y,x+w-5,y+h,x+3,y+h+3);
+        poly('#5c5866',x-3,y+7,x+13,y-7,x+w,y,x+w-12,y+12,x+4,y+h-4);
+        poly('#969287',x-3,y+7,x+13,y-7,x+w,y,x+14,y+2);
+        for(let i=0;i<14;i++)box(x+r(w),y+r(5)-3,4,2,i%2?'#45604b':'#79864a');
+      }
+      for(let j=0;j<6;j++){
+        const x=7+r(42);
+        stroke('#354c3e',2,x,-31,x+5,-18,x-1,-8+r(21));
+      }
+    });
+    for(let j=0;j<90;j++)box(31+r(125),49+r(14),r(8)+2,2,j%2?'#846650':'#c2b59e');
+    for(const x of [58,120,135]){
+      stroke(ivory,3,x,52,x+11,43);ellipse(x,52,3,3,'#d9cfaf');
+    }
     return;
   }
   box(1,1,tile==='tent'||tile==='barn'?192:128,124,'#241a2988');
@@ -437,4 +525,16 @@ function shelter(tile,fabric){
     for(let x=0;x<w;x+=6)box(x,y+3,2,6,barn?'#d4a758':'#92705f');
   }
   timber(-10,eave,w+20,8);
+}
+
+// Disjoint loops on wide ground. A player can always pass beside a sentry.
+const forestRoutes={
+  tracker:[[11,9],[10,9],[10,10],[11,10],[12,10],[13,10],[13,9],[12,9]],
+  sentry:[[16,12],[15,12],[14,12],[14,13],[15,13],[16,13],[17,13],[17,12]]
+};
+const forestSteps=new Map();
+function patrolPose(npc,s){
+  const w=forestSteps.get(npc.id);
+  if(!w||w.owner!==s||w.x!==npc.x||w.y!==npc.y||motionPreference.matches)return npc;
+  return {...npc,x:w.x+(w.u-w.x)*w.t,y:w.y+(w.v-w.y)*w.t,face:w.face,frame:Math.floor(w.t*8)};
 }

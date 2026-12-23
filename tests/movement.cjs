@@ -18,7 +18,7 @@ const {pathToFileURL}=require('node:url');
     await run("state=fresh();state.begun=true;area='town';showGame();open=false;cinematic=false;pos=[14,14];render()");
     const roster=await run(`(()=>{
       const actors=Object.keys(wardrobe),dirs=['upLeft','up','upRight','left','right','downLeft','down','downRight'];
-      const sheet=surface(8*84,20*126,()=>{
+      const sheet=surface(8*84,actors.length*126,()=>{
         actors.forEach((role,i)=>dirs.forEach((d,j)=>{
           box(84*j,126*i,84,126,(i+j)%2?'#37374b':'#2c2c3d');
           person((84*j+10)/4,(126*i+57)/4,null,d,0,false,role);
