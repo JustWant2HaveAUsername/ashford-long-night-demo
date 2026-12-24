@@ -157,7 +157,7 @@ function custody(s){
     cub:f.returned?'mother':f.fled||f.mentor?'handler':f.kept?'stoneVault':f.fought?'lost':'cellar',
     cellarKey:f.kept&&!f.fled&&!f.mentor?'hero':'ron',roomKey:'hero',
     report:'yard',cloak:f.mentor?'ron':'home_dyer',relic:'chiefTentRoom',
-    ledger:f.ledger?'hero':'burglar',purse:event('withdraw')==='stolen'?'burglar':'hero',
+    ledger:f.ledger?'hero':s.chase?.drop?'town':'burglar',purse:event('withdraw')==='stolen'?'burglar':'hero',
     mark:f.erased?'erased':event('mark')==='chalk'?'innUp':'absent'
   };
 }

@@ -29,7 +29,7 @@ const wardrobe={
   ferryman:['#395565','#b7aca0','#354758','#d29858',99],
   carver:  ['#645137','#5b3927','#69703c','#d19653',95]
 };
-function person(x,y,coat,face='down',step=0,hero=false,role){
+function person(x,y,coat,face='down',step=0,hero=false,role,armReach=0){
   if(!wardrobe[role])role='hero';
   const [cloth,hair,cape,accent,height]=wardrobe[role];
   const is=(...ids)=>ids.includes(role);
@@ -41,7 +41,7 @@ function person(x,y,coat,face='down',step=0,hero=false,role){
   const heavy=is('chief','sentry','mayor','barkeep','cobbler','guard'),skirt=is('medic','dyer','gardener','keeper','villager');
   const apron=is('medic','keeper','dyer','barkeep','patron','potter','cobbler');
   const military=is('guard','hunter','ron'),cloak=is('chief','tracker','hero','stranger','veteran','mayor','carver','refugee','witness','villager');
-  const reach=gesture?.role===role?gesture.amount:gesture?.reply===role?gesture.response:0;
+  const reach=gesture?.role===role?gesture.amount:gesture?.reply===role?gesture.response:armReach;
   const stride=[0,7,12,8,0,-7,-12,-8][step%8],rise=Math.abs(stride)>>2;
   const shadow=shade(cloth,-34),hi=shade(cloth,45),skin=is('sentry')?'#af6644':'#e9a270',flesh=is('sentry')?'#72362e':'#a45642';
   const width=(side?8:diagonal?9:11)+(heavy?2:0);

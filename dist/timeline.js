@@ -8,14 +8,14 @@ function clockText(minute){
 }
 const occurred=(s,id)=>s.clock?.events.find(e=>e.id===id)?.result;
 const markedDoor=s=>occurred(s,'mark')==='chalk'&&!s.flags.erased;
-const atLock=s=>s.phase===1&&occurred(s,'attempt')==='picking'&&!s.flags.ledger&&!occurred(s,'withdraw');
+const atLock=s=>s.phase===1&&occurred(s,'attempt')==='picking'&&!s.flags.ledger&&!s.flags.burglarFled&&!occurred(s,'withdraw');
 const timeQueue=[
   [18,25,'scoutLeaves'],
   [18,40,'farmHome'],
   [18,58,'toCounter'],
-  [19,0,'inquiry',(s,c)=>s.flags.raid||c.absent?'absent':'answered'],
+  [19,0,'inquiry',(s,c)=>s.flags.raid||s.flags.scoutGone||c.absent?'absent':'answered'],
   [19,13,'toMark'],
-  [19,15,'mark',(s,c)=>!c.absent&&occurred(s,'inquiry')==='answered'?'chalk':'cancelled'],
+  [19,15,'mark',(s,c)=>!c.absent&&!s.flags.scoutGone&&occurred(s,'inquiry')==='answered'?'chalk':'cancelled'],
   [19,40,'weaverHome'],
   [19,55,'scoutBack'],
   [20,10,'mayorHome'],
@@ -26,12 +26,13 @@ const timeQueue=[
   [21,30,'patientUp'],
   [22,45,'burglarLeaves'],
   [23,27,'toLock'],
-  [23,30,'attempt',(s,c)=>c.absent||s.flags.raid||s.flags.ledger||!markedDoor(s)?'cancelled':'picking'],
+  [23,30,'attempt',(s,c)=>c.absent||s.flags.burglarFled||s.flags.raid||s.flags.ledger||!markedDoor(s)?'cancelled':'picking'],
   // Same-minute events are resolved in declaration order. The pack's arrival
   // determines whether the burglar has time to get inside.
   [24,0,'pack',s=>s.flags.returned==='early'?'quiet':'atGate'],
   [24,0,'withdraw',(s,context)=>{
     if(s.flags.ledger)return 'caught';
+    if(s.flags.burglarFled)return 'scared';
     if(!atLock(s))return 'cancelled';
     if(occurred(s,'pack')==='atGate')return 'fled';
     return context.guarding?'scared':'stolen';

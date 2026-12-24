@@ -44,6 +44,8 @@ async function npcErrand(id,request){
   }
 }
 window.ashfordNPC=Object.freeze({
+  converse:street.converse,
+  perceive:street.perceive,
   list(room=area){
     if(!Object.hasOwn(scenes,room))return [];
     return activeObjects(room,state).filter(o=>o.type==='npc').map(({id,name,x,y})=>({id,name,x,y}));
@@ -88,8 +90,8 @@ function tickNPCs(){
   if(dt<=0||!npcReady())return;
   const p=npcPlayer();
   if(now>=nextPatrol){assignPatrol(p);nextPatrol=now+350;}
-  if(!state.travel)return;
-  if(travel.tick(state,dt,p)){
+  const changed=street.tick(dt);
+  if((state.travel&&travel.tick(state,dt,p))||changed){
     previousField=null;
     if(!currentStep)drawField();
   }

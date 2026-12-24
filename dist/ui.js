@@ -213,6 +213,7 @@ function enter(o){
 async function interact(o=adjacent()){
   if(!o||open||onTitle||cinematic||state.phase===4||o.show&&!o.show(state)||o.hide&&o.hide(state))return;
   stopInput();
+  if(street.interact(o))return;
   const closestX=Math.min(o.x+(o.w||1)-1,Math.max(o.x,pos[0]));
   const closestY=Math.min(o.y+(o.h||1)-1,Math.max(o.y,pos[1]));
   face=heading(closestX-pos[0],closestY-pos[1])??face;
@@ -272,17 +273,17 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
   const previous=state.phase,version=sceneVersion;
   sound.fx(id==='return'?'cub':id==='night'?'door':'touch');
   if(!objectActions(state,o).some(a=>a.id===id))return;
-  if(id==='ledger')await runCutscene(strangerEscapes);
+  if(id==='ledger')return;
   if(id==='alarm')await runCutscene(attackOnTown);
   if(id==='evacuate')await runCutscene(rescueOpening);
   if(id==='fight')await runCutscene(eliteDuel);
   if(version!==sceneVersion)return;
+  if(id==='night')street.finishWait();
   const before=state;
   const slept=id==='night'?advanceJourney(before,breakIn,{room:area,tiles:[pos]},true).next:null;
   state=act({...state,place:o.place},id,slept);
   if(slept)state=keepPlayerTile(state,area,pos);
   reconcileTravel(before,state,id);
-  if(id==='ledger'){area='town';pos=[8,14];face='up';}
   const result=actionLine(o,id,state);
   if(state.notes.length>before.notes.length){
     const note=state.notes[state.notes.length-1];
@@ -353,6 +354,7 @@ async function takeStep(dir){
   if(version!==sceneVersion)return false;
   if(step.blocked){render();return false;}
   pos=step.to;
+  if(typeof street!=='undefined')street.footstep();
   const crossing=gateCrossing(area,pos,step.dir,state);
   if(crossing){
     const [room,[x,y]]=crossing;
@@ -677,23 +679,13 @@ for(const elem of waitSky.querySelectorAll('[id]'))elem.id='wait-'+elem.id;
 for(const tree of waitSky.querySelectorAll('use'))tree.setAttribute('href','#wait-fir');
 waitSky.querySelector('[fill="url(#twilight)"]').setAttribute('fill','url(#wait-twilight)');
 $('waitBox').querySelector('.waitSky').append(waitSky);
-// Observe only local events. Sleeping uses the same queue without an observer.
-// Fast-forward stops on a witnessed encounter so the player can respond.
-function encounterAt(event){
-  const [x,y]=pos;
-  if(event.id==='inquiry'&&area==='inn'&&Math.hypot(x-17,y-9)<=8)
-    return {play:strangerAtInn,lines:'scout',flag:'inquiry',note:'灰兜帽在柜台打听我的住处'};
-  if(area==='innUp'&&x>=17&&y>=10&&Math.hypot(x-21,y-11)<=5){
-    if(event.id==='mark')return {play:strangerMarks,lines:'mark',flag:'scout',note:'自己的房门下有个粉笔三角'};
-    if(event.id==='attempt')return {play:burglarArrives};
-  }
-}
+// Waiting stops at a nearby incident. The player keeps control throughout.
 async function passTime(until,waiting=false){
-  const before=state,version=sceneVersion;
-  const {next,seen}=advanceJourney(before,until,{room:area,tiles:[pos]},waiting,encounterAt);
+  if(waiting)street.finishWait();
+  const before=state;
+  const {next,seen}=advanceJourney(before,until,{room:area,tiles:[pos]},waiting,street.nearby);
   if(next===before)return;
   if(!waiting&&next.clock.events.length===before.clock.events.length){
-    // Preserve ongoing forest steps and avoid writing a full cloud save per tick.
     state.clock=next.clock;
     displayHour();
     if(!moving&&state.clock.minute%10===0)saveJourney();
@@ -701,20 +693,8 @@ async function passTime(until,waiting=false){
   }
   state=keepPlayerTile(next,area,pos);
   if(waiting&&!motionPreference.matches)canvas.animate([{opacity:.1},{opacity:1}],{duration:330});
-  if(seen?.note){
-    const {flag,note,lines}=seen;
-    state=lore.commit({...state,flags:{...state.flags,[flag]:true}},flag);
-    state.notes=[...new Set([...state.notes,note])];
-    const dialogue=encounterLines[lines].map(([role,text,other])=>({name:cast[role].name,role,text,other}));
-    state.memories={...state.memories,[note]:{title:actionTitles[flag],lines:dialogue}};
-  }
+  if(seen)street.begin(seen);
   sound.sync(state.phase);
   if(occurred(state,'pack')==='atGate'&&!occurred(before,'pack'))sound.fx('growl');
   render();
-  if(!seen)return;
-  saveJourney();
-  await runCutscene(seen.play);
-  if(version!==sceneVersion||!seen.note)return;
-  const memory=state.memories[seen.note];
-  recordMemory(seen.note,memory.title,memory.lines);
 }

@@ -159,7 +159,7 @@ function positionCamera(room,point,shot){
   const overlay=$('glints');
   overlay.style.width=canvas.style.width;overlay.style.height=canvas.style.height;
   overlay.style.transform=canvas.style.transform;
-  lastCamera={room,point,shot};
+  lastCamera={room,point,shot,tx,ty,tile:tile*zoom,left:tx+view.x*zoom,top:ty+view.y*zoom};
 }
 function fitCredits(){
   $('glints').hidden=true;

@@ -139,7 +139,8 @@ const travel=(()=>{
     delete a.blocked;
     plans.set(a,route);
     a.face=heading(dx,dy);
-    a.step={x,y,t:0,duration:(a.job.kind==='patrol'?510:158)*Math.hypot(dx,dy)};
+    const pace=a.job.kind==='patrol'?510:id==='burglar'&&s.chase?205:158;
+    a.step={x,y,t:0,duration:pace*Math.hypot(dx,dy)};
     if(exit){
       a.step.exit=exit;
       // Both piers are visible on one map. Stay aboard until the other
@@ -157,7 +158,7 @@ const travel=(()=>{
       return;
     }
     if(!a.step){
-      if(!a.job||a.paused)return;
+      if(!a.job||a.paused||a.listening)return;
       if(a.retry>0&&(a.retry-=dt)>0)return;
       startStep(s,id,a,p);
     }
@@ -277,7 +278,7 @@ function advanceJourney(s,until,p,waiting,observe=()=>null){
     }
     next=advanceTime(next,at,{...context,absent});
     const event=next.clock.events.find(e=>e.id===id);
-    if(['answered','chalk','picking'].includes(event.result))seen=observe(event);
+    if(['answered','chalk','picking'].includes(event.result))seen=observe(event,next);
     function schedule(who,room,goals){
       const a=travel.locate(before,who);
       if(!a)return;
@@ -290,6 +291,13 @@ function advanceJourney(s,until,p,waiting,observe=()=>null){
       travel.task(next,who,{kind:'schedule',token:id,priority:10,room,goals:available.length?[available[0]]:goals});
     }
     for(const stop of shifts[id]??[])schedule(stop.id,stop.room,[[stop.x,stop.y]]);
+    // A live exchange commits only after the speakers finish. Until then
+    // no one can question the keeper or inspect a mark that doesn't exist.
+    if(seen&&(id==='inquiry'||id==='mark')){
+      event.result='pending';break;
+    }
+    if(next.flags.scoutGone&&['toCounter','inquiry','toMark','mark'].includes(id))continue;
+    if(next.flags.burglarFled&&['toLock','attempt','withdraw'].includes(id))continue;
     if(id==='toMark'&&occurred(next,'inquiry')!=='answered')continue;
     if(id==='toLock'&&!markedDoor(next))schedule(...watchPosts.withdraw);
     else if(id==='inquiry'&&event.result!=='answered')schedule(...watchPosts.mark);
@@ -310,7 +318,7 @@ function leaveShot(s,id,origin,room,x,y,u,v,to,goals){
 }
 function reconcileTravel(before,s,id){
   if(before.phase!==s.phase&&s.phase>=2)delete s.travel;
-  if(id==='ledger')leaveShot(s,'burglar','camp','north',16,37,16,38,'camp',[[14,10]]);
+  if(before.phase!==s.phase&&s.phase>=2){delete s.street;delete s.chase;delete s.suspicion;}
   if(id==='raid'&&s.travel)for(const who of Object.keys(courtMembers))delete s.travel[who];
   if(id==='flee'||id==='depose'){
     const who=id==='flee'?'ron':'mayor',a=travel.locate(before,who);
@@ -324,6 +332,10 @@ function reconcileTravel(before,s,id){
 // only missing travellers, never replay story rewards, actions or encounters.
 function restoreTravellers(s,room,pos){
   if(s.phase>=2||!Array.isArray(pos))return;
+  if(atLock(s)&&!s.travel?.burglar){
+    const actor=travel.locate(s,'burglar');
+    if(actor)(s.travel??={}).burglar=actor;
+  }
   const missing=['ron','stranger','burglar'].filter(id=>!travel.locate(s,id)&&
     (id==='ron'?!s.flags.fled:!s.flags.raid&&!(id==='burglar'&&s.flags.ledger)));
   if(!missing.length)return;

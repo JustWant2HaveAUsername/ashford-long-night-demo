@@ -84,6 +84,7 @@ function drawLayer(o,room){
   const actor=o.type==='npc',role=o.role??o.id;
   const paint=()=>actor?person(0,0,o.coat,o.face,o.frame,role==='hero',role):drawProp(o,room);
   if(actor&&gesture){at(x,y,paint);return;}
+  if(o.reach){at(x,y,()=>person(0,0,o.coat,o.face,0,false,role,o.reach));return;}
   const key=actor?[role,o.face||'down',o.frame||0].join(':'):[room,o.type,o.x,o.y].join(':');
   if(!sprites.has(key)){
     const w=(o.w||1)*64,h=(o.h||1)*64;
@@ -106,6 +107,11 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const view=viewFor(room),unit=view.scale/4,tile=64*unit;
   let actors=activeObjects(room,state).filter(o=>!shot?.hide?.includes(o.id));
   if(state.travel&&!motionPreference.matches)actors=actors.map(o=>travel.pose(o,state));
+  if(!shot&&!motionPreference.matches&&room==='innUp'&&(state.street?.kind==='mark'||atLock(state))){
+    const role=atLock(state)?'burglar':'stranger';
+    const arm=state.street?.elapsed??gameNow();
+    actors=actors.map(o=>o.id===role&&!state.suspicion?{...o,reach:.68+.3*Math.sin(arm/96)}:o);
+  }
   markObjects(room,actors,target,view,shot);
   const previous=previousField;
   const defense=room==='town'||valley?Number(!!state.flags.gateClosed)+2*Number(!!state.flags.barricadesDeployed):0;

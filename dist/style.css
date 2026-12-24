@@ -320,3 +320,15 @@ dialog::backdrop{background:#060912ac}
   #waitRange{height:25px}
 }
 #waitBox :is(input,select):focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+/* Diegetic speech: the glyphs alone carry the speaker colour. */
+#speech{
+  position:absolute;left:0;top:0;z-index:2;width:max-content;pointer-events:none;
+  font:700 clamp(15px,1.35vw,20px)/1.55 var(--serif);letter-spacing:.035em;
+  overflow-wrap:anywhere;text-wrap:balance;
+  color:hsl(var(--voice) 100% 90%);--glow:hsl(var(--voice) 100% 64%);
+  text-shadow:-1px -1px #110e19,1px -1px #110e19,-1px 1px #110e19,1px 1px #110e19,
+    0 2px 2px #100b17,0 0 3px var(--glow),0 0 6px var(--glow),0 0 11px var(--glow);
+}
+.screen:has(.scene-dialog:not([hidden])) #speech{visibility:hidden}
+main:has(#speech.crowded:not([hidden])) #mainQuest{visibility:hidden}

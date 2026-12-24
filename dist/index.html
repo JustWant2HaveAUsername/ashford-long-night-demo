@@ -36,6 +36,7 @@
 <script defer src="./audio.js"></script>
 <script defer src="./journal.js"></script>
 <script defer src="./ui.js"></script>
+<script defer src="./street.js"></script>
 <script defer src="./npc-control.js"></script>
 <!-- online-only -->
 <script defer src="./supabase.js"></script>
@@ -59,6 +60,7 @@
   <div id="notice" role="status" aria-live="polite" hidden><span>新见闻</span><strong id="noticeTitle"></strong></div>
   <section class="screen">
       <canvas width="3520" height="1408" id="world" aria-label="灰渡镇像素地图" tabindex="0"></canvas>
+      <aside id="speech" role="status" aria-live="polite" hidden></aside>
       <div id="glints" aria-hidden="true" hidden></div>
       <div id="sceneDialog" class="scene-dialog" role="region" aria-labelledby="title" hidden>
         <div id="portraits" aria-hidden="true" hidden>

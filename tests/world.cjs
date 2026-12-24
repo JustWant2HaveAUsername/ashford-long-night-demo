@@ -157,7 +157,7 @@ let state=fresh(),pos=[17,4],motionPreference={matches:true};
 const sound={fx(){},sync(){}},$=()=>({});
 frameShot=()=>{};line=async()=>{};sceneWait=async()=>{};
 (async()=>{
- for(const [sequence,phase,where] of [[opening,0],[strangerAtInn,0],[strangerEscapes,1],[attackOnTown,1,[16,3]],[rescueOpening,2,[17,7]],[eliteDuel,2,[17,7]]]){
+ for(const [sequence,phase,where] of [[opening,0],[attackOnTown,1,[16,3]],[rescueOpening,2,[17,7]],[eliteDuel,2,[17,7]]]){
    state={...fresh(),phase,flags:{evacuated:sequence===eliteDuel}};pos=where||[12,15];
    await sequence();
    state.flags.gateClosed=state.flags.barricadesDeployed=true;

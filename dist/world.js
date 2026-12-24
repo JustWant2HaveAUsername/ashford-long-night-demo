@@ -114,6 +114,10 @@ function postedObjects(area,s){
 // Dialogue is tied to the actual post. Crossing a street never unlocks a room action.
 function activeObjects(area,s){
   const posted=postedObjects(area,s);
+  if(area==='town'&&s.chase?.drop&&!s.flags.ledger){
+    const [x,y]=s.chase.drop;
+    posted.unshift(object('lostLedger',x,y,'book','拾起掉落的布包',{loose:true}));
+  }
   if(!s.travel)return posted;
   const objects=posted.filter(o=>o.type!=='npc'||!s.travel[o.id]);
   for(const [id,a] of Object.entries(s.travel)){
@@ -122,6 +126,7 @@ function activeObjects(area,s){
     const sprite=post??scenes[a.origin]?.find(o=>o.id===id&&o.type==='npc');
     if(!sprite)continue;
     const transit=post?{}:{show:null,hide:null,acts:[],greeting:'抱歉，我还得赶路。'};
+    if(id==='burglar'&&s.chase&&!s.chase.drop&&!s.flags.ledger)transit.name='拦下金发青年';
     objects.push({...sprite,...transit,x:a.x,y:a.y,face:a.face??sprite.face});
   }
   return objects;
@@ -151,7 +156,7 @@ function tileBlocked(area,x,y,s,hidden=[],objects=activeObjects(area,s)){
     const [a,b,w,h]=bounds[area];
     if(!inside({x:a,y:b,w,h})||fixtures[area].some(o=>inside(o)&&(!o.show||o.show(s))))return true;
   }
-  return objects.some(o=>!hidden.includes(o.id)&&o.type!=='tracks'&&inside(o));
+  return objects.some(o=>!hidden.includes(o.id)&&!o.loose&&o.type!=='tracks'&&inside(o));
 }
 // Coordinates are in world tiles. A diagonal needs both side squares clear,
 // including any reserved position (the player during an NPC walk).
