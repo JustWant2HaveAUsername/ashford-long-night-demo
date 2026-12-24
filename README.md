@@ -64,7 +64,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接**　第三阶段已实现跨地图行动与人物志布局修复。13 组本地回归覆盖 31 张地图、361 个时钟检查点和 19 种日程状态。已检查过门、渡船、争抢落脚点、封门错过预约、插队与撤销、旧档迁移和对话。模拟云端验证跨设备恢复暂停的半步和任务。人物志测试使用桌面 Chrome 和模拟触屏，检查 320 × 568 至 1920 × 1080 的五种尺寸及长名单，未在实体手机上测试。两个单文件版均已重建。发布结果在正式域名核验后补记。
+**当前交接**　第三阶段已实现跨地图行动与人物志布局修复。13 组本地回归覆盖 31 张地图、361 个时钟检查点和 19 种日程状态。已检查过门、渡船、争抢落脚点、封门错过预约、插队与撤销、旧档迁移和对话。模拟云端验证跨设备恢复暂停的半步和任务。人物志测试使用桌面 Chrome 和模拟触屏，检查 320 × 568 至 1920 × 1080 的五种尺寸及长名单，未在实体手机上测试。两个单文件版均已重建并通过交互抽测。[游戏提交 7f14e83](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/7f14e83) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 da5b2dba](https://da5b2dba.ashford-long-night-demo.pages.dev/)）。从正式域名读取首页及全部资源，共 38 个文件，与本地 dist 逐字节比对一致。后续交接文档提交不改变游戏版本。
 
 **上一版发布记录**　第二阶段的 11 项本地回归通过，覆盖 31 张地图、361 个时钟检查点、人物认知隔离、两案取证、关系修复、物品归属、目标时间选择、移动和触控。云存档使用隔离模拟服务，已验证跨设备保留关系。两个单文件版均已重建并通过交互测试。[游戏提交 a5be6e2](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/a5be6e2) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 b0c79594](https://b0c79594.ashford-long-night-demo.pages.dev/)）。从正式域名直接下载全部 37 个文件，与本地版本逐字节比对，一致。后续单独的交接文档提交不改变游戏版本。
 
