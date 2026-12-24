@@ -66,7 +66,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接**　第五阶段为罗恩加入自由输入、动作提案、审核和本地回退。Supabase 已应用 `20261224091010_ron_budget.sql` 并部署 `ron` 第 1 版，JWT 校验开启。函数预检 200，未登录 POST 401。已用回滚事务验证权限、冷却和过期读取。17 组本地测试通过，浏览器模拟模型响应，检查桌面和触屏布局、账号隔离、轮次上限、取消、走位、回放和原剧情入口。两个单文件版已重建并抽测。尚未用真实密钥调用付费模型，也未使用实体手机。正式站静态资源待发布核验。
+**当前交接**　第五阶段为罗恩加入自由输入、动作提案、审核和本地回退。Supabase 已应用 `20261224091010_ron_budget.sql` 并部署 `ron` 第 1 版，JWT 校验开启。函数预检 200，未登录 POST 401。已用回滚事务验证权限、冷却和过期读取。17 组本地测试通过，浏览器模拟模型响应，检查桌面和触屏布局、账号隔离、轮次上限、取消、走位、回放和原剧情入口。两个单文件版已重建并抽测。尚未用真实密钥调用付费模型，也未使用实体手机。[游戏提交 427ddbc](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/427ddbc) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 50df9703](https://50df9703.ashford-long-night-demo.pages.dev/)）。前两次检查时仍有部分旧资源，第三次从正式域名下载首页及全部资源，46 个文件与本地 dist 逐字节一致。后续交接文档提交不改变游戏版本。下一步由项目所有者配置服务端密钥，登录正式站验证真实回复。
 
 **第四阶段发布记录**　第四阶段已完成首版游戏事件记录、可重放世界快照与无画面模拟。15 组本地回归通过，覆盖 31 张地图、模拟云存档、主线从警钟到离镇的结算、现场对白与追逐。将隔离 Chrome 的实玩记录交给 Node，逐项核对事件与最终快照。两个单文件版已重建并抽测，导出格式一致。未在实体手机上测试。[游戏提交 0891fe1](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/0891fe1) 已推送并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 3600d825](https://3600d825.ashford-long-night-demo.pages.dev/)）。首次核对时 `journal.js` 未匹配，重新下载正式域名下的首页及全部资源后，44 个文件与本地 dist 逐字节一致。后续交接文档提交不改变游戏版本。
 
