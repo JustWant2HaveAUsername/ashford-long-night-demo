@@ -252,7 +252,7 @@ $('closeAccount').onclick=()=>dialog.close();
       const current=()=>player===p&&sessionUser?.id===p.id&&!p.dirty&&!p.busy&&!p.choice&&p.revision&&!signal.aborted;
       if(!current())return {error:'stale'};
       const revision=p.revision;
-      const {data,error}=await client.functions.invoke('ron',{body:{question,history,revision},signal});
+      const {data,error}=await client.functions.invoke('ron',{body:{provider:'deepseek',question,history,revision},signal});
       if(!current()||revision!==p.revision)return {error:'stale'};
       if(error)return await error.context?.json?.().catch(()=>null)??{error:'unavailable'};
       return data;

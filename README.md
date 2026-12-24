@@ -23,7 +23,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ## 操作
 
 - 方向键或 WASD 移动。同时按住横向和纵向键可以斜走，例如 W + D 向右上方走。按 E 与附近的人或物件交互。
-- 与罗恩交谈时能直接打字，按回车或点「开口」。对话框下方显示「在线 · 已复核」或「本地回应」。正式网页版登录并启用服务后，发送时会把本句、当前对话最近三轮在线问答及筛选后的角色资料交给 OpenAI 处理，请勿输入个人信息。游客和单文件版使用本地回应。原有剧情选择仍可直接使用。
+- 与罗恩交谈时能直接打字，按回车或点「开口」。对话框下方显示「在线 · 已复核」或「本地回应」。正式网页版登录并启用服务后，发送时会把本句、当前对话最近三轮在线问答及筛选后的角色资料交给 DeepSeek 处理，请勿输入个人信息。游客和单文件版使用本地回应。原有剧情选择仍可直接使用。
 - 自由探索时，左上角显示游戏时间。按 T 或点时间，直接选定今晚要等到的时、分，也可以拖动时间条。按 E 确认，Esc 取消。可选范围是下一分钟到午夜 00:00，遇到现场事件会提前停下。也可以直接去床边休息。暂停、见闻簿、对话、过场和后台期间不走时。
 - 可调查的物件和出入口有金白色星光，每 1.8 秒闪烁一次。开启系统的减少动态效果后，星光保持常亮。
 - 手机可直接按方向盘四角斜走，也可以同时按住两个方向键。按住滑动可换向，松手停止。支持横屏和竖屏。
@@ -66,7 +66,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接**　第五阶段为罗恩加入自由输入、动作提案、审核和本地回退。Supabase 已应用 `20261224091010_ron_budget.sql` 并部署 `ron` 第 1 版，JWT 校验开启。函数预检 200，未登录 POST 401。已用回滚事务验证权限、冷却和过期读取。17 组本地测试通过，浏览器模拟模型响应，检查桌面和触屏布局、账号隔离、轮次上限、取消、走位、回放和原剧情入口。两个单文件版已重建并抽测。尚未用真实密钥调用付费模型，也未使用实体手机。[游戏提交 427ddbc](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/427ddbc) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 50df9703](https://50df9703.ashford-long-night-demo.pages.dev/)）。前两次检查时仍有部分旧资源，第三次从正式域名下载首页及全部资源，46 个文件与本地 dist 逐字节一致。后续交接文档提交不改变游戏版本。下一步由项目所有者配置服务端密钥，登录正式站验证真实回复。
+**当前交接**　罗恩试点改用 DeepSeek 官方接口，模型和密钥名固定配对。Supabase 函数第 6 版保持 JWT 验证。请求声明与页面提示一致的服务商，旧页面需要刷新。区分模型认证、余额、限流、超时等失败原因。审核日志只新增通过与拒绝阶段、轮次和错误类别，不写入台词、令牌或上游返回正文。已通过本地模拟验证，正式站实测待核对。
+
+**第五阶段首版记录**　第五阶段为罗恩加入自由输入、动作提案、审核和本地回退。Supabase 已应用 `20261224091010_ron_budget.sql` 并部署 `ron` 第 1 版，JWT 校验开启。函数预检 200，未登录 POST 401。已用回滚事务验证权限、冷却和过期读取。17 组本地测试通过，浏览器模拟模型响应，检查桌面和触屏布局、账号隔离、轮次上限、取消、走位、回放和原剧情入口。两个单文件版已重建并抽测。尚未用真实密钥调用付费模型，也未使用实体手机。[游戏提交 427ddbc](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/427ddbc) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 50df9703](https://50df9703.ashford-long-night-demo.pages.dev/)）。前两次检查时仍有部分旧资源，第三次从正式域名下载首页及全部资源，46 个文件与本地 dist 逐字节一致。后续交接文档提交不改变游戏版本。后续模型配置见下文。
 
 **第四阶段发布记录**　第四阶段已完成首版游戏事件记录、可重放世界快照与无画面模拟。15 组本地回归通过，覆盖 31 张地图、模拟云存档、主线从警钟到离镇的结算、现场对白与追逐。将隔离 Chrome 的实玩记录交给 Node，逐项核对事件与最终快照。两个单文件版已重建并抽测，导出格式一致。未在实体手机上测试。[游戏提交 0891fe1](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/0891fe1) 已推送并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 3600d825](https://3600d825.ashford-long-night-demo.pages.dev/)）。首次核对时 `journal.js` 未匹配，重新下载正式域名下的首页及全部资源后，44 个文件与本地 dist 逐字节一致。后续交接文档提交不改变游戏版本。
 
@@ -191,10 +193,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 第五阶段 · 配置与验证罗恩
 
-1. 在 [OpenAI 平台](https://platform.openai.com/api-keys) 为游戏单独创建具有模型调用权限且有可用额度的 API 密钥。在 ashford 项目的 [Edge Function Secrets](https://supabase.com/dashboard/project/nwzmwrgedjufehtdirte/functions/secrets) 保存为 `RON_OPENAI_KEY`。密钥仅放在服务端，不要粘贴到网页、仓库、回放或聊天。移除该密钥可停止后续模型调用。参考 [Supabase 环境变量](https://supabase.com/docs/guides/functions/secrets)。
+1. 在 [DeepSeek 平台](https://platform.deepseek.com/api_keys) 为游戏单独创建具有模型调用权限且有可用额度的 API 密钥。在 ashford 项目的 [Edge Function Secrets](https://supabase.com/dashboard/project/nwzmwrgedjufehtdirte/functions/secrets) 保存为 `RON_DEEPSEEK_KEY`，服务不读取其他模型的密钥。密钥仅放在服务端，不要粘贴到网页、仓库、回放或聊天。移除该密钥可停止后续模型调用。参考 [Supabase 环境变量](https://supabase.com/docs/guides/functions/secrets)。
 2. 在正式站用已验证邮箱登录，等待云存档同步，再与罗恩交谈。先问一句日常问题，看到「在线 · 已复核」才能确认真实调用成功。未配置、未登录、存档冲突、超时、额度不足或两轮审核都失败时使用本地台词。若线上服务未启用，检查密钥名称、模型访问权限、API 可用额度及 Edge Function 状态。不要记录请求正文或令牌。
 3. `supabase/functions/ron/index.ts` 是入口，`handler.mjs` 负责身份、上下文、生成与审核。只允许正式站来源跨域，使用 JWT 和 Auth 用户核验，排除匿名与未验证邮箱。数据库 `ashford_ron_context` 在玩家自己的行权限下按版本投影存档，后台重新判断罗恩的位置、关系和事实范围。客户端存档仍能被本人修改，不能用作防作弊证明。额度函数 `ashford_ron_turn` 只授予服务端角色。变更函数时部署这两个文件并保留 JWT 检查，Pages 继续只发布 `dist/`。
-4. 试点暂用 [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) 的 `gpt-5.4-mini-2026-03-17`，Chat Completions，`store:false`。每次生成和复核分别请求，采用[结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs)。先检查台词、知识边界、格式和动作白名单，再用同模型的独立请求核对人设、根据与越权。失败至多重写一次。正常 2 次、最多 4 次模型请求，每次最多 220 个输出 token。函数内部请求合计限 15 秒，客户端等待上限 18.5 秒。浏览器中止等待不能保证服务端已经停止计费。
+4. 使用 [DeepSeek 官方接口](https://api-docs.deepseek.com/) 的 `deepseek-flash`，关闭思考模式。生成和复核分别请求，采用 [JSON 输出](https://api-docs.deepseek.com/guides/json_mode)，服务端严格校验两个响应的字段、类型和动作范围。先检查台词、知识边界、格式和动作白名单，再用同模型的独立请求核对人设、根据与越权。失败至多重写一次。正常 2 次、最多 4 次模型请求，每次最多 220 个输出 token。函数内部请求合计限 15 秒，客户端等待上限 18.5 秒。浏览器中止等待不能保证服务端已经停止计费。
 5. 每个账号一天最多 24 轮、全站一天 200 轮，UTC 换日，同账号间隔至少 4 秒。模型请求前原子扣一次，失败不退回，轮数限制不等于金额上限。额度表仅存账号或总计标识、日期、计数和上次时间。玩家输入每句最多 160 个 UTF-16 单元，只在当前交谈保留最近三轮在线问答，结束即清空。游戏不把玩家问题单独写进云存档和回放，导出的角色回复可能引用玩家原话。
 6. `dist/ron-ui.js` 管理交谈及本地回应，`cloud.js` 等待玩家存档同步后调用函数。离开、暂停、后台、切换账号、读档和重开要丢弃旧请求。`dist/ron.js` 只接受本房间的指定目的地，核对时间、相邻关系、任务、碰撞和实际路径。交谈结束后复查，使用优先级 4 的普通移动，低于日程的 10。忙碌、临近换岗、过期或堵路时原地停留。无按帧请求或全镇自主调用。第四阶段记录 `ronReply` 和 `ronMove`，复算不请求模型。
 

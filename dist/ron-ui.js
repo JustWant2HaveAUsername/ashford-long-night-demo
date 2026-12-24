@@ -12,7 +12,7 @@ const ronChat=(()=>{
     stop();
     chat={session:liveSession,dialog:liveSession.w.dialog,area,minute:state.clock.minute,history:[],pending:null};
     form.hidden=false;
-    status.textContent=cloud?.ready()?'发送后由 OpenAI 处理本句和最近三轮对话，请勿输入个人信息。':'本地回应 · 登录网页版可使用在线对话';
+    status.textContent=cloud?.ready()?'DeepSeek 将处理本句、最近三轮在线对话和角色资料，请勿输入个人信息。':'本地回应 · 登录网页版可使用在线对话';
   }
   function fallback(q){
     const known=lore.knows(state,'ron','murder');
@@ -30,7 +30,9 @@ const ronChat=(()=>{
     return {text,move,version:'ron-1',model:'local',attempt:0};
   }
   const messages={limit:'请稍后再试，今日额度可能已用完',login:'在线对话需在正式网页版登录',unconfigured:'在线服务尚未开启',
-    stale:'请等待存档同步',review:'本轮未通过复核',offline:'离线',unavailable:'暂时无法连线'};
+    authentication:'模型服务密钥验证失败',permission:'模型服务权限不足',balance:'模型服务余额不足',
+    model:'模型暂不可用',format:'模型请求格式有误',busy:'模型服务繁忙',timeout:'模型响应超时',
+    refresh:'请刷新网页后再试',storage:'存档服务暂不可用',stale:'请等待存档同步',review:'本轮未通过复核',offline:'离线',unavailable:'暂时无法连线'};
   function valid(c){
     return chat===c&&c.area===area&&c.minute===state.clock.minute&&liveSession===c.session&&liveSession.w.dialog===c.dialog&&open&&!onTitle&&!cinematic;
   }

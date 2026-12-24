@@ -116,7 +116,8 @@ const mock=async route=>{
    if(r.method()==='OPTIONS')return route.fulfill({status:200,json:{},headers});
    assert.equal(r.headers().authorization,'Bearer '+token);
    const data=r.postDataJSON();
-   assert.deepEqual(Object.keys(data).sort(),['history','question','revision']);
+   assert.deepEqual(Object.keys(data).sort(),['history','provider','question','revision']);
+   assert.equal(data.provider,'deepseek');
    assert.equal(data.revision,db.get(uid).revision);talks.push(data);
    if(mode==='delay')await new Promise(res=>{release=res;});
    if(mode==='limit')return route.fulfill({status:429,headers,json:{error:'limit'}});
