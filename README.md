@@ -65,7 +65,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接**　第三阶段后续优化已实现现场对白、视听感知与可操作追逐，第四阶段尚未启动。14 组本地回归通过，含模拟云存档、31 张地图、现场听闻与存读档、隔墙和背后脚步、撤开恢复、中断标记、逐格跨楼层跟踪至拾取证物。Chrome 实测 1280 × 800、844 × 390、390 × 844 和 320 × 568 的台词布局，未使用实体手机。两个单文件版均已重建。正式站核验后补记。
+**当前交接**　第三阶段后续优化已实现现场对白、视听感知与可操作追逐，第四阶段尚未启动。14 组本地回归通过，含模拟云存档、31 张地图、现场听闻与存读档、隔墙和背后脚步、撤开恢复、中断标记、逐格跨楼层跟踪至拾取证物。Chrome 实测 1280 × 800、844 × 390、390 × 844 和 320 × 568 的台词布局，未使用实体手机。两个单文件版均已重建。[游戏提交 ff65001](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/ff65001) 已发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 2a9f7c67](https://2a9f7c67.ashford-long-night-demo.pages.dev/)）。从正式域名读取首页与全部资源，共 39 个文件，与本地 dist 逐字节比对一致。
 
 **第三阶段发布记录**　第三阶段已实现跨地图行动与人物志布局修复。13 组本地回归覆盖 31 张地图、361 个时钟检查点和 19 种日程状态。已检查过门、渡船、争抢落脚点、封门错过预约、插队与撤销、旧档迁移和对话。模拟云端验证跨设备恢复暂停的半步和任务。人物志测试使用桌面 Chrome 和模拟触屏，检查 320 × 568 至 1920 × 1080 的五种尺寸及长名单，未在实体手机上测试。两个单文件版均已重建并通过交互抽测。[游戏提交 7f14e83](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/7f14e83) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 da5b2dba](https://da5b2dba.ashford-long-night-demo.pages.dev/)）。从正式域名读取首页及全部资源，共 38 个文件，与本地 dist 逐字节比对一致。后续交接文档提交不改变游戏版本。
 
