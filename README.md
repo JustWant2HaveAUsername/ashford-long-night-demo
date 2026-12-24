@@ -65,7 +65,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接**　第四阶段已完成首版游戏事件记录、可重放世界快照与无画面模拟。15 组本地回归通过，覆盖 31 张地图、模拟云存档、主线从警钟到离镇的结算、现场对白与追逐。将隔离 Chrome 的实玩记录交给 Node，逐项核对事件与最终快照。两个单文件版已重建并抽测，导出格式一致。未在实体手机上测试。正式站发布结果待本次上传后核对。
+**当前交接**　第四阶段已完成首版游戏事件记录、可重放世界快照与无画面模拟。15 组本地回归通过，覆盖 31 张地图、模拟云存档、主线从警钟到离镇的结算、现场对白与追逐。将隔离 Chrome 的实玩记录交给 Node，逐项核对事件与最终快照。两个单文件版已重建并抽测，导出格式一致。未在实体手机上测试。[游戏提交 0891fe1](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/0891fe1) 已推送并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 3600d825](https://3600d825.ashford-long-night-demo.pages.dev/)）。首次核对时 `journal.js` 未匹配，重新下载正式域名下的首页及全部资源后，44 个文件与本地 dist 逐字节一致。后续交接文档提交不改变游戏版本。
 
 **第三阶段后续优化**　已实现现场对白、视听感知与可操作追逐。14 组本地回归通过，含模拟云存档、31 张地图、现场听闻与存读档、隔墙和背后脚步、撤开恢复、中断标记、逐格跨楼层跟踪至拾取证物。Chrome 实测 1280 × 800、844 × 390、390 × 844 和 320 × 568 的台词布局，未使用实体手机。两个单文件版均已重建。[游戏提交 ff65001](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/ff65001) 已发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 2a9f7c67](https://2a9f7c67.ashford-long-night-demo.pages.dev/)）。从正式域名读取首页与全部资源，共 39 个文件，与本地 dist 逐字节比对一致。
 
