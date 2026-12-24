@@ -240,6 +240,24 @@ $('closeAccount').onclick=()=>dialog.close();
       }
     }
   }
+  ronChat.connect({
+    ready:()=>!!player&&player.id===sessionUser?.id&&!recover,
+    async ask(question,history,signal){
+      const p=player;
+      if(!navigator.onLine)return {error:'offline'};
+      if(!p||p.choice||p.id!==sessionUser?.id)return {error:'login'};
+      // Bind the turn to the save made when the conversation opened.
+      for(let i=0;i<40&&p.busy&&!signal.aborted;i++)await new Promise(done=>setTimeout(done,50));
+      if(p.dirty&&!signal.aborted)await sync(p);
+      const current=()=>player===p&&sessionUser?.id===p.id&&!p.dirty&&!p.busy&&!p.choice&&p.revision&&!signal.aborted;
+      if(!current())return {error:'stale'};
+      const revision=p.revision;
+      const {data,error}=await client.functions.invoke('ron',{body:{question,history,revision},signal});
+      if(!current()||revision!==p.revision)return {error:'stale'};
+      if(error)return await error.context?.json?.().catch(()=>null)??{error:'unavailable'};
+      return data;
+    }
+  });
   function accountChanged(){
     if(!onTitle||$('journal').open)return;
     if((player?.id||null)===(sessionUser?.id||null)){
@@ -279,6 +297,7 @@ $('closeAccount').onclick=()=>dialog.close();
   entry.hidden=pause.hidden=false;
   authMode('login');status('');
   client.auth.onAuthStateChange((event,session)=>{
+    if(sessionUser?.id!==session?.user?.id)ronChat.stop();
     sessionUser=session?.user||null;
     if(event==='PASSWORD_RECOVERY')recover=true;
     if(!sessionUser)recover=false;

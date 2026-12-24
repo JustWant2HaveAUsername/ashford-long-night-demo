@@ -2,6 +2,7 @@
 // UI state, storage or key events outside the game.
 let liveSession,street,lastSample;
 function startRecording(){
+  if(window.ashfordReplay)ronChat.stop();
   const w={
     get state(){return state;},set state(s){state=s;},
     get area(){return area;},set area(room){area=room;},

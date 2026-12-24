@@ -96,6 +96,7 @@ function pauseGame(){
   freezeGame();$('pause').showModal();$('resume').focus();
 }
 function freezeGame(){
+  ronChat.cancel();
   stopInput();sound.duck(true);pauseStart=performance.now();
 }
 function resumeGame(){

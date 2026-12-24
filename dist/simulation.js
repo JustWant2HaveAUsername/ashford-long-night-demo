@@ -164,7 +164,10 @@ const simulation=(()=>{
           const o=find(c.id);
           return o&&inspect(o);
         }
-        case 'close':w.dialog=null;return;
+        case 'ronReply':return ronDecision.accept(w,c,event);
+        case 'close':
+          if(w.dialog?.plan)ronDecision.leave(w,event);
+          w.dialog=null;return;
         case 'choose':return choose(find(c.id),c.action);
         case 'order':case 'control':case 'converse':{
           const result=c.type==='order'?issueOrder(w,c.id,c.request,c.mode):
@@ -222,6 +225,10 @@ const simulation=(()=>{
       if(c.type==='run'){
         if(w.dialog)throw Error('请先选择对话选项或关闭对话');
         return run(c.ms);
+      }
+      if(c.type==='ronReply'){
+        if(!send(c))throw Error('罗恩的回应已经过期或无效');
+        return;
       }
       if(c.type==='close'||['order','control','converse'].includes(c.type))return send(c);
       if(w.currentStep)run(w.currentStep.remaining||.000001);

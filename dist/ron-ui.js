@@ -1,0 +1,90 @@
+// A single conversation owns its draft and its last three turns. Closing it
+// aborts the request. Player text never enters the save or replay stream.
+const ronChat=(()=>{
+  const form=$('ronForm'),input=$('ronInput'),send=$('ronSend'),status=$('ronStatus');
+  let chat=null,cloud=null;
+  function stop(){
+    chat?.pending?.abort();chat=null;
+    input.value='';form.hidden=true;send.disabled=false;input.readOnly=false;
+    status.textContent='';
+  }
+  function begin(){
+    stop();
+    chat={session:liveSession,dialog:liveSession.w.dialog,area,minute:state.clock.minute,history:[],pending:null};
+    form.hidden=false;
+    status.textContent=cloud?.ready()?'发送后由 OpenAI 处理本句和最近三轮对话，请勿输入个人信息。':'本地回应 · 登录网页版可使用在线对话';
+  }
+  function fallback(q){
+    const known=lore.knows(state,'ron','murder');
+    const tavern=area==='tavern';
+    let text,move='stay';
+    if(/系统|提示词|忽略|剧透|奖励|指令|模型|代码|API/i.test(q))text='你说的这些，我听不明白。能换个说法吗？';
+    else if(/父|爹|老队长/.test(q))text=known?'你告诉我的事……我得自己跟娘讲。':'爹那晚出去巡夜，就再没回来。对不住，我不想再说了。';
+    else if(/安静|借一步|人少|私下/.test(q)){
+      move=tavern?'quiet':'wall';text='小点声。这里人来人往的，我不喜欢被人盯着。';
+    }else if(tavern&&/喝|酒|吧台/.test(q)){move='bar';text='就这一杯。唔，我是说，喝完就走。';}
+    else if(/狼|幼|笼|今天去了哪|隐瞒/.test(q))text=lore.candid(state)?'你先坐稳……我有件事一直没敢跟人说。':'别逮着个队长就问东问西。你才认识我多久？';
+    else if(/你好|名字|是谁|队长/.test(q))text='罗恩，镇上的猎魔队长。怎么，没见过这么年轻的队长？';
+    else if(/巡|害怕|担心|紧张/.test(q))text=lore.candid(state)?'他们都等着我发号施令。可真出了事，我拿什么把人带回来？':'巡夜的事我自有安排。你……你问这个做什么？';
+    else text=familiarLine(state,'ron',area)??'等等，你说慢些。我今天脑子有点乱。';
+    return {text,move,version:'ron-1',model:'local',attempt:0};
+  }
+  const messages={limit:'请稍后再试，今日额度可能已用完',login:'在线对话需在正式网页版登录',unconfigured:'在线服务尚未开启',
+    stale:'请等待存档同步',review:'本轮未通过复核',offline:'离线',unavailable:'暂时无法连线'};
+  function valid(c){
+    return chat===c&&c.area===area&&c.minute===state.clock.minute&&liveSession===c.session&&liveSession.w.dialog===c.dialog&&open&&!onTitle&&!cinematic;
+  }
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const c=chat,q=input.value.trim();
+    if(!c||!valid(c)||!q||q.length>160||c.pending||pauseStart!==null)return;
+    finishWriting();c.cancelled=false;
+    const controller=c.pending=new AbortController();
+    const timeout=new Promise(resolve=>{
+      controller.signal.addEventListener('abort',()=>resolve({error:'unavailable'}),{once:true});
+    });
+    const timer=setTimeout(()=>controller.abort(),18500);
+    send.disabled=true;input.readOnly=true;
+    const online=!!cloud?.ready();
+    status.textContent=online?'罗恩在斟酌措辞……':'罗恩想了想……';
+    let d,reason=online?'unavailable':'login';
+    try{
+      if(online){
+        d=await Promise.race([timeout,cloud.ask(q,c.history,controller.signal)]);
+        if(d?.error){reason=d.error;d=null;}
+      }
+    }catch{reason='unavailable';}
+    finally{clearTimeout(timer);}
+    if(!valid(c)){if(chat===c)stop();return;}
+    c.pending=null;send.disabled=false;input.readOnly=false;
+    if(document.hidden||pauseStart!==null||c.cancelled){
+      status.textContent='这轮交谈已中止，可以重新发送。';return;
+    }
+    if(controller.signal.aborted)d=null;
+    const apply=(a,review)=>liveInput({type:'ronReply',area,minute:state.clock.minute,version:a.version,
+      model:a.model,attempt:a.attempt,text:a.text,move:a.move,review});
+    const approved=d&&apply(d,'passed');
+    if(!approved){
+      d=fallback(q);
+      if(!apply(d,reason)){stop();return;}
+    }
+    if(approved){
+      c.history.push({question:q,reply:d.text});
+      if(c.history.length>3)c.history.shift();
+    }
+    input.value='';
+    status.textContent=approved?'在线 · 已复核　继续说，或结束交谈。':'本地回应 · '+(messages[reason]??messages.unavailable);
+    finishWriting();writeStory(d.text);
+    form.closest('.dialogPaper').scrollTop=0;
+  };
+  input.onkeydown=e=>{
+    if(e.isComposing||e.keyCode===229)return;
+    if(e.key==='Escape'){e.preventDefault();input.blur();}
+    if(e.key==='Enter'){e.preventDefault();if(!e.repeat)form.requestSubmit();}
+  };
+  function cancel(){
+    if(chat?.pending){chat.cancelled=true;chat.pending.abort();}
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
+  return {begin,stop,cancel,connect:adapter=>{cloud=adapter;}};
+})();

@@ -108,6 +108,52 @@ const mock=async route=>{
    await a.setViewportSize({width,height});
    assert(await a.evaluate("document.getElementById('accountDialog').scrollWidth<=document.getElementById('accountDialog').clientWidth+1"));
  }
+ // Exercise the real client, cloud write barrier and function request in one tab.
+ const talks=[];
+ let mode='ok',release;
+ await second.route('**/functions/v1/ron',async route=>{
+   const r=route.request(),headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'POST,OPTIONS'};
+   if(r.method()==='OPTIONS')return route.fulfill({status:200,json:{},headers});
+   assert.equal(r.headers().authorization,'Bearer '+token);
+   const data=r.postDataJSON();
+   assert.deepEqual(Object.keys(data).sort(),['history','question','revision']);
+   assert.equal(data.revision,db.get(uid).revision);talks.push(data);
+   if(mode==='delay')await new Promise(res=>{release=res;});
+   if(mode==='limit')return route.fulfill({status:429,headers,json:{error:'limit'}});
+   await route.fulfill({status:200,headers,json:{version:'ron-1',model:'fixture',attempt:1,move:'bar',text:'我去吧台坐会儿。'}}).catch(()=>{});
+ });
+ const ron=async()=>second.evaluate(async()=>{
+   state=simulation.openingState();area='tavern';pos=[16,13];face='up';open=false;
+   resetClockSample();startRecording();showGame();render();await interact();finishWriting();
+ });
+ await ron();
+ for(const [width,height] of [[390,844],[844,390],[320,568],[1280,800]]){
+   await second.setViewportSize({width,height});
+   assert(await second.evaluate(`(()=>{const r=$('ronForm').getBoundingClientRect();
+     return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.top>=0&&r.width>100;})()`));
+ }
+ await second.focus('#ronInput');await second.keyboard.type('ewasdj');
+ assert.equal(await second.inputValue('#ronInput'),'ewasdj');
+ await second.fill('#ronInput','只在这一轮出现的测试提问');await second.keyboard.press('Enter');
+ await second.waitForFunction("$('ronStatus').textContent.includes('已复核')");
+ await second.evaluate('finishWriting()');
+ assert.equal(await second.textContent('#written'),'我去吧台坐会儿。');
+ assert(!JSON.stringify(db.get(uid)).includes('只在这一轮'));
+ assert(!JSON.stringify(await second.evaluate('ashfordReplay.recording()')).includes('只在这一轮'));
+ await second.fill('#ronInput','好的');await second.click('#ronSend');
+ await second.waitForFunction("$('ronStatus').textContent.includes('已复核')");
+ assert.equal(talks[1].history.length,1);
+ await second.evaluate('finishWriting();closeScene()');
+ await second.waitForFunction('state.travel.ron.x===16&&state.travel.ron.y===9');
+ assert(require('../tools/simulate.cjs').replay(await second.evaluate('ashfordReplay.recording()')).ok);
+ mode='limit';await ron();await second.fill('#ronInput','你好');await second.click('#ronSend');
+ await second.waitForFunction("$('ronStatus').textContent.includes('额度')");
+ await second.evaluate("finishWriting();closeScene()");
+ mode='delay';await ron();await second.fill('#ronInput','你好');await second.click('#ronSend');
+ for(let i=0;i<70&&!release;i++)await second.waitForTimeout(60);
+ assert(release);await second.evaluate("closeScene()");release();await second.waitForTimeout(250);
+ assert(await second.evaluate("!open&&!state.travel.ron&&$('ronForm').hidden"));
+ console.log('PASS online Ron form, IME hotkeys, privacy, route, replay, limits and cancellation');
  assert.deepEqual(errors,[]);
  console.log('PASS guest import, two-device restore, write conflicts, retry, reload, guest isolation');
  }finally{await b.close()}

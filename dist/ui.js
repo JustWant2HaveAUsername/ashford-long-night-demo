@@ -84,6 +84,7 @@ function finishWriting(){
   return true;
 }
 function endDialogue(){
+  if(window.ashfordReplay)ronChat.stop();
   finishWriting();
   $('sceneDialog').hidden=true;
   sound.duck(pauseStart!==null);
@@ -127,6 +128,7 @@ function typeLine(job,active,reveal,finish,schedule,next){
 }
 $('reveal').onclick=$('story').onclick=finishWriting;
 function showScene(title,story,options=[],isFinal=false,role){
+  ronChat.stop();
   stopInput();open=true;final=isFinal;
   $('title').textContent=title;writeStory(story);drawPortrait(role);
   const buttons=options.map(([label,fn])=>button(label,fn));
@@ -234,6 +236,7 @@ async function interact(o=adjacent()){
   if(!first)return;
   const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id)]);
   showScene(first.name,first.text,options,false,first.role);
+  if(o.id==='ron')ronChat.begin();
 }
 async function perform(o,id){
   if(cinematic)return;
@@ -422,7 +425,7 @@ function requestInteraction(){
 $('interact').onclick=requestInteraction;
 const readKey=e=>e.key.length===1?e.key.toLowerCase():e.key;
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target===$('ronInput')||e.target===$('ronSend')||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=readKey(e), dir=keyMoves[k];
   if($('waitBox').open){
     if(k==='e'||k==='Enter'&&e.target===$('waitRange')){

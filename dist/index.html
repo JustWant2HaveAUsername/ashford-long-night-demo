@@ -37,12 +37,14 @@
 <script defer src="./dialogue.js"></script>
 <script defer src="./street.js"></script>
 <script defer src="./orders.js"></script>
+<script defer src="./ron.js"></script>
 <script defer src="./simulation.js"></script>
 <script defer src="./journal.js"></script>
 <script defer src="./speech.js"></script>
 <script defer src="./ui.js"></script>
 <script defer src="./recording.js"></script>
 <script defer src="./npc-control.js"></script>
+<script defer src="./ron-ui.js"></script>
 <!-- online-only -->
 <script defer src="./supabase.js"></script>
 <script defer src="./cloud.js"></script>
@@ -76,6 +78,10 @@
         <h2 id="title" tabindex="-1"></h2>
         <button id="reveal" hidden>显示全文 <kbd>E</kbd></button>
         <p id="story"><span id="written" aria-hidden="true"></span><span id="unwritten" aria-hidden="true"></span></p><span id="transcript"></span>
+        <form id="ronForm" hidden autocomplete="off">
+          <div><input id="ronInput" aria-label="对罗恩说" maxlength="160" placeholder="对罗恩说些什么……" enterkeyhint="send"><button id="ronSend" type="submit">开口</button></div>
+          <small role="status" id="ronStatus"></small>
+        </form>
         <div id="choices"></div></div>
       </div>
       <div id="dayCard" hidden>第二天</div>

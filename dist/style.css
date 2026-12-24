@@ -332,3 +332,17 @@ dialog::backdrop{background:#060912ac}
 }
 .screen:has(.scene-dialog:not([hidden])) #speech{visibility:hidden}
 main:has(#speech.crowded:not([hidden])) #mainQuest{visibility:hidden}
+
+/* Writing to Ron is optional. Authored interactions remain available. */
+#ronForm{margin:.55rem 0 .1rem;padding-top:.48rem;border-top:1px solid #98704485}
+#ronForm>div{display:flex;gap:.48rem}
+#ronInput{flex:1;min-width:0;font:inherit;font-size:16px;color:#352718;background:#fff6dba8;border:1px solid #997546;box-shadow:inset 0 1px 4px #59301729;padding:.4rem .65rem;border-radius:2px;touch-action:auto}
+#ronInput::placeholder{color:#805e40}
+#ronInput:focus{outline:2px solid #8c5629;outline-offset:1px}
+#ronSend{background:#32464a;color:#fff0bc;border:1px solid #ab8348;box-shadow:inset 0 0 0 2px #223338;padding:.35rem 1rem}
+#ronStatus{display:block;font-size:.8rem;line-height:1.4;color:#624327;margin-top:.28rem}
+.scene-dialog:has(#ronForm:not([hidden])) .dialogPaper{max-height:65dvh;overflow-y:auto;touch-action:pan-y}
+@media(max-height:480px){
+  .scene-dialog:has(#ronForm:not([hidden])) .dialogPaper{max-height:76dvh}
+  .scene-dialog:has(#ronForm:not([hidden])) #portraits canvas{max-height:20dvh;width:auto}
+}
