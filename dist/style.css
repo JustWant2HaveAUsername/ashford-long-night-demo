@@ -282,3 +282,41 @@ dialog::backdrop{background:#060912ac}
 #tools #phase:disabled{opacity:1;pointer-events:none;border-color:transparent;background:none}
 #tools #phase:enabled:hover,#tools #phase:focus-visible{background:#584029;color:#fff0ce}
 @media(max-width:480px){#tools #phase{min-height:1.9rem}#location{width:100%}}
+
+/* Night watch and the contacts leaf in the existing field journal. */
+#waitBox{width:min(24rem,90vw);padding:0 1.4rem 1.2rem;text-align:center;background:#171d29;color:var(--paper)}
+.waitSky{margin:0 -1.4rem .65rem;border-bottom:2px solid #9f7849}
+.waitSky svg{display:block;width:100%;height:auto}
+#waitTitle{letter-spacing:.14em;font-size:1.32rem}
+#waitFrom,#waitBox small{font-size:.88rem;color:#d5bf9c}
+#waitFrom{margin:.3rem 0 .85rem}
+.dial{display:flex;justify-content:center;align-items:center;gap:.65rem;font:bold 1.85rem Georgia,serif;color:var(--gold)}
+.dial select{font:inherit;font-variant-numeric:tabular-nums;text-align:center;background:#252e3c;color:inherit;padding:.25rem .6rem;min-width:5rem;min-height:48px;border:1px solid #997b56;border-radius:2px}
+#waitRange{width:100%;margin:.5rem 0 0;height:35px;accent-color:#ecc57c}
+#waitBox footer{display:grid;grid-template-columns:1fr 1.4fr;gap:.75rem;margin-top:1.1rem}
+#waitBox button{min-height:44px;font-weight:bold;padding:.45rem .2rem}
+#waitGo{background:#ebc580;color:#35231e;box-shadow:inset 0 0 0 2px #a97639}
+#peopleTab{margin-left:auto}
+#peoplePage{min-height:0;flex:1;display:grid;grid-template-columns:minmax(8em,32%) 1fr;gap:1rem;padding:.65em 0}
+#peopleList,#personSheet{min-height:0;overflow:auto;overscroll-behavior:contain}
+#peopleList button{display:block;width:100%;border:none;border-bottom:1px solid #95725560;background:none;text-align:left;min-height:42px}
+#peopleList button[aria-pressed=true]{background:#784331;color:#fff0ce}
+#personSheet{line-height:1.7;overflow-wrap:anywhere}
+#personSheet h3{color:#804932;letter-spacing:.04em;font-size:1.22rem}
+#personSheet canvas{width:clamp(66px,19vw,116px);float:right;margin:0 .15rem .3rem;border-bottom:2px solid #845633}
+#personSheet p{margin:.35rem 0}
+#personSheet .record{clear:both;border-top:1px solid #8f603f70;padding-top:.35rem}
+#personSheet small{color:#794124;display:block}
+@media(max-width:530px){
+  #peoplePage{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:.6rem}
+  #peopleList{display:flex}
+  #peopleList button{width:auto;flex:none;white-space:nowrap}
+  #journal .paper header{gap:.45rem}
+}
+@media(max-height:520px){
+  .waitSky,#waitBox small{display:none}
+  #waitBox{padding:.7rem 1rem}
+  #waitFrom,#waitBox footer{margin:.25rem 0}
+  #waitRange{height:25px}
+}
+#waitBox :is(input,select):focus-visible{outline:2px solid var(--gold);outline-offset:2px}

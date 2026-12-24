@@ -2,7 +2,7 @@
 // of the browser's refresh rate. No rendering or system clock is required.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({assert,console});
-for(const file of ['timeline','game','world','cast','residents','frontier','tents','north','details','routines']){
+for(const file of ['timeline','lore','game','world','cast','residents','frontier','tents','north','details','routines']){
   vm.runInContext(fs.readFileSync('dist/'+file+'.js','utf8'),ctx);
 }
 const ui=fs.readFileSync('dist/ui.js','utf8');

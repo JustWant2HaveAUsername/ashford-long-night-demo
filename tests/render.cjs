@@ -172,7 +172,7 @@ const {pathToFileURL}=require('node:url');
       await use([38,10],'down','crossSouth');
       if(String(pos)!=='38,23')throw Error('ferry south');
       follow([17,37]);await takeStep('down');
-      if(area!=='town'||String(pos)!=='17,2'||peak>16||northChunks.size||state.notes.length!==1||Object.keys(state.flags).length!==2)throw Error('return gate or cache');
+      if(area!=='town'||String(pos)!=='17,2'||peak>16||northChunks.size||state.notes.length!==3||!lore.knows(state,'hero','seal')||!lore.knows(state,'hero','relic')||Object.keys(state.flags).length!==2)throw Error('return gate or cache');
       return {steps,peak,entered:Math.round(entered),slowest:Math.round(slowest)};
     })()`);
     console.log('PASS valley, both banks, save and cache',travel);

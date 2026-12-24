@@ -1,7 +1,7 @@
 // Pure simulation. No canvas, network, clock, timers, or live player data.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({assert,console});
-for(const file of ['timeline','game','world','cast','residents','frontier','tents','north','details','routines']){
+for(const file of ['timeline','lore','game','world','cast','residents','frontier','tents','north','details','routines']){
   vm.runInContext(fs.readFileSync('dist/'+file+'.js','utf8'),ctx);
 }
 vm.runInContext(`
@@ -65,7 +65,9 @@ assert(ready(take(ledger,'witness')));
 const old={phase:1,flags:{scout:true},notes:['自己的窗框被刻了三角记号']};
 assert(atLock(restoreClock(old)));
 assert.equal(restoreClock({...old,phase:3}).clock.minute,sunrise);
-const early=take(take(fresh(),'drunk','tavern'),'return','yard');
+const trusted=take(take(fresh(),'badge','tavern'),'drunk','tavern');
+assert(!actions({...trusted,place:'yard'}).some(a=>a.id==='return'));
+const early=take(take(trusted,'cage','yard'),'return','yard');
 assert.equal(early.phase,0);
 const quiet=take(early,'night');
 assert(atLock(quiet));
@@ -82,7 +84,7 @@ const attack=take(sleeping,'alarm','gate');
 const fight=take(take(attack,'evacuate','gate'),'fight','gate');
 assert.equal(fight.phase,3);
 assert.equal(fight.clock.minute,sunrise);
-assert.equal(take(take(attack,'find','yard'),'return','yard').flags.returned,'late');
+assert.equal(take(take(take(attack,'find','yard'),'cage','yard'),'return','yard').flags.returned,'late');
 assert.equal(take(take(fight,'thanks','square'),'leave','square').phase,4);
 console.log('PASS 361 clock checkpoints,',observed.size,'schedule states, saves, missed clues, theft, defense and dawn');
 `,ctx);

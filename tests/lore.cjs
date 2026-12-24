@@ -1,0 +1,116 @@
+// Exercise the same map/action filters that serve real dialogue.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx=vm.createContext({assert,console});
+for(const file of ['timeline','lore','game','world','cast','residents','frontier','tents','north','details','routines']){
+  vm.runInContext(fs.readFileSync('dist/'+file+'.js','utf8'),ctx);
+}
+vm.runInContext(`
+const target=(s,room,id)=>activeObjects(room,s).find(o=>o.id===id);
+const investigate=(s,room,id)=>lore.inspect(s,target(s,room,id),room);
+const can=(s,room,id,action)=>objectActions(s,target(s,room,id)).some(a=>a.id===action);
+function use(s,room,id,action){
+  const o=target(s,room,id);
+  assert(o,room+' missing '+id);
+  assert(can(s,room,id,action),id+' cannot '+action);
+  return act({...lore.inspect(s,o,room),place:o.place},action);
+}
+const initial=fresh(),base=worldSnapshot(initial);
+for(const id of Object.keys(cast)){
+  assert(base.actors[id].home,id+' home');
+  const p=lore.perspective(initial,id);
+  assert(p.profile.voice&&p.profile.goal&&p.profile.role&&p.profile.alive,id);
+  assert(p.knowledge.every(k=>!!k.text),id+' missing definition');
+  assert.equal(p.knowledge.some(k=>k.key==='murder'),['chief','mayor'].includes(id),id+' murder leak');
+  assert.equal(p.knowledge.some(k=>k.key==='capture'),id==='ron',id+' capture leak');
+}
+assert.equal(lore.perspective(initial,'former').profile.alive,false);
+assert.equal(lore.perspective(initial,'unknown'),null);
+assert.equal(lore.relation(initial,'ron','dyer').title,'外婆');
+assert.equal(lore.relation(initial,'dyer','ron').title,'外孙');
+assert.equal(lore.relation(initial,'gardener','former').title,'丈夫');
+assert.equal(lore.knowledge(initial,'ron').cover.kind,'听闻');
+assert.equal(lore.knowledge(initial,'mayor').cover.kind,'谎言');
+assert.equal(lore.knowledge(initial,'tracker').wolf.kind,'推测');
+assert(!lore.utterance(initial,'mayor','confront'));
+assert(!lore.utterance(initial,'hunter','patrol'));
+assert(!lore.perspective(initial,'hero').knowledge.some(k=>k.key==='cloak'));
+const asleep=use(initial,'innUp','bed','night');
+assert(lore.knows(asleep,'keeper','asked'));
+assert(!lore.knows(asleep,'keeper','mark'));
+assert(!lore.knows(asleep,'hero','asked'));
+assert(!lore.knows(asleep,'ron','asked'));
+const answer=use(asleep,'inn','keeper','askKeeper');
+assert.equal(lore.knowledge(answer,'hero').asked.kind,'听闻');
+assert.equal(lore.knowledge(answer,'hero').message.kind,'听闻');
+assert.equal(lore.knowledge(answer,'stranger').message.kind,'谎言');
+assert.equal(worldSnapshot(asleep).actors.ron.location.room,'cellar');
+assert.equal(worldSnapshot(advanceTime(initial,1265)).actors.ron.location,null);
+assert(!can(initial,'tavern','ron','drunk'));
+const badge=use(initial,'tavern','ron','badge');
+assert(can(badge,'tavern','ron','drunk'));
+assert.equal(act(badge,'badge'),badge);
+assert.equal(lore.relation(initial,'ron').trust,0);
+const pressured=use(use(badge,'town','cart','cart'),'tavern','ron','press');
+assert(!can(pressured,'tavern','ron','drunk'));
+assert.equal(lore.knowledge(pressured,'ron').panic.kind,'谎言');
+assert.equal(lore.knowledge(pressured,'hero').panic.kind,'听闻');
+const cloak=use(pressured,'home_dyer','dyer','family');
+const repair=use(cloak,'tavern','ron','remind');
+assert(can(repair,'tavern','ron','drunk'));
+const rumor=use(repair,'tavern','ron','drunk');
+assert(!can(rumor,'cellar','cage','return'));
+assert.equal(lore.knowledge(rumor,'hero').cubTalk.kind,'听闻');
+const checked=use(rumor,'cellar','cage','cage');
+assert.equal(lore.knowledge(checked,'hero').cub.kind,'亲历');
+const kept=use(checked,'cellar','cage','keep');
+assert.equal(lore.world(kept).objects.cellarKey,'hero');
+assert(!lore.knows(kept,'ron','kept'));
+assert(lore.knows(advanceTime(kept,1275),'ron','absent'));
+const safe=use(checked,'cellar','cage','return');
+assert.equal(lore.world(safe).objects.cub,'mother');
+assert(!target(safe,'cellar','cage')&&!target(kept,'cellar','cage'));
+assert(worldSnapshot(kept).actors.hero.holds.includes('cellarKey'));
+const epilogue=use(use(use(advanceTime(kept,midnight),'town','bell','alarm'),'town','refugee','evacuate'),'town','beast','fight');
+const mentor=use(epilogue,'cellar','ron','mentor');
+assert(!target(mentor,'home_dyer','keepsake'));
+assert(worldSnapshot(mentor).actors.ron.holds.includes('cloak'));
+assert(lore.knows(mentor,'dyer','collected'));
+assert.equal(act(safe,'return'),safe);
+const testimony=use(initial,'inn','witness','witness');
+const report=use(testimony,'yard','book','old');
+const chalk=use(advanceTime(report,1155),'innUp','chalk','scout');
+assert(!ready(chalk));
+const signed=use(advanceTime(chalk,1410),'innUp','burglar','ledger');
+assert(ready(signed)&&!lore.homicide(signed));
+const evidence=investigate(investigate(report,'manor','guests'),'chiefTentRoom','ironCase');
+assert(lore.homicide(evidence)&&!ready(evidence));
+assert(!lore.knows(evidence,'hero','murder'));
+const confession=use(evidence,'town','mayor','confront');
+assert(lore.knows(confession,'hero','murder')&&!lore.knows(confession,'ron','murder'));
+const told=use(confession,'tavern','ron','tellRon');
+assert.equal(lore.knowledge(told,'ron').murder.kind,'听闻');
+assert(!lore.knows(told,'gardener','murder'));
+assert(lore.relation(told,'ron','mayor').trust<lore.relation(initial,'ron','mayor').trust);
+const stolen=investigate(told,'vault','loot');
+const bypass=use(use(use(stolen,'home_ferryman','ferryman','cargo'),'warehouse','clerk','customs'),'warehouse','clerk','bypass');
+assert(lore.knows(bypass,'hero','irregular'));
+assert(lore.knows(use(use(bypass,'town','mayor','deal'),'town','mayor','protection'),'hero','warehouse'));
+const documents=investigate(investigate(stolen,'inn','detail-15-8'),'chiefTentRoom','seal');
+assert(ready(documents));
+for(const [s,full] of [[signed,false],[documents,true]]){
+ const battle=use(advanceTime(s,midnight),'town','bell','alarm');
+ const dawn=use(use(battle,'town','refugee','evacuate'),'town','beast','fight');
+ const outcome=use(dawn,'town','mayor','depose');
+ assert.equal(!!outcome.flags.confessed,full);
+ assert.equal(lore.knows(outcome,'hero','murder'),full);
+ assert.equal(lore.world(outcome).mayor,'被罢免');
+ assert.equal(lore.relation(outcome,'witness').promise,'已在井边作证');
+ assert.deepEqual(lore.restore(JSON.parse(JSON.stringify(outcome))),outcome);
+ assert(JSON.stringify(outcome).length<50000);
+}
+const legacy=lore.restore({...initial,social:undefined,flags:{old:true,witness:true,scout:true,cub:true}});
+assert(ready(legacy)&&!lore.homicide(legacy)&&!legacy.flags.sawCub);
+assert(can(legacy,'yard','book','old'));
+assert.deepEqual(initial,fresh());
+console.log('PASS',Object.keys(cast).length,'active profiles, private knowledge, bonds, custody, proof chains, migration');
+`,ctx);

@@ -13,6 +13,7 @@
 <link rel="manifest" href="./site.webmanifest">
 <link rel="stylesheet" href="./style.css">
 <script defer src="./timeline.js"></script>
+<script defer src="./lore.js"></script>
 <script defer src="./game.js"></script>
 <script defer src="./world.js"></script>
 <script defer src="./cast.js"></script>
@@ -98,6 +99,18 @@
     <small>WASD / 方向键 移动</small>
   </div>
 </main>
+<dialog id="waitBox" aria-labelledby="waitTitle">
+  <div class="waitSky" aria-hidden="true"></div>
+  <h2 id="waitTitle">原地等候</h2>
+  <p id="waitFrom"></p>
+  <div class="dial">
+    <select id="waitHour" aria-label="等到几点"></select><span>:</span><select id="waitMinute" aria-label="分钟"></select>
+  </div>
+  <input type="range" id="waitRange" aria-label="目标时间" step="1">
+  <p id="waitDuration" aria-live="polite"></p>
+  <small>途中若有动静，你会停下来查看。</small>
+  <footer><button id="waitCancel">取消</button><button id="waitGo">等候</button></footer>
+</dialog>
 <dialog id="confirmBox" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmDetail">
   <svg class="nightStrip" aria-hidden="true" viewBox="0 0 192 36" shape-rendering="crispEdges">
     <defs>
@@ -144,7 +157,11 @@
 </dialog>
 <dialog id="journal" aria-labelledby="bookName">
   <div class="paper">
-    <header><h2 id="bookName"></h2><button id="closeBook">合上</button></header>
+    <header><h2 id="bookName"></h2><button id="peopleTab" aria-controls="peoplePage">人物志</button><button id="closeBook">合上</button></header>
+    <section id="peoplePage" hidden>
+      <nav id="peopleList" aria-label="相识的人"></nav>
+      <article id="personSheet" tabindex="0"></article>
+    </section>
     <section id="notebook" hidden>
       <div id="noteList"></div>
       <p id="emptyNotes">还没有记下见闻。</p>

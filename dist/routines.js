@@ -8,9 +8,9 @@ function changePost(id,event,from,to,x,y,options={}){
   original.hide=s=>onDuty(s,event)||hide?.(s);
   scenes[to].push(replacement);
 }
-changePost('refugee','farmHome','north','home_well',18,10,{greeting:'麦子都收进仓了。她还在井边？我把汤温着。'});
+changePost('refugee','farmHome','north','home_well',18,10,{greeting:'麦子都收进仓了。她刚把梨送去镇长府。汤还温着。'});
 changePost('villager','farmHome','town','home_well',13,11,{greeting:'今晚给镇长家送的梨，全挑了最好的。剩下这些，煮汤正合适。'});
-changePost('gardener','weaverHome','town','home_dyer',17,9,{greeting:'这件披风一直没舍得拆。罗恩他爹说，巡完夜就回来取。'});
+changePost('gardener','weaverHome','town','home_dyer',17,9,{greeting:'我在补一件旧披风。还没穿过，扣子倒先褪了色。'});
 changePost('mayor','mayorHome','town','manor',17,12,{greeting:'这么晚还在外面？明天还得赶路，早些回旅店吧。'});
 changePost('patron','carpenterHome','tavern','home_patron',17,11,{name:'木匠',greeting:'明天还得给镇长府修窗子。北门的活，又得往后挪。'});
 changePost('witness','patientUp','inn','innUp',16,8,{greeting:'咳……楼下太冷，我先上来了。能帮我倒杯水吗？'});
@@ -37,4 +37,38 @@ function keepPlayerTile(s,room,player){
   if(!free)return s;
   const [x,y]=free,phase=s.npcs?.[s.phase];
   return {...s,npcs:{...s.npcs,[s.phase]:{...phase,[room]:{...phase?.[room],[occupied.id]:{x,y,face:heading(player[0]-x,player[1]-y)}}}}};
+}
+
+// Attach topics after all shifts are registered so the same person keeps
+// their history when changing rooms. Never attach them to battle doubles.
+for(const [room,objects] of Object.entries(scenes)){
+  for(const o of objects){
+    if(o.type==='npc'){
+      const ids=Object.entries(lore.topics).filter(([,t])=>t.who===o.id&&(!t.place||t.place===o.place)).map(([id])=>id);
+      if(ids.length){o.place??='square';o.acts=[...(o.acts??[]),...ids];}
+    }
+    if(room==='home_dyer'&&o.id==='keepsake')o.hide=s=>lore.custody(s).cloak!=='home_dyer';
+    if(['guests','ironCase','seal','loot'].includes(o.id)||room==='home_dyer'&&o.id==='keepsake')o.note=o.say;
+  }
+}
+
+// Authoritative per-journey projection for rules and offline simulation.
+// Off-map travel has no pretend coordinates. A saved pose wins over a post.
+function worldSnapshot(s){
+  const actors={};
+  for(const id of Object.keys(cast))actors[id]={location:null,home:null};
+  for(const room of Object.keys(scenes)){
+    for(const o of [...(fixtures[room]??[]),...scenes[room]]){
+      if(o.resident&&actors[o.resident])actors[o.resident].home=room;
+    }
+    for(const o of activeObjects(room,s)){
+      if(o.type==='npc')actors[o.role??o.id].location={room,x:o.x,y:o.y};
+    }
+  }
+  if(s.area&&s.pos)actors.hero.location={room:s.area,x:s.pos[0],y:s.pos[1]};
+  const world=lore.world(s);
+  for(const [id,actor] of Object.entries(actors)){
+    actor.holds=Object.keys(world.objects).filter(item=>world.objects[item]===id);
+  }
+  return {...world,actors};
 }

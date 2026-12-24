@@ -63,8 +63,8 @@ const scenes={
     object('road',19,19,'sign','王都路牌',{place:'square',acts:['leave'],say:'南行三日即是王都。镇外的山路夜间没有灯。'}),
     object('skirmishA',15,7,'npc','猎魔队员',{face:'up',role:'hunter',show:s=>s.phase===2&&!s.flags.evacuated,say:'再撑一下！先把街上的人送走！'}),
     object('skirmishB',19,7,'npc','守门人',{face:'up',role:'guard',show:s=>s.phase===2&&!s.flags.evacuated,say:'左边守不住了！谁来扶一把伤员？'}),
-    ...[[15,'packA'],[19,'packB']].map(([x,id])=>object(id,x,6,'monster','林地魔物',{face:x===19?'left':'right',show:s=>s.phase===2&&!s.flags.evacuated,say:'猎魔队挡住了它的去路。'})),
-    object('beast',17,6,'beast','银灰巨兽',{place:'gate',acts:['fight'],show:s=>s.phase===2,say:'巨兽低着头在断木间踱步。几名镇民还没越过拒马。'}),
+    ...[[15,'packA'],[19,'packB']].map(([x,id])=>object(id,x,6,'monster','鸦之森狼群',{face:x===19?'left':'right',show:s=>s.phase===2&&!s.flags.evacuated,say:'猎魔队挡住了它的去路。'})),
+    object('beast',17,6,'beast','白狼王',{place:'gate',acts:['fight'],show:s=>s.phase===2,say:'白狼王低着头在断木间踱步。几名镇民还没越过拒马。'}),
     object('refugee',16,8,'npc','受伤的农夫',{coat:'#af7154',place:'gate',acts:['evacuate'],show:s=>s.phase===2&&!s.flags.evacuated,say:'横梁挡住了他们通向石屋的路。'}),
     object('gardener',8,15,'npc','织工',{coat:'#837297',say:'「白日里，马车都绕过井边。夜里可就另说了。」'})
   ],
@@ -82,7 +82,7 @@ const scenes={
   ],
   tavern:[
     portal('out',12,16,'exit','走出酒馆','town',[26,14]),
-    object('barkeep',18,7,'npc','酒保',{coat:'#718652',say:'「麦酒在桶里。想点一杯，到吧台后面也能找到我。」'}),
+    object('barkeep',18,7,'npc','酒馆老板',{coat:'#718652',say:'「麦酒在桶里。想点一杯，到吧台后面也能找到我。」'}),
     object('ron',16,12,'npc','猎魔队长罗恩',{coat:'#53708b',place:'tavern',acts:['drunk'],show:s=>s.phase===0,say:'罗恩把空杯翻过来，低头拢了拢斗篷。'}),
     object('patron',14,11,'npc','喝酒的木匠',{coat:'#a68544',say:'「从前林子里一有动静，夜巡的人早就上路了。」'}),
     object('fire',9,9,'fire','壁炉',{say:'火光照在空着的长椅上。'})
@@ -100,7 +100,7 @@ const scenes={
   ],
   cellar:[
     portal('stairs',13,15,'stairs','回到后院','backyard',[19,11]),
-    object('cage',19,9,'cage','苫布下的木笼',{place:'yard',acts:['cage','find','return','keep'],hide:s=>s.flags.returned||s.flags.fought&&!s.flags.kept,say:'苫布底下偶尔有擦过木板的声音。'}),
+    object('cage',19,9,'cage','苫布下的木笼',{place:'yard',acts:['cage','return','keep'],hide:s=>lore.custody(s).cub!=='cellar',say:'苫布底下偶尔有擦过木板的声音。'}),
     object('ron',17,11,'npc','猎魔队长罗恩',{coat:'#53708b',place:'yard',acts:['find','mentor','flee'],show:s=>s.phase>=2&&!s.flags.fled,say:'队长把腰间的徽章摘下来，握在掌心。'})
   ]
 };
@@ -187,6 +187,6 @@ function sides({x,y,w=1,h=1}){
   return points;
 }
 function objectActions(s,o){
-  return o.place ? actions({...s,place:o.place}).filter(a=>o.acts.includes(a.id)) : [];
+  return o.place ? actions({...s,place:o.place,actor:o.id}).filter(a=>o.acts.includes(a.id)) : [];
 }
 if(typeof module!=='undefined')module.exports={scenes,activeObjects,tileBlocked,pathTo,sides,start};

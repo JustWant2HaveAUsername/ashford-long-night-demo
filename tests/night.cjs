@@ -20,7 +20,10 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   assert.equal(await run('state.clock.minute'),paused);
   await press('Escape');
   await run("pos=[16,10];render()");
-  await page.tap('#phase');await page.locator('#choices button').nth(1).tap();
+  await page.tap('#phase');
+  await page.selectOption('#waitHour','21');await page.selectOption('#waitMinute','37');
+  assert.equal(await run("$('waitGo').textContent"),'等到 21:37');
+  await page.tap('#waitGo');
   await page.waitForFunction('cinematic&&!!lineAdvance');
   await press('k');
   await page.waitForFunction('!cinematic');

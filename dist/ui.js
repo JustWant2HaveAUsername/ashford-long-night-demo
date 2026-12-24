@@ -19,7 +19,7 @@ function restoreJourney(saved){
   state=fresh();area='inn';pos=[...start.inn];face='up';
   try{
     if(saved && places[saved.place] && times[saved.phase] && saved.flags && Array.isArray(saved.notes) && Array.isArray(saved.loot)){
-      state=restoreClock(saved);
+      state=lore.restore(restoreClock(saved));
       area=scenes[saved.area]?saved.area:scenes[saved.place]?saved.place:'town';
       const candidate=saved.pos;
       if(Array.isArray(candidate))state=keepPlayerTile(state,area,candidate);
@@ -173,6 +173,7 @@ async function begin(){
   await runCutscene(opening);
   if(sceneVersion!==version)return;
   state.begun=true;
+  for(const [id,room] of [['ron','town'],['mayor','inn'],['keeper','inn']])state=lore.meet(state,id,room);
   render();
 }
 function readEndings(){
@@ -242,7 +243,8 @@ async function interact(o=adjacent()){
   }
   if(o.id==='waybill')state={...state,flags:{...state.flags,treeClue:true}};
   if(o.door){enter(o);return;}
-  const first=objectLine(o,area,state.phase);
+  state=lore.inspect(state,o,area);
+  const first=objectLine(o,area,state.phase,state);
   if(o.note&&!state.notes.includes(o.note)){
     state={...state,notes:[...state.notes,o.note]};
     recordMemory(o.note,objectTitle(o),[first]);
@@ -250,11 +252,12 @@ async function interact(o=adjacent()){
   const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id,first)]);
   showScene(first.name,first.text,options,false,first.role);
 }
-function objectLine(o,room,phase){
+function objectLine(o,room,phase,s){
   const role=o.role??o.id;
   const inBattle=o.id.startsWith('skirmish');
   const ron=role==='ron'&&room==='cellar'?'别站在门口……外面的声音你也听见了吧？':null;
-  const intro=o.type==='npc'?(inBattle?o.say:o.greeting??ron??prompts[role]??o.say):
+  const reply=s&&o.type==='npc'&&!inBattle?familiarLine(s,role,room):null;
+  const intro=o.type==='npc'?(inBattle?o.say:reply??o.greeting??ron??prompts[role]??o.say):
     o.id==='bell'&&phase===1?'钟绳猛地抖起来。门缝间掠过一片火光。':o.say;
   return {name:o.name,text:intro,role:o.type==='npc'?role:null};
 }
@@ -462,6 +465,12 @@ const readKey=e=>e.key.length===1?e.key.toLowerCase():e.key;
 document.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=readKey(e), dir=keyMoves[k];
+  if($('waitBox').open){
+    if(k==='e'||k==='Enter'&&e.target===$('waitRange')){
+      e.preventDefault();if(!e.repeat)finishWait(true);
+    }else if(k==='Escape'){e.preventDefault();finishWait(false);}
+    return;
+  }
   if($('confirmBox').open){
     if(dir||['e','Enter',' ','Escape'].includes(k)){
       e.preventDefault();
@@ -607,14 +616,58 @@ function drainClock(){
   clockElapsed-=msPerMinute;
   void passTime(state.clock.minute+1);
 }
+// Times are absolute arrival-day minutes. Midnight is 1440, never 0.
+const waitHour=$('waitHour'),waitMinute=$('waitMinute'),waitRange=$('waitRange');
+function dialOptions(select,min,max,value){
+  select.replaceChildren(...Array.from({length:max-min+1},(_,i)=>{
+    const n=min+i;
+    return new Option(String(n===24&&select===waitHour?0:n).padStart(2,'0'),n);
+  }));
+  select.value=String(value);
+}
+function displayTarget(target){
+  const minute=Math.min(midnight,Math.max(state.clock.minute+1,target));
+  const hour=Math.floor(minute/60);
+  waitHour.value=String(hour);
+  const min=Math.max(0,state.clock.minute+1-hour*60),max=hour===24?0:59;
+  if(waitMinute.options.length!==max-min+1||Number(waitMinute.options[0]?.value)!==min)
+    dialOptions(waitMinute,min,max,minute%60);
+  waitMinute.value=String(minute%60);
+  waitMinute.disabled=max===min;
+  waitRange.value=String(minute);
+  waitRange.setAttribute('aria-valuetext',clockText(minute));
+  const dt=minute-state.clock.minute;
+  $('waitDuration').textContent='等候 '+(dt>=60?Math.floor(dt/60)+' 小时 ':'')+(dt%60?dt%60+' 分钟':'');
+  $('waitGo').textContent='等到 '+clockText(minute);
+}
 function offerWait(){
   if(!clockRunning()||moving)return;
+  freezeGame();clearNotice();
   const now=state.clock.minute;
-  const choices=[...new Set([15,60].map(dt=>Math.min(midnight,now+dt)))];
-  showScene('原地等候 · '+clockText(now),'留在这里，听一会儿周围的动静。',choices.map(until=>[
-    '等到 '+clockText(until),()=>{closeScene();resetClockSample();void passTime(until,true);}
-  ]));
+  $('waitFrom').textContent='现在 '+clockText(now)+'　·　选择目标时间';
+  waitRange.min=now+1;waitRange.max=midnight;
+  dialOptions(waitHour,Math.floor((now+1)/60),24,Math.floor(now/60));
+  displayTarget(now+15);
+  $('waitBox').showModal();waitRange.focus({preventScroll:true});
 }
+function finishWait(confirm){
+  if(!$('waitBox').open)return;
+  const target=Number(waitRange.value);
+  $('waitBox').close();resumeGame();canvas.focus({preventScroll:true});
+  if(confirm&&target>state.clock.minute&&target<=midnight){
+    resetClockSample();void passTime(target,true);
+  }
+}
+waitRange.oninput=()=>displayTarget(Number(waitRange.value));
+waitMinute.onchange=waitHour.onchange=()=>displayTarget(60*Number(waitHour.value)+Number(waitMinute.value));
+$('waitGo').onclick=()=>finishWait(true);
+$('waitCancel').onclick=()=>finishWait(false);
+$('waitBox').oncancel=e=>{e.preventDefault();finishWait(false);};
+const waitSky=$('confirmBox').querySelector('.nightStrip').cloneNode(true);
+for(const elem of waitSky.querySelectorAll('[id]'))elem.id='wait-'+elem.id;
+for(const tree of waitSky.querySelectorAll('use'))tree.setAttribute('href','#wait-fir');
+waitSky.querySelector('[fill="url(#twilight)"]').setAttribute('fill','url(#wait-twilight)');
+$('waitBox').querySelector('.waitSky').append(waitSky);
 // Observe only local events. Sleeping uses the same queue without an observer.
 // Fast-forward stops on a witnessed encounter so the player can respond.
 function encounterAt(event){
@@ -647,7 +700,7 @@ async function passTime(until,waiting=false){
   if(!seen&&!waiting)animateRoutineChanges(before);
   if(seen?.note){
     const {flag,note,lines}=seen;
-    state.flags={...state.flags,[flag]:true};
+    state=lore.commit({...state,flags:{...state.flags,[flag]:true}},flag);
     state.notes=[...new Set([...state.notes,note])];
     const dialogue=encounterLines[lines].map(([role,text,other])=>({name:cast[role].name,role,text,other}));
     state.memories={...state.memories,[note]:{title:actionTitles[flag],lines:dialogue}};

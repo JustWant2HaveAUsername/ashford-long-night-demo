@@ -7,7 +7,7 @@ const cast={
   hunter:{name:'猎魔队员',coat:'#627b90',trim:'#b4bec9',hair:'#666566',shape:'spear'},
   witness:{name:'养伤的旅人',coat:'#9b624e',trim:'#ecdfb9',hair:'#4a392f',shape:'wrap'},
   keeper:{name:'旅店掌柜',coat:'#60784a',trim:'#e1ceb2',hair:'#725548',shape:'apron'},
-  barkeep:{name:'酒保',coat:'#755c47',trim:'#d9bc8f',hair:'#443631',shape:'apron'},
+  barkeep:{name:'酒馆老板',coat:'#755c47',trim:'#d9bc8f',hair:'#443631',shape:'apron'},
   patron:{name:'木匠',coat:'#9a7c46',trim:'#6c4633',hair:'#7b4d33',shape:'wrap'},
   villager:{name:'农妇',coat:'#a46d49',trim:'#c59c74',hair:'#64443a',shape:'cap'},
   refugee:{name:'农夫',coat:'#a46d49',trim:'#c59c74',hair:'#64443a',shape:'cap'},
@@ -34,21 +34,46 @@ const prompts={
   refugee:'我腿被横梁压住了。看那边，还有人没跑到石屋！'
 };
 function voicedAction(id,s){
+  if(lore.topics[id])return [lore.topics[id].who,s.story];
   switch(id){
     case 'askKeeper':return ['keeper',s.story];
     case 'witness':return ['witness','谢谢。我在这儿丢了钱，镇长给我画了条讨伐路线。那帮人就在他标出的石桥后面等我。我愿意作证，你别把我一个人留给镇长。'];
-    case 'drunk':return ['ron','你说，捉到幼崽也算活捉，对吧？只要王都肯收，我明天就不用在这里等死。'];
+    case 'drunk':return ['ron','我翻到爹那封信，照着他画的路进了鸦之森。趁母狼不在，抱了只小的回来……在后院地下室。只要药剂师肯收，我就能去王都受训了。'];
     case 'find':return s.phase<2?['ron','是我抱回来的……我就想拿它换个去王都受训的机会。你听，它又在叫了。']:['ron','别碰笼子！……是我从林地带回来的。我以为它还小，没什么要紧。你听，外面每叫一声，它就抬头。'];
-    case 'mentor':return ['ron','那份晋升申请，我已经烧了。幼兽有人照料。今晚的巡逻我带队。等哪天我真有本事，再自己去王都。'];
+    case 'mentor':return ['ron','我把给药剂师的信烧了。娘替我织的披风，今晚总算能穿上了。幼兽有人照料。今晚的巡逻我带队。等哪天我真有本事，再自己去王都。'];
     case 'flee':return ['ron','徽章留在这儿。幼兽我托给了林地的饲养人。你若问我打算去哪儿，我也答不上来。'];
     case 'guard':return ['veteran','这是他最后一笔亲手写下的记录。我来带新人守北门。你去广场，把事情和大伙说清楚。'];
     case 'raid':return ['guard','渡口截住了。那头目丢下赃物逃进山里，剩下的人散了。你的旅费在这儿，拿好。'];
-    case 'depose':return s.flags.old&&s.flags.ledger
-      ?['mayor','两年前，老队长跟我到了桥上。杀他的是盗贼头子。失踪报告是我盖的印。……印章在这儿。']
+    case 'depose':return s.flags.confessed
+      ?['mayor','一年前那晚，我借商宴和维克托谈分成。老队长进来禀报狼踪，维克托以为我设了埋伏，一刀杀了他。是我谎报失踪。……印章在这儿。']
       :['mayor','你把证据都带来了。我没什么可说了。印章在这儿。'];
     case 'ask':return ['mayor','石桥出了事，我也很遗憾。去叫人送药吧，医药费我来垫。'];
-    case 'evacuate':return ['refugee','人都进石屋了！那头银灰巨兽撞断了拒马，当心！'];
+    case 'evacuate':return ['refugee','人都进石屋了！那头白狼王撞断了拒马，当心！'];
     case 'thanks':return ['villager',s.flags.returned==='early'?'守门人说你把小兽送回去了。这是干粮，还有我们写给王都的信。路上保重。':'这袋是我们凑的旅费，还有一封写给王都的见证信。昨晚多亏了你。'];
     default:return null;
   }
+}
+
+// Player-facing responses consult local experience. Unrelated discoveries
+// and other characters' hidden memories cannot change what a speaker says.
+function familiarLine(s,id,room){
+  const bond=lore.relation(s,id);
+  if(id==='ron'){
+    if(lore.knows(s,id,'murder'))return '我还没想好怎么跟娘开口。让我自己告诉她，好吗？';
+    if(lore.knows(s,id,'pledge'))return '今晚第一班我来。新人的名字，我都记住了。';
+    if(bond.fear>=3)return '你还嫌刚才围观的人不够多吗？别再问了。';
+    if(lore.knows(s,id,'safe'))return '刚才那声长嚎……小家伙认得它。我本来就下不去手。';
+    if(lore.knows(s,id,'kept'))return '多谢你安顿它。那把钥匙……你还带在身上吧？';
+    if(lore.knows(s,id,'absent')&&!s.flags.fought)return '笼子怎么空了……你进来的时候，有没有看见谁出去？';
+    if(room==='tavern'&&s.social.done.drunk)return '刚才的话……能先替我保密吗？';
+    if(room==='tavern'&&bond.trust>0)return '把凳子拉近些。有件事，我不敢跟队里的人说。';
+    if(room==='cellar'&&s.phase<2)return '轻点儿。石阶底下空，踩重了，楼上全听得见。';
+  }
+  if(id==='witness'&&bond.promise)return '我记得咱们的约定。'+bond.promise+'。';
+  if(id==='keeper'&&lore.knows(s,id,'asked')&&lore.knows(s,'hero','asked'))return '刚才那个人连名字都没留下。要是他再来，我会叫住他。';
+  if(id==='mayor'&&lore.knows(s,id,'relic'))return '把声音放低些。那晚的事，我已经全说了。';
+  if(id==='guard'&&lore.knows(s,id,'raid'))return '渡口已经清干净了。今晚我会多派两个人。';
+  if(id==='dyer'&&lore.knows(s,id,'collected'))return '今早罗恩来拿了披风。我替他扣的扣子，一个都没扣错。';
+  if(id==='veteran'&&bond.promise)return '今晚我带人去北门。你安心上路。';
+  return null;
 }

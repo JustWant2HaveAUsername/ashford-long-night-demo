@@ -1,15 +1,16 @@
 // Existing saves use the original note strings as discovery keys. Keep them
 // stable, and save the chosen dialogue separately from the quest state.
 const actionTitles={
+  ...Object.fromEntries(Object.entries(lore.topics).map(([id,t])=>[id,t.title])),
   witness:'石桥伏击的证人',inquiry:'柜台前的陌生人',askKeeper:'没留下的口信',scout:'门柱下的三角记号',erase:'擦去白痕',drunk:'罗恩的醉话',old:'老队长的最后一笔',
-  cart:'手车里的银毛',cage:'林间的回应',find:'巨兽寻子',return:'母兽带走幼崽',
+  cart:'手车里的银毛',cage:'笼中的白狼幼兽',find:'罗恩的供述',return:'母兽带走幼崽',
   keep:'石窖的钥匙',ledger:'盖着镇印的分账单',fight:'北门退敌',mentor:'罗恩的夜巡表',
   flee:'留下的徽章',guard:'旧巡夜人归队',raid:'渡口截赃',depose:'镇长下台',thanks:'写给王都的信'
 };
 const objectTitles={
-  potter:'陶灯上的陌生刻印',scribe:'三张相同的剿匪图',dyer:'老队长未还的布钱',
+  potter:'陶灯上的陌生刻印',scribe:'三张相同的剿匪图',dyer:'未曾穿上的披风',
   cobbler:'官靴上的红漆',ferryman:'镇长夜渡',carver:'吓坏队长的警哨',
-  '旧告示板':'旅店的寻物启事','车辙里的银毛':'通往值房的车辙','客账副本':'免单页的三角压印',
+  '皇家药剂师的悬赏':'药剂师的悬赏','旧告示板':'旅店的寻物启事','车辙里的银毛':'通往值房的车辙','客账副本':'免单页的三角压印',
   '走廊上的泥靴':'窗台与缺角靴印','调任申请':'罗恩的调任申请','被刮伤的石板':'暗门前的拖痕'
 };
 function objectTitle(o){return objectTitles[o.id]??objectTitles[o.name]??o.name;}
@@ -35,12 +36,12 @@ function oldMemory(note){
   const late=state.flags.returned==='late';
   const contexts=[
     ['inn',0,{}],['inn',1,{scout:true}],['tavern',0,{}],['gate',0,{}],
-    ['yard',0,{cart:true}],['yard',2,{}],['yard',late?2:0,{cub:true}],
+    ['yard',0,{cart:true}],['yard',2,{}],['yard',late?2:0,{sawCub:true}],
     ['gate',2,{evacuated:true}],['yard',3,{kept:true,old:true}],
     ['gate',3,{ledger:true}],['square',3,{...state.flags,thanked:false,deposed:false}]
   ];
   for(const [place,phase,flags] of contexts){
-    const a=actions(restoreClock({place,phase,flags})).find(item=>item.note===note);
+    const a=actions(restoreClock({...fresh(),place,phase,flags})).find(item=>item.note===note);
     if(!a)continue;
     const source=Object.values(scenes).flat().find(o=>o.acts?.includes(a.id));
     const line=actionLine(source,a.id,{flags:state.flags,story:a.story});
@@ -73,6 +74,7 @@ function openBook(endings,index=0){
   bookEndings=endings;bookIndex=index;
   entries=endings?unlocked:state.notes.map(note=>state.memories?.[note]??oldMemory(note)).reverse();
   $('journal').dataset.mode=endings?'endings':'notes';
+  $('peoplePage').hidden=true;$('peopleTab').hidden=endings;$('peopleTab').textContent='人物志';
   $('bookName').textContent=endings?'异闻录':'见闻簿';
   $('closeBook').textContent='合上';
   $('memory').hidden=true;$('bookFooter').hidden=false;
@@ -139,6 +141,7 @@ function showEnding(item){
   };
 }
 function recall(entry,position){
+  $('peopleTab').hidden=true;
   memory={entry,position,index:0};
   $('notebook').hidden=$('bookFooter').hidden=true;
   $('memory').hidden=false;
@@ -175,7 +178,7 @@ function advanceMemory(){
 function backInBook(){
   if(memory){
     const position=memory.position;
-    memory=null;cancelAnimationFrame(memoryLoop);
+    memory=null;cancelAnimationFrame(memoryLoop);$('peopleTab').hidden=false;
     $('memory').hidden=true;
     $('notebook').hidden=$('bookFooter').hidden=false;
     $('bookName').textContent='见闻簿';$('closeBook').textContent='合上';
@@ -197,6 +200,17 @@ function bookKey(e,k){
     }
     return;
   }
+  if(!bookEndings&&k==='p'){e.preventDefault();if(!e.repeat)togglePeople();return;}
+  if(!$('peoplePage').hidden){
+    const rows=[...$('peopleList').children];
+    if(rows.length&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','w','s'].includes(k)&&e.target!==$('personSheet')){
+      e.preventDefault();
+      const i=rows.findIndex(b=>b.getAttribute('aria-pressed')==='true');
+      const row=rows[(i+(['ArrowLeft','ArrowUp','w'].includes(k)?-1:1)+rows.length)%rows.length];
+      row.focus();row.click();
+    }
+    return;
+  }
   if(k==='ArrowLeft'||k==='ArrowRight'){
     e.preventDefault();turnPage(k==='ArrowLeft'?-1:1);return;
   }
@@ -213,7 +227,57 @@ function bookKey(e,k){
   }
 }
 window.addEventListener('resize',()=>{
-  if(!$('journal').open||bookEndings||memory)return;
+  if(!$('journal').open||bookEndings||memory||!$('peoplePage').hidden)return;
   const selected=Array.from($('noteList').children).indexOf(document.activeElement);
   turnPage(0,bookIndex*pageSize+Math.max(0,selected));
 });
+
+// Render only what the player has witnessed. Author profiles, other minds,
+// exact relationship scores and unvisited names stay out of the notebook.
+function contactName(id){
+  if(id==='burglar'&&state.social.met[id].room==='innUp')return '金发青年';
+  return cast[id].name;
+}
+function showContact(id){
+  const list=$('peopleList'),sheet=$('personSheet');
+  for(const row of list.children)row.setAttribute('aria-pressed',String(row.dataset.role===id));
+  sheet.replaceChildren();sheet.scrollTop=0;
+  const add=(tag,text,cls='')=>{
+    const el=document.createElement(tag);
+    el.className=cls;el.textContent=text;sheet.append(el);return el;
+  };
+  if(!id){add('p','还没有记下认识的人。');return;}
+  const bust=add('canvas','');
+  bust.width=bust.height=256;bust.setAttribute('aria-hidden','true');
+  if(faces[id])paintBust(bust,id,0,false,0);
+  const met=state.social.met[id],r=lore.relation(state,id);
+  add('h3',contactName(id));
+  add('p','上次遇见 · '+(areaName[met.room]??'灰渡镇')+' · '+clockText(met.at));
+  const tone=r.fear>=3?'说话时明显紧张':r.trust<0?'对我有所戒备':r.trust>=3?'愿意信任我':r.trust>0?'已渐渐熟络':'初识';
+  add('p',tone+(r.debt>0?'，记得我的相助':'')+'。');
+  if(r.promise)add('p','约定 · '+r.promise);
+  const heard=lore.perspective(state,'hero').knowledge;
+  if(heard.some(k=>k.key==='cloak')&&['ron','gardener','dyer'].includes(id))add('p','罗恩的父亲是老队长，母亲是织工，染布婆婆是他的外婆。','record');
+  for(const item of heard.filter(k=>k.source===lore.name(id))){
+    const paragraph=add('p',item.text,'record');
+    const meta=document.createElement('small');
+    meta.textContent=item.kind+' · '+clockText(item.at);paragraph.prepend(meta);
+  }
+}
+function togglePeople(){
+  if(memory||bookEndings)return;
+  const show=$('peoplePage').hidden;
+  $('peoplePage').hidden=!show;
+  $('notebook').hidden=$('bookFooter').hidden=show;
+  $('peopleTab').textContent=show?'见闻簿':'人物志';
+  $('bookName').textContent=show?'人物志':'见闻簿';
+  if(!show){turnPage(0);return;}
+  sound.fx('page');
+  const contacts=Object.keys(state.social.met).filter(id=>Object.hasOwn(cast,id)).reverse();
+  $('peopleList').scrollLeft=0;$('peopleList').scrollTop=0;
+  $('peopleList').replaceChildren(...contacts.map(id=>{
+    const row=button(contactName(id),()=>showContact(id));row.dataset.role=id;return row;
+  }));
+  showContact(contacts[0]);
+}
+$('peopleTab').onclick=togglePeople;
