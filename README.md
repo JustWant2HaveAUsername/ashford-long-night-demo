@@ -64,9 +64,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接**　第二阶段的 11 项本地回归通过，覆盖 31 张地图、361 个时钟检查点、人物认知隔离、两案取证、关系修复、物品归属、目标时间选择、移动和触控。云存档使用隔离模拟服务，已验证跨设备保留关系。两个单文件版均已重建并通过交互测试。GitHub 和正式站状态待上传后核验。
+**当前交接**　第二阶段的 11 项本地回归通过，覆盖 31 张地图、361 个时钟检查点、人物认知隔离、两案取证、关系修复、物品归属、目标时间选择、移动和触控。云存档使用隔离模拟服务，已验证跨设备保留关系。两个单文件版均已重建并通过交互测试。[游戏提交 a5be6e2](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/a5be6e2) 已同步 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 b0c79594](https://b0c79594.ashford-long-night-demo.pages.dev/)）。从正式域名直接下载全部 37 个文件，与本地版本逐字节比对，一致。后续单独的交接文档提交不改变游戏版本。
 
-**上一版发布记录**　第一阶段已通过下列九项本地测试。时间测试对照 361 个逐分钟与快进结果，检查 15 种日程状态。隔离浏览器复测现场、错过、读档、擦除、追赶、换岗中移动和双设备冲突，云端使用模拟服务。两个单文件版本已重建并通过夜间测试。[游戏提交 776909e](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/776909e) 已同步 GitHub，并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 e99695f6](https://e99695f6.ashford-long-night-demo.pages.dev/)）。首次检查时 `game.js` 仍为旧版，分发后从正式域名重新下载全部 36 个文件，逐字节比对全部一致。后续交接文档提交不改变游戏版本。
+**上一版发布记录**　第一阶段已通过当时的九项本地测试。时间测试对照 361 个逐分钟与快进结果，检查 15 种日程状态。隔离浏览器复测现场、错过、读档、擦除、追赶、换岗中移动和双设备冲突，云端使用模拟服务。两个单文件版本已重建并通过夜间测试。[游戏提交 776909e](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/776909e) 已同步 GitHub，并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 e99695f6](https://e99695f6.ashford-long-night-demo.pages.dev/)）。首次检查时 `game.js` 仍为旧版，分发后从正式域名重新下载全部 36 个文件，逐字节比对全部一致。后续交接文档提交不改变游戏版本。
 
 | 版本 | 已实现 | 验证与限制 |
 | --- | --- | --- |
