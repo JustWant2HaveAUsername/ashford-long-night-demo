@@ -181,18 +181,6 @@ async function opening(){
   await line('keeper','把钥匙收好。夜里冷，床上给你多放了一条毯子。');
   await threshold(mayor,'out');
 }
-const encounterLines={
-  scout:[
-    ['stranger','刚进镇的那位猎魔人，住的是哪一间？我是替商队捎话的。','keeper'],
-    ['keeper','楼上靠街。你把话留给我，我转告。','stranger']
-  ],
-  mark:[
-    ['hero','他在门柱下画了个三角……那是我的房间。']
-  ],
-  ledger:[
-    ['burglar','……你还醒着？见鬼！']
-  ]
-};
 async function attackOnTown(){
   const prowlers=[actor(null,16,-2,'monster'),actor(null,18,-2,'monster')];
   const hunters=[actor('hunter',26,7),actor('guard',26,7)];

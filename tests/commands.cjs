@@ -10,7 +10,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
     page.setDefaultTimeout(12000);
     await page.goto(pathToFileURL(path.resolve(process.argv[2]||'dist/index.html')).href);
     const run=s=>page.evaluate(s),wait=s=>page.waitForFunction(s);
-    await run(`state=advanceTime({...fresh(),begun:true},1259);area='tavern';pos=[16,13];showGame();render();
+    await run(`state=advanceTime({...fresh(),begun:true},1259);area='tavern';pos=[16,13];startRecording();showGame();render();
       window.api=window.ashfordNPC;window.ron=()=>api.status('ron');passTime(1260)`);
     await wait("state.travel.ron.step?.t>0");
     assert(await run("api.interrupt('ron')"));
@@ -27,6 +27,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
     assert(ticket);
     assert.equal(await run('ron().stack[0].token'),'ronLeaves');
     assert(!await run("api.cancel('ron','old')"));
+    assert(require('../tools/simulate.cjs').replay(await run("ashfordReplay.recording()")).ok);
     await run("saveJourney();restoreJourney(readGuest());render()");
     assert.equal(await run('ron().job.token'),ticket);
     assert(await run("api.cancel('ron',ron().job.token)"));
@@ -40,13 +41,14 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
     await run("passTime(1273,true)");
     await wait("ron().room==='cellar'&&ron().status==='idle'");
     assert.equal(await run("worldSnapshot(state).actors.ron.location.room"),'cellar');
-    await run("state={...fresh(),begun:true};area='town';pos=[13,12];render()");
+    await run("state={...fresh(),begun:true};area='town';pos=[13,12];startRecording();render()");
     assert(await run("api.talk('villager')"));
     assert(await run("open&&Math.abs(api.status('villager').x-13)+Math.abs(api.status('villager').y-12)===1"));
     await run("closeScene()");
     assert(await run("api.dispatch('villager',{room:'inn',x:12,y:14})"));
     await wait("api.status('villager').room==='inn'&&api.status('villager').status==='idle'");
     assert(await run("!api.list().some(o=>o.id==='villager')"));
+    assert(require('../tools/simulate.cjs').replay(await run("ashfordReplay.recording()")).ok);
     await run("for(const id in cast)if(id!=='hero')state=lore.meet(state,id,'town');");
     await page.keyboard.press('j');await page.keyboard.press('p');
     await page.click('[data-role=ron]');

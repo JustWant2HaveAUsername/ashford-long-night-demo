@@ -193,13 +193,19 @@ const travel=(()=>{
       }
     }
   }
-  function tick(s,dt,p){
+  function tick(s,dt,p,report){
     let repaint=false;
     const actors=Object.entries(s.travel??{}).filter(([,a])=>a.step||a.job&&!a.paused);
     actors.sort(([,a],[,b])=>(b.job?.priority??0)-(a.job?.priority??0));
     for(const [id,a] of actors){
-      const before=a.room,was=a.step;
+      const before=a.room,was=a.step,blocked=a.blocked,last=a.last;
       update(s,id,a,dt,p);
+      if(report){
+        if(blocked!==a.blocked)report('traffic',{id,room:a.room,reason:a.blocked??'clear',token:a.job?.token});
+        if(before!==a.room)report('crossing',{id,from:before,room:a.room,door:was.exit.door});
+        if(last!==a.last)report('task',{id,...a.last,room:a.room});
+        if(!s.travel[id])report('exit',{id,room:before});
+      }
       if((was||a.step||a.leaving)&&(p.room===before||p.room===a.room))repaint=true;
     }
     return repaint;
@@ -227,7 +233,23 @@ const travel=(()=>{
     }
     return {...o,x:u+(x-u)*t,y:v+(y-v)*t,frame:Math.floor(t*8)%8,face:a.face};
   }
-  return {locate,task,control,firstDoor,tick,pose,ferry};
+  // Save the unconsumed route only in simulation checkpoints. Replanning
+  // after a fork can choose a different lane around a moving obstacle.
+  function routes(s){
+    const result={};
+    for(const [id,a] of Object.entries(s.travel??{})){
+      const plan=plans.get(a);
+      if(plan)result[id]={path:plan.path,door:plan.door?.id};
+    }
+    return result;
+  }
+  function loadRoutes(s,routes){
+    for(const [id,{path,door}] of Object.entries(routes)){
+      const a=s.travel[id];
+      plans.set(a,{path,door:door&&scenes[a.room].find(o=>o.id===door)});
+    }
+  }
+  return {locate,task,control,firstDoor,tick,pose,ferry,routes,loadRoutes};
 })();
 
 // These stops are shared by the real-time scheduler and fast-forward. A
@@ -244,7 +266,7 @@ const watchPosts={
   toLock:['burglar','innUp',[[22,11],[21,11],[22,12]]],
   withdraw:['burglar','camp',[[14,10]]]
 };
-function advanceJourney(s,until,p,waiting,observe=()=>null){
+function advanceJourney(s,until,p,waiting,observe=()=>null,report){
   const context={guarding:p.room==='innUp'&&p.tiles[0][0]>=20&&p.tiles[0][1]<=12};
   if(s.phase>=2||!Number.isInteger(until)||until<=s.clock.minute)return {next:s};
   until=Math.min(until,midnight);
@@ -253,6 +275,7 @@ function advanceJourney(s,until,p,waiting,observe=()=>null){
   function elapse(end){
     if(!waiting||!next.travel)return;
     let ms=(end-next.clock.minute)*2000;
+    const track=report&&((type,data)=>report(type,{...data,minute:Math.floor(end-(ms-100)/2000)}));
     // Bound retries for a stationary obstruction, but continue a newly
     // unblocked route during the same wait, not on the next player input.
     let stalled=0;
@@ -260,7 +283,7 @@ function advanceJourney(s,until,p,waiting,observe=()=>null){
       const blocked=Object.values(next.travel).every(a=>!a.step&&(!a.job||a.paused||a.blocked));
       stalled=blocked?stalled+1:0;
       if(stalled>8)break;
-      travel.tick(next,Math.min(100,ms),p);ms-=100;
+      travel.tick(next,Math.min(100,ms),p,track);ms-=100;
     }
   }
   for(const {at,id} of events){
@@ -293,9 +316,10 @@ function advanceJourney(s,until,p,waiting,observe=()=>null){
     for(const stop of shifts[id]??[])schedule(stop.id,stop.room,[[stop.x,stop.y]]);
     // A live exchange commits only after the speakers finish. Until then
     // no one can question the keeper or inspect a mark that doesn't exist.
-    if(seen&&(id==='inquiry'||id==='mark')){
-      event.result='pending';break;
-    }
+    const pending=seen&&(id==='inquiry'||id==='mark');
+    if(pending)event.result='pending';
+    report?.('schedule',{id,minute:at,result:event.result});
+    if(pending)break;
     if(next.flags.scoutGone&&['toCounter','inquiry','toMark','mark'].includes(id))continue;
     if(next.flags.burglarFled&&['toLock','attempt','withdraw'].includes(id))continue;
     if(id==='toMark'&&occurred(next,'inquiry')!=='answered')continue;

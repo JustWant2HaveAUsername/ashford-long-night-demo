@@ -2,7 +2,7 @@
 // of the browser's refresh rate. No rendering or system clock is required.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({assert,console});
-for(const file of ['timeline','lore','game','world','cast','residents','frontier','tents','north','details','routines']){
+for(const file of ['timeline','lore','game','world','cast','residents','frontier','tents','north','details','routines','travel','simulation']){
   vm.runInContext(fs.readFileSync('dist/'+file+'.js','utf8'),ctx);
 }
 const ui=fs.readFileSync('dist/ui.js','utf8');
@@ -15,6 +15,9 @@ const motionPreference={matches:false},sound={fx(){}},$=()=>({open:false});
 const pauseStart=null,cinematic=false;
 function drawWorld(room,s,p){point=p;}
 function render(){point=pos;}
+function liveInput(c){
+  if(c.type==='land')pos=currentStep.to;
+}
 async function trace(changes,dt){
   clock=0;area='town';pos=point=[17,14];onTitle=false;
   assert(!moving&&!pressedDirections.size&&!pending);

@@ -5,8 +5,8 @@ let state=fresh(), area='inn', pos=[...start.inn], face='up', open=false, final=
 let moving=false, pending=null, sceneVersion=0;
 let reaching=false;
 const opposite=Object.fromEntries(compass.map((d,i)=>[d,compass[(i+4)%8]]));
-const movementRate=.8;
-const stepTime=118/movementRate;
+const movementRate=simulation.movementRate;
+const stepTime=simulation.stepMs;
 const pressedDirections=new Map();
 let currentStep=null;
 let accountSave=null;
@@ -31,6 +31,7 @@ function restoreJourney(saved){
       else pos=[...start[area]];
     }
   }catch{state=fresh();area='inn';pos=[...start.inn];}
+  if(window.ashfordReplay)startRecording();
 }
 restoreJourney(readGuest());
 function button(label,onClick){
@@ -69,11 +70,7 @@ function drawField(){
   drawWorld(area,state,pos,face,0,open?null:target);
 }
 function adjacent(){
-  const [dx,dy]=directions[face], [x,y]=pos;
-  const objects=activeObjects(area,state).filter(o=>!state.travel?.[o.id]?.step?.sail);
-  const front=clearCorner(x,y,dx,dy,playerBlocked)&&objects.find(o=>covers(o,x+dx,y+dy));
-  return front||objects.find(o=>covers(o,x,y))||
-    objects.find(o=>sides({x,y}).some(([a,b])=>covers(o,a,b)));
+  return simulation.adjacentTo({state,area,pos,face});
 }
 // Keep the full line laid out while the pen moves, including on small screens.
 let writing=null;
@@ -139,6 +136,7 @@ function showScene(title,story,options=[],isFinal=false,role){
 }
 function closeScene(){
   if(final)return;
+  liveInput({type:'close'});
   open=false;endDialogue();render();canvas.focus({preventScroll:true});
 }
 function hasJourney(){
@@ -172,9 +170,8 @@ async function begin(){
   showGame();
   await runCutscene(opening);
   if(sceneVersion!==version)return;
-  state.begun=true;
-  leaveShot(state,'mayor','town','town',7,12,7,11,'town',[[18,12]]);
-  for(const [id,room] of [['ron','town'],['mayor','inn'],['keeper','inn']])state=lore.meet(state,id,room);
+  state=simulation.openingState();
+  startRecording();
   render();
 }
 function readEndings(){
@@ -198,25 +195,11 @@ function rememberEnding(journey=state){
   if(accountSave){saveJourney();return;}
   try{localStorage.setItem(endingKey,JSON.stringify(unlocked));}catch{}
 }
-function enter(o){
-  sound.fx(o.flap?'flap':o.type==='stairs'||o.type==='sign'||o.type==='winch'?'step':'door',area);
-  const [x,y]=o.spawn;
-  const tile=[o.spawn,...sides({x,y})].find(([u,v])=>
-    !tileBlocked(o.door,u,v,state)&&!travelReserved(state,o.door,u,v));
-  if(!tile)return;
-  if(o.type==='winch')delete state.ferry;
-  area=o.door;
-  pos=[...tile];
-  face=o.id==='tentOut'||o.id==='townGate'||o.id==='crossSouth'||o.id==='trailBack'||o.id==='campBack'?'down':'up';
-  render();canvas.focus({preventScroll:true});
-}
 async function interact(o=adjacent()){
   if(!o||open||onTitle||cinematic||state.phase===4||o.show&&!o.show(state)||o.hide&&o.hide(state))return;
   stopInput();
-  if(street.interact(o))return;
-  const closestX=Math.min(o.x+(o.w||1)-1,Math.max(o.x,pos[0]));
-  const closestY=Math.min(o.y+(o.h||1)-1,Math.max(o.y,pos[1]));
-  face=heading(closestX-pos[0],closestY-pos[1])??face;
+  if(liveInput({type:'contact',id:o.id}))return;
+  face=simulation.toward(pos,o)??face;
   if(!o.door)sound.fx(o.id==='cage'?'cub':o.id==='beast'?'growl':'touch');
   const version=sceneVersion;
   if(!motionPreference.matches){
@@ -239,38 +222,22 @@ async function interact(o=adjacent()){
     }finally{gesture=null;reaching=false;}
   }
   if(onTitle||version!==sceneVersion||$('journal').open)return;
-  if(o.id==='crookedTree'){
-    if(!state.flags.treeClue)return;
-    enter(o);
-    showScene('歪脖子树','你顺着树枝发现了密林中暗藏的道路');
+  const first=liveInput({type:'inspect',id:o.id});
+  if(o.door){
+    sound.fx(o.flap?'flap':o.type==='stairs'||o.type==='sign'||o.type==='winch'?'step':'door',area);
+    if(first){
+      render();canvas.focus({preventScroll:true});
+      if(o.id==='crookedTree')showScene('歪脖子树','你顺着树枝发现了密林中暗藏的道路');
+    }
     return;
   }
-  if(o.id==='looseCrate'){
-    state={...state,flags:{...state.flags,warehouseHatch:true}};
-  }
-  if(o.id==='waybill')state={...state,flags:{...state.flags,treeClue:true}};
-  if(o.door){enter(o);return;}
-  state=lore.inspect(state,o,area);
-  const first=objectLine(o,area,state.phase,state);
-  if(o.note&&!state.notes.includes(o.note)){
-    state={...state,notes:[...state.notes,o.note]};
-    recordMemory(o.note,objectTitle(o),[first]);
-  }
-  const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id,first)]);
+  if(!first)return;
+  const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id)]);
   showScene(first.name,first.text,options,false,first.role);
 }
-function objectLine(o,room,phase,s){
-  const role=o.role??o.id;
-  const inBattle=o.id.startsWith('skirmish');
-  const ron=role==='ron'&&room==='cellar'?'别站在门口……外面的声音你也听见了吧？':null;
-  const reply=s&&o.type==='npc'&&!inBattle?familiarLine(s,role,room):null;
-  const intro=o.type==='npc'?(inBattle?o.say:reply??o.greeting??ron??prompts[role]??o.say):
-    o.id==='bell'&&phase===1?'钟绳猛地抖起来。门缝间掠过一片火光。':o.say;
-  return {name:o.name,text:intro,role:o.type==='npc'?role:null};
-}
-async function perform(o,id,first=objectLine(o,area,state.phase)){
+async function perform(o,id){
   if(cinematic)return;
-  const previous=state.phase,version=sceneVersion;
+  const version=sceneVersion;
   sound.fx(id==='return'?'cub':id==='night'?'door':'touch');
   if(!objectActions(state,o).some(a=>a.id===id))return;
   if(id==='ledger')return;
@@ -278,26 +245,14 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
   if(id==='evacuate')await runCutscene(rescueOpening);
   if(id==='fight')await runCutscene(eliteDuel);
   if(version!==sceneVersion)return;
-  if(id==='night')street.finishWait();
-  const before=state;
-  const slept=id==='night'?advanceJourney(before,breakIn,{room:area,tiles:[pos]},true).next:null;
-  state=act({...state,place:o.place},id,slept);
-  if(slept)state=keepPlayerTile(state,area,pos);
-  reconcileTravel(before,state,id);
-  const result=actionLine(o,id,state);
-  if(state.notes.length>before.notes.length){
-    const note=state.notes[state.notes.length-1];
-    recordMemory(note,actionTitles[id],memoryLines(id,first,result));
-  }
+  const result=liveInput({type:'choose',id:o.id,action:id});
+  if(!result)return;
   sound.sync(state.phase);
   if(state.phase===4){
     rememberEnding();
     await runCutscene(()=>roadCredits(state.story));
     if(version===sceneVersion)showTitle();
     return;
-  }
-  if(previous!==state.phase&&state.phase>=2){
-    area='town';pos=state.phase===2?[17,7]:[17,14];face='up';
   }
   if(id==='fight'){closeScene();return;}
   showScene(result.name,result.text,[],false,result.role);
@@ -329,7 +284,7 @@ async function takeStep(dir){
   const version=sceneVersion;
   const step={point:pos,started:gameNow()};
   aimStep(step,dir);
-  if(step.blocked){render();return false;}
+  if(step.blocked){liveInput({type:'blocked',dir:step.dir});render();return false;}
   currentStep=step;
   await new Promise(resolve=>{
     function frame(now){
@@ -340,8 +295,8 @@ async function takeStep(dir){
       step.elapsed+=Math.min(40,Math.max(0,now-step.lastFrame));
       step.lastFrame=Math.max(now,step.lastFrame);
       const fraction=Math.min(1,step.elapsed/duration);
+      step.point=step.from.map((u,i)=>u+(to[i]-u)*fraction);
       if(!motionPreference.matches){
-        step.point=step.from.map((u,i)=>u+(to[i]-u)*fraction);
         const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
         drawWorld(area,state,step.point,face,frameIndex,null);
       }
@@ -350,17 +305,10 @@ async function takeStep(dir){
     }
     gameFrame(frame);
   });
+  if(version===sceneVersion&&!step.blocked)liveInput({type:'land',dir:step.dir});
   currentStep=null;
   if(version!==sceneVersion)return false;
-  if(step.blocked){render();return false;}
-  pos=step.to;
-  if(typeof street!=='undefined')street.footstep();
-  const crossing=gateCrossing(area,pos,step.dir,state);
-  if(crossing){
-    const [room,[x,y]]=crossing;
-    const lane=[x,16,17,18].find(u=>!tileBlocked(room,u,y,state)&&!travelReserved(state,room,u,y));
-    if(lane){area=room;pos=[lane,y];}
-  }
+  if(step.blocked){liveInput({type:'blocked',dir:step.dir});render();return false;}
   sound.fx('step',area);stride=(stride+4)%8;render();
   return true;
 }
@@ -603,7 +551,7 @@ showTitle();
 
 // Only free exploration consumes time. No catch-up after losing visibility,
 // pausing, a slow frame, or restoring a local/cloud journey.
-const msPerMinute=2000;
+const msPerMinute=simulation.minuteMs;
 function resetClockSample(){clockSample=null;clockElapsed=0;}
 function clockRunning(){
   return state.begun&&!onTitle&&!cinematic&&!open&&!reaching&&
@@ -681,19 +629,13 @@ waitSky.querySelector('[fill="url(#twilight)"]').setAttribute('fill','url(#wait-
 $('waitBox').querySelector('.waitSky').append(waitSky);
 // Waiting stops at a nearby incident. The player keeps control throughout.
 async function passTime(until,waiting=false){
-  if(waiting)street.finishWait();
   const before=state;
-  const {next,seen}=advanceJourney(before,until,{room:area,tiles:[pos]},waiting,street.nearby);
-  if(next===before)return;
-  if(!waiting&&next.clock.events.length===before.clock.events.length){
-    state.clock=next.clock;
+  if(!liveInput({type:waiting?'wait':'minute',until})){
     displayHour();
     if(!moving&&state.clock.minute%10===0)saveJourney();
     return;
   }
-  state=keepPlayerTile(next,area,pos);
   if(waiting&&!motionPreference.matches)canvas.animate([{opacity:.1},{opacity:1}],{duration:330});
-  if(seen)street.begin(seen);
   sound.sync(state.phase);
   if(occurred(state,'pack')==='atGate'&&!occurred(before,'pack'))sound.fx('growl');
   render();

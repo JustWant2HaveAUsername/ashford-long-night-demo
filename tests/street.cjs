@@ -1,6 +1,15 @@
 const {chromium}=require('playwright-core');
 const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=require('node:assert/strict');
 (async()=>{
+ const sim=require('../tools/simulate.cjs');
+ async function verify(type){
+   const log=await run('ashfordReplay.recording()');
+   const replay=sim.replay(log);
+   assert(log.events.some(e=>e.type===type),type);
+   assert.deepEqual(JSON.parse(JSON.stringify(replay.events)),log.events);
+   assert.deepEqual(JSON.parse(JSON.stringify(replay.snapshot)),log.end);
+   assert(replay.ok);
+ }
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
  const page=await browser.newPage({viewport:{width:1280,height:800}});
  const run=code=>page.evaluate(code),wait=code=>page.waitForFunction(code),errors=[];
@@ -8,7 +17,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   await page.route('https://**/*',r=>r.abort());page.setDefaultTimeout(13000);
   await page.goto(pathToFileURL(path.resolve(process.argv[2]||'dist/index.html')).href);
-  await run("state={...fresh(),begun:true};area='inn';pos=[15,10];showGame();render();passTime(1140,true)");
+  await run("state={...fresh(),begun:true};area='inn';pos=[15,10];startRecording();showGame();render();passTime(1140,true)");
   await wait("!$('speech').hidden&&$('speech').textContent.includes('猎魔人')");
   assert(await run(`(()=>{
     const el=$('speech'),css=getComputedStyle(el);
@@ -16,6 +25,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
       css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.textShadow!=='none'&&el.style.getPropertyValue('--voice')==='270';
   })()`));
   await run('freezeGame()');
+  await verify('speech');
   assert(await run(`(()=>{
     const a={room:'innUp',x:18,y:11,face:'up'};
     const blocked=fieldSense(state,a,'innUp',[18,9],true);
@@ -41,14 +51,16 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   await wait("$('speech').style.getPropertyValue('--voice')==='42'");
   await wait("state.flags.inquiry");
   assert(await run('state.memories[state.notes[0]].lines.length===2'));
-  await run("area='innUp';pos=[20,11];render();passTime(1155,true)");
+  await verify('memory');
+  await run("area='innUp';pos=[20,11];startRecording();render();passTime(1155,true)");
   await wait('state.suspicion?.ms>=425');
   assert(await run("!markedDoor(state)&&!open&&!cinematic"));
   await wait('state.flags.scoutGone');
   assert(await run("occurred(state,'mark')==='cancelled'&&!state.flags.scout"));
+  await verify('flee');
   await run("passTime(breakIn,true)");
   assert(await run("!atLock(state)&&occurred(state,'attempt')==='cancelled'"));
-  await run("state=advanceJourney({...fresh(),begun:true},1200,{room:'town',tiles:[[17,15]]},true).next;area='innUp';pos=[21,12];render();passTime(breakIn,true)");
+  await run("state=advanceJourney({...fresh(),begun:true},1200,{room:'town',tiles:[[17,15]]},true).next;area='innUp';pos=[21,12];startRecording();render();passTime(breakIn,true)");
   await wait('state.chase');
   assert(await run("!open&&!cinematic&&area==='innUp'&&!state.flags.ledger"));
   // Use normal player steps and door interactions throughout the chase.
@@ -73,17 +85,20 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   }
   await wait('state.chase?.drop&&!tileBlocked(area,...state.chase.drop,state)');
   assert(await run("!state.flags.ledger&&lore.custody(state).ledger==='town'&&!tileBlocked(area,...state.chase.drop,state)"));
+  await verify('drop');
   await run("saveJourney();restoreJourney(readGuest());render();walkToTarget('lostLedger')");
   await page.keyboard.press('e');await wait('state.flags.ledger');
   assert(await run("!open&&!cinematic&&state.loot.length===1&&!state.chase&&lore.custody(state).ledger==='hero'"));
   await run("passTime(midnight,true)");
   assert(await run("occurred(state,'withdraw')==='caught'"));
-  await run("state={...fresh(),begun:true};area='inn';pos=[15,10];render();street.finishWait()");
+  await verify('memory');
+  await run("state={...fresh(),begun:true};area='inn';pos=[15,10];startRecording();render()");
   assert(await run("ashfordNPC.converse([{id:'keeper',text:'<em>欢迎。</em>'},{id:'witness',text:'谢谢。'}])"));
   await wait("$('speech').textContent.includes('<em>')");
   assert(await run("!$('speech').querySelector('em')&&!open&&!cinematic"));
   await wait("$('speech').textContent.includes('谢谢')");
   assert(await run("!state.notes.length&&!state.flags.inquiry"));
+  await verify('converse');
   assert.deepEqual(errors,[]);
   console.log('PASS live speech, responsive layout, restore, suspicion, interrupted marking, pursuit, evidence and external dialogue');
  }catch(e){
