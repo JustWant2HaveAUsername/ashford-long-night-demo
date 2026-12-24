@@ -50,7 +50,9 @@ const current={room:'tavern',pos:[16,13],minute:1080,phase:0};
   assert(!/分赃|幼兽|披风|真实|供词/.test(JSON.stringify(context)));
   const stay={...good,text:'能再说一遍吗？',move:'stay'};
   for(const bad of [{...good,loot:'coins'},{...good,move:['quiet']},{...good,move:'steal'},{...good,checked:false},{...good,text:'白狼幼兽在地窖。'},
-    {...good,text:'镇长分赃。'},{...good,text:'<img>你好'},{...good,text:'好'.repeat(100)}]){
+    {...good,text:'镇长分赃。'},{...good,text:'今夜不带队，夜巡先缓一缓。'},
+    {...good,text:'镇北最近不太平。'},{...good,text:'先暂停巡逻。'},
+    {...good,text:'灰渡的夜不太安生。'},{...good,text:'外头说法不一。'},{...good,text:'<img>你好'},{...good,text:'好'.repeat(100)}]){
     const r=await call({answers:[bad,stay,review]});
     assert.equal(r.answer.attempt,2);assert.equal(r.answer.text,stay.text);
   }
