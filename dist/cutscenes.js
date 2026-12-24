@@ -195,6 +195,8 @@ const encounterLines={
 };
 // Ambient encounters only play in the room the player is actually in.
 async function visitInn(role,room,entry,goals,lines,exit,hide=[]){
+  const here=state.travel?.[role];
+  if(here?.room===room){entry=[here.x,here.y];goals=[entry];hide=[role];}
   const visitor=actor(role,...entry),hero=actor('hero',...pos);
   hero.face=heading(goals[0][0]-hero.x,goals[0][1]-hero.y)||'up';
   setShot(room,[visitor,hero],hide,state.phase);
@@ -205,7 +207,8 @@ async function visitInn(role,room,entry,goals,lines,exit,hide=[]){
   await followShotRoute(visitor,route??pathTo(room,entry,nearby,state,pos,hide)??[]);
   visitor.face='up';frameShot();
   for(const args of lines)await line(...args);
-  await threshold(visitor,exit);
+  // When the shot releases control the same traveller walks to the exit.
+  if(!here)await threshold(visitor,exit);
 }
 async function strangerAtInn(){
   await visitInn('stranger','inn',[12,16],[[17,9],[18,9]],encounterLines.scout,'stairs');
@@ -216,7 +219,7 @@ async function strangerMarks(){
 async function burglarArrives(){
   const thief=activeObjects('innUp',state).find(o=>o.id==='burglar');
   if(!thief)return;
-  const entry=[20,15],visitor=actor('burglar',...entry),hero=actor('hero',...pos);
+  const entry=state.travel?.burglar?[thief.x,thief.y]:[20,15],visitor=actor('burglar',...entry),hero=actor('hero',...pos);
   setShot('innUp',[visitor,hero],['burglar'],state.phase);
   shot.focus=visitor;
   const route=pathTo('innUp',entry,[[thief.x,thief.y]],state,pos,shot.hide);
@@ -229,6 +232,9 @@ async function strangerEscapes(){
   setShot('innUp',[intruder,watcher],['burglar'],state.phase);
   for(const args of encounterLines.ledger)await line(...args);
   await threshold(intruder,'stairs');
+  const runner=actor('burglar',22,7);
+  setShot('inn',[runner],['burglar'],state.phase);
+  await threshold(runner,'out');
   const thief=actor('burglar',7,11), hero=actor('hero',7,11);
   setShot('town',[thief],[],state.phase,true);
   await walkShot(thief,8,12);

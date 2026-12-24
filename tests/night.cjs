@@ -54,14 +54,15 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   await run('passTime(breakIn,true)');
   assert(await run("atLock(state)&&!tileBlocked(area,...pos,state)"));
   await run("state={...fresh(),begun:true};area='tavern';pos=[16,13];render();passTime(1260,true)");
-  assert(await run("!window.ashfordNPC.list().some(n=>n.id==='ron')&&!state.notes.length"));
+  assert(await run("ashfordNPC.status('ron').job.token==='ronLeaves'&&!state.notes.length"));
   await run("area='cellar';pos=[17,11];passTime(1275,true)");
   assert(await run("window.ashfordNPC.list().some(n=>n.id==='ron')&&!tileBlocked(area,...pos,state)"));
   await page.emulateMedia({reducedMotion:'no-preference'});
   await run("area='tavern';pos=[16,13];state=advanceTime({...fresh(),begun:true},1259);render();passTime(1260)");
-  assert(await run("routineRun.walks.some(w=>w.sprite.id==='ron')&&!npcWalking&&!cinematic"));
+  assert(await run("ashfordNPC.status('ron').job.room==='backyard'&&clockRunning()"));
   await press('ArrowRight');await page.waitForFunction('!moving&&pos[0]===17');
-  await page.waitForFunction('!routineRun');
+  await page.waitForFunction("ashfordNPC.status('ron').room==='town'");
+  assert(await run("!ashfordNPC.list('tavern').some(o=>o.id==='ron')&&ashfordNPC.list('town').some(o=>o.id==='ron')"));
   await run("area='inn';pos=[12,15];state=advanceTime({...fresh(),begun:true},1139);render();void passTime(1140)");
   await page.waitForFunction('!!lineAdvance');
   await press('k');await page.waitForFunction('!cinematic');

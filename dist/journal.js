@@ -241,6 +241,7 @@ function contactName(id){
 function showContact(id){
   const list=$('peopleList'),sheet=$('personSheet');
   for(const row of list.children)row.setAttribute('aria-pressed',String(row.dataset.role===id));
+  list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   sheet.replaceChildren();sheet.scrollTop=0;
   const add=(tag,text,cls='')=>{
     const el=document.createElement(tag);

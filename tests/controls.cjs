@@ -41,14 +41,19 @@ const {pathToFileURL}=require('node:url');
         assert(clip.startsWith('polygon('));
       }
       await shot('.pad','pad'+width);
-      await tap('#pauseButton');await tap('#reset');
+      await tap('#pauseButton');
+      // The mayor is walking while the menu is closed. Compare the full
+      // state at the actual pause boundary, including any unfinished edge.
+      const paused=await run('JSON.stringify(state)');
+      await tap('#reset');
       assert(await run("$('confirmBox').open&&$('pause').open&&pauseStart!==null"));
       assert(await run("$('confirmBox').scrollHeight<=$('confirmBox').clientHeight+1"));
       assert(await page.locator('#confirmDetail').evaluate(el=>el.clientHeight<=parseFloat(getComputedStyle(el).lineHeight)*2+1));
       if(width===320)await shot('#confirmBox','small');
       await key('j');assert(await run("!$('journal').open"));
       await tap('#confirmCancel');assert(await run("$('pause').open&&!$('confirmBox').open"));
-      assert.equal(await run('JSON.stringify(state)'),original);
+      assert.equal(await run('JSON.stringify(state)'),paused);
+      assert.deepEqual(await run('state.notes'),['旧线索']);
       await tap('#resume');
     }
     await run("area='town';pos=[12,14];render()");

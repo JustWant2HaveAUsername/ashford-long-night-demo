@@ -78,7 +78,7 @@ const mock=async route=>{
  // Keep the first device paused after its edit. If left running, elapsed
  // minutes are a second local edit and correctly trigger another conflict.
  await a.click('#continueGame');await a.keyboard.press('Escape');
- await a.evaluate("state=lore.commit(advanceTime(state,1155),'badge');state=lore.meet(state,'ron','tavern');state.notes.push('A');saveJourney()");
+ await a.evaluate("state=lore.commit(advanceJourney(state,1155,{room:area,tiles:[pos]},true).next,'badge');travel.tick(state,80,{room:area,tiles:[pos]});travel.control(state,'stranger','interrupt');state=lore.meet(state,'ron','tavern');state.notes.push('A');saveJourney()");
  await synced(a);
  await second.click('#continueGame');
  await second.evaluate("state.notes.push('B');saveJourney()");
@@ -90,6 +90,8 @@ const mock=async route=>{
  await second.click('#closeAccount');await second.reload();await synced(second);
  assert.deepEqual(await second.evaluate('state.notes'),['guest','A']);
  assert(await second.evaluate('state.clock.minute===1155&&markedDoor(state)&&!state.flags.scout&&lore.candid(state)&&state.social.met.ron.room==="tavern"'));
+ assert(await second.evaluate("ashfordNPC.status('stranger').status==='paused'&&state.travel.stranger.step.t>0"));
+ assert.deepEqual(await second.evaluate("state.travel.stranger"),await a.evaluate("state.travel.stranger"));
  await second.click('#continueGame');
  await second.context().setOffline(true);
  await second.evaluate("state.notes.push('offline');saveJourney()");

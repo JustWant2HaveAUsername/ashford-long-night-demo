@@ -105,16 +105,43 @@ const scenes={
   ]
 };
 const woods=[[1,2],[2,4],[1,8],[2,14],[1,17],[3,20],[4,20],[20,20],[32,20],[32,13],[32,5],[39,5],[38,2],[52,5],[53,8],[51,18],[49,19],[41,17],[34,18],[38,20],[52,20],[9,2],[21,3],[14,3],[20,3],[3,13],[13,10],[19,15],[31,10],[2,10],[2,18],[31,2]];
-function activeObjects(area,s){
+function postedObjects(area,s){
   const poses=s.npcs?.[s.phase]?.[area];
   return scenes[area].filter(o=>(!o.show||o.show(s))&&(!o.hide||!o.hide(s)))
     .map(o=>o.type==='npc'&&poses?.[o.id]?{...o,...poses[o.id]}:o);
 }
+// A traveller replaces every authored post, including during a change of shift.
+// Dialogue is tied to the actual post. Crossing a street never unlocks a room action.
+function activeObjects(area,s){
+  const posted=postedObjects(area,s);
+  if(!s.travel)return posted;
+  const objects=posted.filter(o=>o.type!=='npc'||!s.travel[o.id]);
+  for(const [id,a] of Object.entries(s.travel)){
+    if(a.room!==area)continue;
+    const post=posted.find(o=>o.type==='npc'&&o.id===id);
+    const sprite=post??scenes[a.origin]?.find(o=>o.id===id&&o.type==='npc');
+    if(!sprite)continue;
+    const transit=post?{}:{show:null,hide:null,acts:[],greeting:'抱歉，我还得赶路。'};
+    objects.push({...sprite,...transit,x:a.x,y:a.y,face:a.face??sprite.face});
+  }
+  return objects;
+}
+function travelReserved(s,room,x,y,except){
+  for(const [id,a] of Object.entries(s.travel??{})){
+    const step=a.step;
+    if(id===except||!step)continue;
+    if(a.room===room&&step.x===x&&step.y===y)return true;
+    if(a.room===room&&step.u===x&&step.v===y)return true;
+    const e=step.exit;
+    if(e?.room===room&&(e.x===x&&e.y===y||e.u===x&&e.v===y))return true;
+  }
+  return false;
+}
 function covers(o,x,y){
   return x>=o.x&&x<o.x+(o.w??1)&&y>=o.y&&y<o.y+(o.h??1);
 }
-function tileBlocked(area,x,y,s,hidden=[]){
-  if(area==='north')return northBlocked(x,y)||activeObjects(area,s).some(o=>!hidden.includes(o.id)&&covers(o,x,y));
+function tileBlocked(area,x,y,s,hidden=[],objects=activeObjects(area,s)){
+  if(area==='north')return northBlocked(x,y)||objects.some(o=>!hidden.includes(o.id)&&covers(o,x,y));
   if(x<1||y<1||x>=COLS-1||y>=ROWS-1)return true;
   const inside=o=>covers(o,x,y);
   if(area==='town'){
@@ -124,7 +151,7 @@ function tileBlocked(area,x,y,s,hidden=[]){
     const [a,b,w,h]=bounds[area];
     if(!inside({x:a,y:b,w,h})||fixtures[area].some(o=>inside(o)&&(!o.show||o.show(s))))return true;
   }
-  return activeObjects(area,s).some(o=>!hidden.includes(o.id)&&o.type!=='tracks'&&inside(o));
+  return objects.some(o=>!hidden.includes(o.id)&&o.type!=='tracks'&&inside(o));
 }
 // Coordinates are in world tiles. A diagonal needs both side squares clear,
 // including any reserved position (the player during an NPC walk).
@@ -147,10 +174,10 @@ const edges=Object.values(directions).map(([dx,dy])=>[dx,dy,Math.hypot(dx,dy)]);
 function pathTo(area,from,goals,s,avoid,hidden=[]){
   // A* with Euclidean estimates and true edge lengths. Cache collision only
   // for this search so doors, story phases and moving actors stay current.
-  const solid=new Map(),best=new Map();
+  const solid=new Map(),best=new Map(),objects=activeObjects(area,s);
   const blocked=(x,y)=>{
     const id=y*COLS+x;
-    if(!solid.has(id))solid.set(id,(avoid?.[0]===x&&avoid[1]===y)||tileBlocked(area,x,y,s,hidden));
+    if(!solid.has(id))solid.set(id,(typeof avoid==='function'?avoid(x,y):avoid?.[0]===x&&avoid[1]===y)||tileBlocked(area,x,y,s,hidden,objects));
     return solid.get(id);
   };
   const queue=[];

@@ -24,6 +24,7 @@
 <script defer src="./art.js"></script>
 <script defer src="./details.js"></script>
 <script defer src="./routines.js"></script>
+<script defer src="./travel.js"></script>
 <script defer src="./scenery.js"></script>
 <script defer src="./furnishings.js"></script>
 <script defer src="./people.js"></script>
@@ -159,7 +160,7 @@
   <div class="paper">
     <header><h2 id="bookName"></h2><button id="peopleTab" aria-controls="peoplePage">人物志</button><button id="closeBook">合上</button></header>
     <section id="peoplePage" hidden>
-      <nav id="peopleList" aria-label="相识的人"></nav>
+      <div id="peopleList" role="navigation" aria-label="相识的人"></div>
       <article id="personSheet" tabindex="0"></article>
     </section>
     <section id="notebook" hidden>

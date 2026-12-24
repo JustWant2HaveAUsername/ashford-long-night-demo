@@ -15,7 +15,7 @@ const path=require('node:path');
     await run('Promise.all([portraitSheet.decode(),courtSheet.decode()])');
     await run("state=fresh();state.begun=true;area='north';pos=[17,16];showGame();render()");
     await page.waitForFunction("state.npcs?.[0]?.north?.tracker && state.npcs[0].north.sentry");
-    assert(await run("!npcWalking&&state.npcs[0].north.tracker.y>=9"));
+    assert(await run("clockRunning()&&state.npcs[0].north.tracker.y>=9&&ashfordNPC.status('sentry').room==='north'"));
     await page.keyboard.press('ArrowDown');
     await page.waitForFunction('!moving&&pos[1]===17');
     await run('pauseGame()');

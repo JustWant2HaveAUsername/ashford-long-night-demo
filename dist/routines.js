@@ -1,7 +1,9 @@
 // Reuse the original residents, including their interaction IDs, at night.
 // During combat and at dawn the authored battle/epilogue placements take over.
+const shifts={};
 const onDuty=(s,event)=>s.phase<2&&!!occurred(s,event);
 function changePost(id,event,from,to,x,y,options={}){
+  (shifts[event]??=[]).push({id,room:to,x,y});
   const original=scenes[from].find(o=>o.id===id);
   const hide=original.hide;
   const replacement={...original,x,y,...options,show:s=>onDuty(s,event)};
@@ -35,6 +37,11 @@ function keepPlayerTile(s,room,player){
   const free=sides(occupied).find(([x,y])=>!tileBlocked(room,x,y,s)&&
     !scenes[room].some(o=>covers(o,x,y))&&(start[room][0]!==x||start[room][1]!==y));
   if(!free)return s;
+  if(s.travel?.[occupied.id]){
+    const a=s.travel[occupied.id];
+    [a.x,a.y]=free;delete a.step;
+    return s;
+  }
   const [x,y]=free,phase=s.npcs?.[s.phase];
   return {...s,npcs:{...s.npcs,[s.phase]:{...phase,[room]:{...phase?.[room],[occupied.id]:{x,y,face:heading(player[0]-x,player[1]-y)}}}}};
 }

@@ -1,171 +1,97 @@
-// Commands use the same tile coordinates as a click on the map. Only present NPCs
-// can act. A command issued during a player step, dialogue or cutscene is deferred
-// to the caller (false); no command queue survives a scene change.
-function availableNpc(id){
-  if(pauseStart!==null||reaching||onTitle||cinematic||open||moving||npcWalking||$('journal').open||state.phase===4)return null;
-  return activeObjects(area,state).find(o=>o.type==='npc'&&o.id===id);
+// Commands are proposals. Movement never owns the keyboard or the world clock.
+// Tokens identify a particular errand, including while a higher priority one runs.
+function npcReady(){
+  return !onTitle&&!open&&!cinematic&&!reaching&&!document.hidden&&pauseStart===null&&
+    !$('journal').open&&!$('confirmBox').open&&!$('accountDialog')?.open&&state.phase<4;
 }
-async function walkNpc(npc,goals){
-  const route=pathTo(area,[npc.x,npc.y],goals,state,pos,[npc.id]);
-  if(!route)return false;
-  const room=area, snapshot=state, version=sceneVersion;
-  const valid=()=>room===area&&state===snapshot&&sceneVersion===version&&!onTitle&&!open&&!$('journal').open;
-  npcWalking=true;stopInput();
-  let walker={...npc};
-  try{
-    for(const [x,y] of route){
-      if(!valid()||tileBlocked(room,x,y,state)||x===pos[0]&&y===pos[1])return false;
-      const dx=x-walker.x,dy=y-walker.y;
-      walker.face=heading(dx,dy);
-      const duration=stepTime*Math.hypot(dx,dy);
-      if(!motionPreference.matches){
-        await new Promise(resolve=>{
-          let start;
-          function frame(now){
-            if(!valid()){resolve();return;}
-            start??=now;
-            const t=Math.min(1,(now-start)/duration);
-            const sprite={...walker,x:walker.x+dx*t,y:walker.y+dy*t,frame:Math.min(7,Math.floor(t*8))};
-            drawWorld(room,state,pos,face,0,null,{hide:[npc.id],actors:[sprite]});
-            if(t===1)resolve();else gameFrame(frame);
-          }
-          gameFrame(frame);
-        });
-      }
-      if(!valid())return false;
-      sound.fx('step',room);
-      walker={...walker,x,y,frame:0};
-      const byPhase=(state.npcs??={})[state.phase]??={};
-      (byPhase[room]??={})[npc.id]={x,y,face:walker.face};
-      render();
+function availableNpc(id){
+  return npcReady()&&activeObjects(area,state).find(o=>o.type==='npc'&&o.id===id);
+}
+const npcPlayer=()=>({room:area,tiles:currentStep?[pos,currentStep.to]:[pos]});
+function issueNpc(id,request,mode='dispatch'){
+  if(!npcReady()||!request)return false;
+  const {room=area,x,y,priority=50}=request;
+  if(!Object.hasOwn(scenes,room)||![x,y,priority].every(Number.isInteger)||priority<1||priority>100||
+    x<1||y<1||x>=(room==='north'?northCols:COLS)-1||y>=(room==='north'?northRows:ROWS)-1)return false;
+  const a=travel.locate(state,id);
+  if(!a||a.paused||travel.firstDoor(state,id,a,room,[x,y])===false)return false;
+  const target=activeObjects(room,state).find(o=>o.id!==id&&covers(o,x,y));
+  const approach=request.near||target&&target.type!=='tracks'||area===room&&pos[0]===x&&pos[1]===y;
+  const goals=(approach?sides(target??{x,y}):[[x,y]]).filter(([u,v])=>!tileBlocked(room,u,v,state,[id]));
+  if(!goals.length)return false;
+  const token='move-'+((state.commandId??0)+1);
+  if(!travel.task(state,id,{token,kind:'move',room,goals,priority},mode))return false;
+  state.commandId=(state.commandId??0)+1;
+  saveJourney();
+  return token;
+}
+function controlNpc(id,op,token){
+  if(!travel.control(state,id,op,token))return false;
+  saveJourney();return true;
+}
+async function npcErrand(id,request){
+  const version=sceneVersion,token=issueNpc(id,request,'interrupt');
+  if(!token)return false;
+  const a=state.travel[id];
+  for(;;){
+    await new Promise(resolve=>setTimeout(resolve,40));
+    if(version!==sceneVersion||onTitle||state.travel?.[id]!==a)return false;
+    if(a.last?.token===token)return a.last.result==='arrived';
+    if(a.job?.token!==token&&!a.stack.some(j=>j.token===token))return false;
+    if(a.job?.token===token&&a.blocked){
+      controlNpc(id,'cancel',token);return false;
     }
-    return valid();
-  }finally{npcWalking=false;}
+  }
 }
 window.ashfordNPC=Object.freeze({
-  list(){return activeObjects(area,state).filter(o=>o.type==='npc').map(({id,name,x,y})=>({id,name,x,y}));},
-  async moveTo(id,x,y){
-    const npc=availableNpc(id);
-    if(!npc||![x,y].every(Number.isInteger)||x<0||x>=(area==='north'?northCols:COLS)||y<0||y>=(area==='north'?northRows:ROWS))return false;
-    const target=activeObjects(area,state).find(o=>covers(o,x,y)&&o.id!==id);
-    return walkNpc(npc,target||x===pos[0]&&y===pos[1]?sides(target??{x,y}):[[x,y]]);
+  list(room=area){
+    if(!Object.hasOwn(scenes,room))return [];
+    return activeObjects(room,state).filter(o=>o.type==='npc').map(({id,name,x,y})=>({id,name,x,y}));
   },
+  status(id){
+    const a=travel.locate(state,id);
+    if(!a)return null;
+    const {room,x,y,face,job,stack,blocked,last}=a;
+    const status=a.paused?'paused':blocked?'blocked':a.step?'walking':job?'pending':'idle';
+    return structuredClone({room,x,y,face,status,job,stack,blocked,last});
+  },
+  dispatch:(id,request)=>issueNpc(id,request),
+  interrupt:(id,request)=>request?issueNpc(id,request,'interrupt'):controlNpc(id,'interrupt'),
+  resume:id=>controlNpc(id,'resume'),
+  cancel:(id,token)=>controlNpc(id,'cancel',token),
+  moveTo:(id,x,y,room=area)=>npcErrand(id,{room,x,y}),
   async talk(id){
+    const room=area,[x,y]=pos;
+    if(!await npcErrand(id,{room,x,y,near:true,priority:80}))return false;
     const npc=availableNpc(id);
-    if(!npc||!await walkNpc(npc,sides({x:pos[0],y:pos[1]})))return false;
-    const here=availableNpc(id);
-    if(!here||Math.abs(here.x-pos[0])+Math.abs(here.y-pos[1])!==1)return false;
-    await interact(here);return true;
+    if(!npc||room!==area||moving||Math.abs(npc.x-pos[0])+Math.abs(npc.y-pos[1])!==1)return false;
+    await interact(npc);return true;
   }
 });
 
-// Local patrols use the existing per-phase pose store. Keep fractional steps
-// out of saves, and don't acquire the scripted walk lock or stop player input.
-let patrolTimer;
-function inPatrolArea(){
-  return !onTitle&&area==='north'&&state.phase<2&&!state.flags.raid&&pos[1]<=23&&pos[0]<28;
-}
-function schedulePatrol(){
-  if(!inPatrolArea()){
-    clearTimeout(patrolTimer);patrolTimer=null;
-    forestSteps.clear();
-    return;
+function assignPatrol(p){
+  if(area!=='north'||state.phase>=2||state.flags.raid||pos[1]>23||pos[0]>=28)return;
+  for(const [id,route] of Object.entries(forestRoutes)){
+    const a=travel.locate(state,id);
+    if(!a||a.room!=='north'||a.job||a.paused||a.step)continue;
+    const index=route.findIndex(([x,y])=>x===a.x&&y===a.y);
+    if(index<0)continue;
+    const goal=route[(index+1)%route.length];
+    if(p.tiles.some(([x,y])=>Math.min(Math.hypot(x-a.x,y-a.y),Math.hypot(x-goal[0],y-goal[1]))<2.4))continue;
+    travel.task(state,id,{kind:'patrol',token:'patrol',priority:1,room:'north',goals:[goal]});
   }
-  if(!patrolTimer)patrolTimer=setTimeout(tickPatrol,300);
 }
-function tickPatrol(){
-  patrolTimer=null;
-  if(!inPatrolArea()){
-    forestSteps.clear();
-    return;
+let lastNpcTick=0,nextPatrol=0;
+function tickNPCs(){
+  const now=gameNow(),dt=Math.min(125,now-lastNpcTick);
+  lastNpcTick=now;
+  if(dt<=0||!npcReady())return;
+  const p=npcPlayer();
+  if(now>=nextPatrol){assignPatrol(p);nextPatrol=now+350;}
+  if(!state.travel)return;
+  if(travel.tick(state,dt,p)){
+    previousField=null;
+    if(!currentStep)drawField();
   }
-  if(!open&&!cinematic&&!reaching&&!npcWalking&&pauseStart===null&&!document.hidden&&!$('journal').open){
-    const now=gameNow();
-    let dirty=false;
-    for(const npc of activeObjects(area,state)){
-      const route=forestRoutes[npc.id];
-      if(!route)continue;
-      const {id,x,y}=npc;
-      let walk=forestSteps.get(id);
-      if(walk&&(walk.owner!==state||walk.x!==x||walk.y!==y)){
-        forestSteps.delete(id);walk=null;
-      }
-      if(!walk){
-        const index=route.findIndex(([a,b])=>x===a&&y===b);
-        if(index<0)continue; // A scripted command took this NPC off patrol.
-        const [u,v]=route[(index+1)%route.length];
-        const near=([a,b])=>Math.min(Math.hypot(a-x,b-y),Math.hypot(a-u,b-v))<2.4;
-        if(near(pos)||currentStep&&near(currentStep.to)||tileBlocked(area,u,v,state))continue;
-        walk={x,y,u,v,owner:state,last:now,t:0,face:heading(u-x,v-y)};
-        forestSteps.set(id,walk);
-      }
-      walk.t=Math.min(1,walk.t+Math.min(85,now-walk.last)/510);
-      walk.last=now;
-      if(walk.t===1){
-        const phase=(state.npcs??={})[state.phase]??={};
-        (phase.north??={})[id]={x:walk.u,y:walk.v,face:walk.face};
-        forestSteps.delete(id);
-      }
-      if(!motionPreference.matches||walk.t===1)dirty=true;
-    }
-    if(dirty){
-      previousField=null;
-      if(!currentStep)drawField();
-    }
-  }
-  patrolTimer=setTimeout(tickPatrol,forestSteps.size?55:1100);
 }
-
-// A routine commits once at its scheduled minute. Animate only the visible
-// leg, without locking the keyboard or persisting half a step in the save.
-const routineDoors={
-  town:{villager:'home_well',gardener:'home_dyer',mayor:'manor'},
-  north:{refugee:'townGate'},inn:{witness:'stairs'},innUp:{witness:'stairs',burglar:'stairs'},
-  tavern:{ron:'out',patron:'out'},cellar:{ron:'stairs'},manor:{mayor:'out'},
-  home_well:{villager:'out',refugee:'out'},home_patron:{patron:'out'},home_dyer:{gardener:'out'},
-  camp:{stranger:'campBack',burglar:'campBack'}
-};
-let routineRun=null;
-function localWalks(room,s){
-  return routineRun?.room===room&&routineRun.owner===s?routineRun.walks:null;
-}
-function animateRoutineChanges(before){
-  routineRun=null;
-  if(motionPreference.matches||!routineDoors[area])return;
-  const old=activeObjects(area,before),now=activeObjects(area,state),walks=[];
-  for(const [id,doorId] of Object.entries(routineDoors[area])){
-    const from=old.find(o=>o.id===id),to=now.find(o=>o.id===id);
-    if(!!from===!!to)continue;
-    const door=now.find(o=>o.id===doorId||o.door===doorId);
-    if(!door)continue;
-    const origin=from||door;
-    const route=pathTo(area,[origin.x,origin.y],to?[[to.x,to.y]]:sides(door),state,pos,[id]);
-    if(!route||to&&!route.length)continue;
-    if(!to)route.push([door.x,door.y]);
-    walks.push({sprite:{...(from||to),x:origin.x,y:origin.y},route,delay:walks.length*390});
-  }
-  if(!walks.length)return;
-  const run=routineRun={room:area,owner:state,walks};
-  let last=gameNow();
-  function tick(){
-    if(run!==routineRun)return;
-    if(!localWalks(area,state)||onTitle||cinematic||npcWalking){routineRun=null;return;}
-    const now=gameNow(),dt=Math.min(95,now-last);
-    last=now;
-    if(!open&&!reaching&&!document.hidden){
-      for(const w of walks){
-        if((w.delay-=dt)>0||!w.route.length)continue;
-        const a=w.sprite,[u,v]=w.route[0],dx=u-a.x,dy=v-a.y;
-        const proportion=Math.min(1,dt/(stepTime*Math.hypot(dx,dy)));
-        a.face=heading(dx,dy);a.frame=Math.floor(now/55)%8;
-        a.x+=dx*proportion;a.y+=dy*proportion;
-        if(proportion===1)w.route.shift();
-      }
-      if(walks.every(w=>!w.route.length))routineRun=null;
-      previousField=null;
-      if(!currentStep)drawField();
-    }
-    if(routineRun===run)setTimeout(tick,45);
-  }
-  setTimeout(tick,45);
-}
+setInterval(tickNPCs,40);

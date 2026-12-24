@@ -107,7 +107,7 @@ function knowledge(s,id){
     if(incident[key]?.includes(id))put(key,'亲历','本人',event.at);
     if(key==='asked'&&id==='keeper')put('message','听闻','灰兜帽',event.at);
   }
-  if(id==='ron'&&s.clock.events.some(e=>e.id==='ronArrives')&&(s.flags.returned||s.flags.kept))
+  if(id==='ron'&&(!s.travel?.ron||s.travel.ron.room==='cellar')&&s.clock.events.some(e=>e.id==='ronArrives')&&(s.flags.returned||s.flags.kept))
     put('absent','亲历','本人',Math.max(1275,s.social?.knowledge?.hero?.[s.flags.kept?'kept':'safe']?.at??0));
   if(s.clock.events.some(e=>e.result==='atGate')&&['chief','sentry','tracker'].includes(id))put('refusal','亲历','本人',1440);
   for(const [key,record] of Object.entries(s.social?.knowledge?.[id]??{})){

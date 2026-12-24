@@ -1,5 +1,5 @@
 const key='ashford-long-night-v1', endingKey='ashford-endings-v1';
-let onTitle=true, npcWalking=false;
+let onTitle=true;
 const keyMoves={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
 let state=fresh(), area='inn', pos=[...start.inn], face='up', open=false, final=false, stride=0;
 let moving=false, pending=null, sceneVersion=0;
@@ -22,6 +22,7 @@ function restoreJourney(saved){
       state=lore.restore(restoreClock(saved));
       area=scenes[saved.area]?saved.area:scenes[saved.place]?saved.place:'town';
       const candidate=saved.pos;
+      restoreTravellers(state,area,candidate);
       if(Array.isArray(candidate))state=keepPlayerTile(state,area,candidate);
       // Old saves on the former trail or dock resume at the new north quay.
       const valid=Array.isArray(candidate)&&candidate.length===2&&candidate.every(Number.isInteger);
@@ -59,7 +60,6 @@ function render(){
     if($('objective').textContent!==objective)$('objective').textContent=objective;
   }
   drawField();
-  schedulePatrol();
 }
 function drawField(){
   const target=adjacent();
@@ -69,8 +69,8 @@ function drawField(){
   drawWorld(area,state,pos,face,0,open?null:target);
 }
 function adjacent(){
-  const [dx,dy]=directions[face], [x,y]=pos, walks=localWalks(area,state);
-  const objects=activeObjects(area,state).filter(o=>!walks?.some(w=>w.route.length&&w.sprite.id===o.id));
+  const [dx,dy]=directions[face], [x,y]=pos;
+  const objects=activeObjects(area,state).filter(o=>!state.travel?.[o.id]?.step?.sail);
   const front=clearCorner(x,y,dx,dy,playerBlocked)&&objects.find(o=>covers(o,x+dx,y+dy));
   return front||objects.find(o=>covers(o,x,y))||
     objects.find(o=>sides({x,y}).some(([a,b])=>covers(o,a,b)));
@@ -173,6 +173,7 @@ async function begin(){
   await runCutscene(opening);
   if(sceneVersion!==version)return;
   state.begun=true;
+  leaveShot(state,'mayor','town','town',7,12,7,11,'town',[[18,12]]);
   for(const [id,room] of [['ron','town'],['mayor','inn'],['keeper','inn']])state=lore.meet(state,id,room);
   render();
 }
@@ -199,8 +200,13 @@ function rememberEnding(journey=state){
 }
 function enter(o){
   sound.fx(o.flap?'flap':o.type==='stairs'||o.type==='sign'||o.type==='winch'?'step':'door',area);
+  const [x,y]=o.spawn;
+  const tile=[o.spawn,...sides({x,y})].find(([u,v])=>
+    !tileBlocked(o.door,u,v,state)&&!travelReserved(state,o.door,u,v));
+  if(!tile)return;
+  if(o.type==='winch')delete state.ferry;
   area=o.door;
-  pos=[...o.spawn];
+  pos=[...tile];
   face=o.id==='tentOut'||o.id==='townGate'||o.id==='crossSouth'||o.id==='trailBack'||o.id==='campBack'?'down':'up';
   render();canvas.focus({preventScroll:true});
 }
@@ -223,7 +229,7 @@ async function interact(o=adjacent()){
           const t=Math.min(1,(now-began)/185);
           const amount=Math.sin(t*Math.PI);
           gesture={role:'hero',amount,reply:o.type==='npc'?(o.role??o.id):null,response:Math.sin(Math.max(0,(t-.2)/.8)*Math.PI)*.8};
-          const other=o.type==='npc'?{...o,face:opposite[face]}:null;
+          const other=o.type==='npc'?{...travel.pose(o,state),face:opposite[face]}:null;
           drawWorld(area,state,pos,face,0,o,other?{hide:[o.id],actors:[other]}:null);
           if(t===1)resolve();else gameFrame(frame);
         }
@@ -272,8 +278,10 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
   if(id==='fight')await runCutscene(eliteDuel);
   if(version!==sceneVersion)return;
   const before=state;
-  state=act({...state,place:o.place},id);
-  if(id==='night')state=keepPlayerTile(state,area,pos);
+  const slept=id==='night'?advanceJourney(before,breakIn,{room:area,tiles:[pos]},true).next:null;
+  state=act({...state,place:o.place},id,slept);
+  if(slept)state=keepPlayerTile(state,area,pos);
+  reconcileTravel(before,state,id);
   if(id==='ledger'){area='town';pos=[8,14];face='up';}
   const result=actionLine(o,id,state);
   if(state.notes.length>before.notes.length){
@@ -295,10 +303,7 @@ async function perform(o,id,first=objectLine(o,area,state.phase)){
 }
 const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
 const playerBlocked=(x,y)=>{
-  if(area==='north')for(const w of forestSteps.values()){
-    if(w.owner===state&&w.u===x&&w.v===y)return true;
-  }
-  return tileBlocked(area,x,y,state);
+  return travelReserved(state,area,x,y)||tileBlocked(area,x,y,state);
 };
 function heldDirection(){
   // Count each sign once even when e.g. W and ArrowUp are both down.
@@ -349,7 +354,11 @@ async function takeStep(dir){
   if(step.blocked){render();return false;}
   pos=step.to;
   const crossing=gateCrossing(area,pos,step.dir,state);
-  if(crossing)[area,pos]=crossing;
+  if(crossing){
+    const [room,[x,y]]=crossing;
+    const lane=[x,16,17,18].find(u=>!tileBlocked(room,u,y,state)&&!travelReserved(state,room,u,y));
+    if(lane){area=room;pos=[lane,y];}
+  }
   sound.fx('step',area);stride=(stride+4)%8;render();
   return true;
 }
@@ -377,7 +386,7 @@ function updateMovement(before,pressed){
   submitInput({dir,repeat:!pressed||!!before});
 }
 function pushDirection(key,dir=keyMoves[key]){
-  if(!dir||reaching||npcWalking||pressedDirections.get(key)===dir)return;
+  if(!dir||reaching||pressedDirections.get(key)===dir)return;
   const before=heldDirection();
   pressedDirections.set(key,dir);
   updateMovement(before,true);
@@ -414,7 +423,7 @@ async function processInput(){
   }finally{moving=false;}
 }
 function submitInput(request){
-  if(npcWalking||reaching)return;
+  if(reaching)return;
   pending=request;
   void processInput();
 }
@@ -429,7 +438,7 @@ function steerPointer(e,button){
 }
 for(const b of padKeys){
   b.onpointerdown=e=>{
-    if(e.button!==0||open||onTitle||cinematic||reaching||npcWalking||pauseStart!==null)return;
+    if(e.button!==0||open||onTitle||cinematic||reaching||pauseStart!==null)return;
     e.preventDefault();b.setPointerCapture(e.pointerId);
     activePointers.add(e.pointerId);
     steerPointer(e,b);
@@ -595,7 +604,7 @@ showTitle();
 const msPerMinute=2000;
 function resetClockSample(){clockSample=null;clockElapsed=0;}
 function clockRunning(){
-  return state.begun&&!onTitle&&!cinematic&&!open&&!reaching&&!npcWalking&&
+  return state.begun&&!onTitle&&!cinematic&&!open&&!reaching&&
     pauseStart===null&&!document.hidden&&!$('journal').open&&!$('confirmBox').open&&
     !$('accountDialog')?.open&&state.phase<2&&state.clock.minute<midnight;
 }
@@ -681,14 +690,8 @@ function encounterAt(event){
 }
 async function passTime(until,waiting=false){
   const before=state,version=sceneVersion;
-  const context={guarding:area==='innUp'&&pos[0]>=20&&pos[1]<=12};
-  let next=advanceTime(before,until,context),seen;
+  const {next,seen}=advanceJourney(before,until,{room:area,tiles:[pos]},waiting,encounterAt);
   if(next===before)return;
-  for(const event of next.clock.events.slice(before.clock.events.length)){
-    if(!['answered','chalk','picking'].includes(event.result))continue;
-    seen=encounterAt(event);
-    if(seen){next=advanceTime(before,event.at,context);break;}
-  }
   if(!waiting&&next.clock.events.length===before.clock.events.length){
     // Preserve ongoing forest steps and avoid writing a full cloud save per tick.
     state.clock=next.clock;
@@ -697,7 +700,7 @@ async function passTime(until,waiting=false){
     return;
   }
   state=keepPlayerTile(next,area,pos);
-  if(!seen&&!waiting)animateRoutineChanges(before);
+  if(waiting&&!motionPreference.matches)canvas.animate([{opacity:.1},{opacity:1}],{duration:330});
   if(seen?.note){
     const {flag,note,lines}=seen;
     state=lore.commit({...state,flags:{...state.flags,[flag]:true}},flag);

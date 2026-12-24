@@ -297,19 +297,19 @@ dialog::backdrop{background:#060912ac}
 #waitBox button{min-height:44px;font-weight:bold;padding:.45rem .2rem}
 #waitGo{background:#ebc580;color:#35231e;box-shadow:inset 0 0 0 2px #a97639}
 #peopleTab{margin-left:auto}
-#peoplePage{min-height:0;flex:1;display:grid;grid-template-columns:minmax(8em,32%) 1fr;gap:1rem;padding:.65em 0}
-#peopleList,#personSheet{min-height:0;overflow:auto;overscroll-behavior:contain}
-#peopleList button{display:block;width:100%;border:none;border-bottom:1px solid #95725560;background:none;text-align:left;min-height:42px}
+#peoplePage{min-height:0;flex:1;display:grid;grid-template-columns:minmax(8em,32%) minmax(0,1fr);gap:1rem;padding:.65em 0}
+#peopleList,#personSheet{min-width:0;min-height:0;scrollbar-gutter:stable;overflow:auto;overscroll-behavior:contain}
+#peopleList button{display:block;overflow-wrap:anywhere;width:100%;border:none;border-bottom:1px solid #95725560;background:none;text-align:left;min-height:42px}
 #peopleList button[aria-pressed=true]{background:#784331;color:#fff0ce}
 #personSheet{line-height:1.7;overflow-wrap:anywhere}
-#personSheet h3{color:#804932;letter-spacing:.04em;font-size:1.22rem}
-#personSheet canvas{width:clamp(66px,19vw,116px);float:right;margin:0 .15rem .3rem;border-bottom:2px solid #845633}
+#personSheet h3{margin:0;color:#804932;letter-spacing:.04em;font-size:1.22rem}
+#personSheet canvas{width:clamp(66px,19vw,116px);height:auto;float:right;margin:0 .15rem .3rem;border-bottom:2px solid #845633}
 #personSheet p{margin:.35rem 0}
 #personSheet .record{clear:both;border-top:1px solid #8f603f70;padding-top:.35rem}
 #personSheet small{color:#794124;display:block}
 @media(max-width:530px){
-  #peoplePage{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:.6rem}
-  #peopleList{display:flex}
+  #peoplePage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.6rem}
+  #peopleList{display:flex;overflow-y:hidden;scrollbar-gutter:auto}
   #peopleList button{width:auto;flex:none;white-space:nowrap}
   #journal .paper header{gap:.45rem}
 }

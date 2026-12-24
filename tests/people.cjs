@@ -30,7 +30,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   const social=await run("JSON.stringify(state.social)");
   await page.reload();await page.tap('#continueGame');
   assert.equal(await run("JSON.stringify(state.social)"),social);
-  for(const [width,height] of [[320,568],[844,390],[1280,800]]){
+  for(const [width,height] of [[320,568],[390,844],[844,390],[1280,800],[1920,1080]]){
     await page.setViewportSize({width,height});
     await key('t');
     await page.selectOption('#waitHour','23');await page.selectOption('#waitMinute','58');
@@ -40,6 +40,18 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
     assert(await run("pauseStart===null&&!$('waitBox').open&&state.clock.minute<1140"));
     await key('j');await key('p');
     assert(await run("$('peoplePage').clientWidth>0&&$('journal').scrollWidth<=$('journal').clientWidth+1"));
+    await page.click('[data-role=ron]');
+    for(const full of [false,true]){
+      if(full)await run("(()=>{const oldContacts=state; for(const id of Object.keys(cast))if(id!=='hero')state=lore.meet(state,id,'town');togglePeople();togglePeople();showContact('ron');state=oldContacts;})()");
+      assert(await run(`(()=>{
+        const [a,b,c]=['peopleList','personSheet','peoplePage'].map(id=>$(id).getBoundingClientRect());
+        const row=$('peopleList').querySelector('[aria-pressed=true]').getBoundingClientRect();
+        return (a.right<=b.left||a.bottom<=b.top)&&a.left>=c.left&&b.right<=c.right+1&&b.bottom<=c.bottom+1&&
+          row.left>=a.left-1&&row.right<=a.right+1&&row.top>=a.top-1&&row.bottom<=a.bottom+1&&row.height<80&&
+          $('personSheet').scrollWidth<=$('personSheet').clientWidth+1;
+      })()`), 'contacts '+width+' full '+full);
+      await shot('contacts'+width+'-'+full);
+    }
     await key('Escape');
   }
   await key('t');await page.selectOption('#waitHour','23');await page.selectOption('#waitMinute','59');

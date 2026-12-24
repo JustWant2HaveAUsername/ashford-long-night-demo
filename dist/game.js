@@ -114,13 +114,13 @@ function ending(s) {
   const truth=f.confessed?(f.deposed?'新月夜的供词记入镇志。老队长不再是那个擅离职守的失踪者。':'你记下了镇长的供词。那一夜的真相还没有公之于众。'):'';
   return [night,theft,town,truth,ron,cub].filter(Boolean).join('\n\n');
 }
-function act(s,id) {
+function act(s,id,nightState) {
   const a=actions(s).find(x=>x.id===id);
   if(!a)return s;
   const {phase=s.phase,place=s.place,...flags}=a.change;
   let next={...s,place,flags:{...s.flags,...flags},title:a.label,story:a.story,notes:a.note&&!s.notes.includes(a.note)?[...s.notes,a.note]:s.notes,loot:a.loot?[...s.loot,a.loot]:s.loot};
   if(id==='night'){
-    next=advanceTime(next,breakIn);
+    next=nightState?{...next,phase:nightState.phase,clock:nightState.clock,travel:nightState.travel}:advanceTime(next,breakIn);
     if(atLock(next))next.story+='门外响起一声细小的刮擦。';
   }else if(id==='alarm')next={...advanceTime(next,midnight),phase:2};
   else if((phase===3&&s.phase!==3)||flags.returned==='late'){

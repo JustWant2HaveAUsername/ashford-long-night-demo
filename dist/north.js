@@ -532,9 +532,3 @@ const forestRoutes={
   tracker:[[11,9],[10,9],[10,10],[11,10],[12,10],[13,10],[13,9],[12,9]],
   sentry:[[16,12],[15,12],[14,12],[14,13],[15,13],[16,13],[17,13],[17,12]]
 };
-const forestSteps=new Map();
-function patrolPose(npc,s){
-  const w=forestSteps.get(npc.id);
-  if(!w||w.owner!==s||w.x!==npc.x||w.y!==npc.y||motionPreference.matches)return npc;
-  return {...npc,x:w.x+(w.u-w.x)*w.t,y:w.y+(w.v-w.y)*w.t,face:w.face,frame:Math.floor(w.t*8)};
-}
