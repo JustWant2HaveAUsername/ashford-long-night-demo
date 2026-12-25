@@ -102,4 +102,4 @@ async function play(p,model,test,profile,transcript){
 }
 const agents=profiles.map((profile,i)=>({id:profile[0],name:profile[1],split:i<2?'dev':'holdout',
   play:(p,m,t,log)=>play(p,m,t,profile,log)}));
-module.exports={agents,sourceWarning,validJudge,validPlayer};
+module.exports={judgePrompt,facts,moves,agents,sourceWarning,validJudge,validPlayer};

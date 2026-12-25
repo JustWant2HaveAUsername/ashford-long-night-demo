@@ -76,6 +76,11 @@ function meter({live=0,prices,transport=fetch}={}){
           (trace.drafts===1?fixture.bad:null)||fixture.good;
         return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(result)}}]});
       }
+      // Optional local experiment overlay, never part of the deployed handler.
+      if(fixture.overlay){
+        fixture.overlay(request.messages,review);
+        opts={...opts,body:JSON.stringify(request)};
+      }
       return invoke(opts,trace);
     };
     const start=performance.now();

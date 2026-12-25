@@ -1,6 +1,7 @@
 {
   "scripts": {
-    "evaluate": "node tools/evaluate.cjs"
+    "evaluate": "node tools/evaluate.cjs",
+    "rsi": "node tools/rsi.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1"
