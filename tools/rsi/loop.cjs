@@ -28,8 +28,7 @@ function counters(rows){
   const add=k=>rows.reduce((n,r)=>n+(r[k]||0),0);
   return {calls:add('calls'),mock:add('mockCalls'),metered:add('metered'),input:add('input'),output:add('output'),cached:add('cached')};
 }
-function writer(dir){
-  let seq=0;
+function writer(dir,seq=0){
   return (kind,value)=>{
     const data={seq:++seq,time:new Date().toISOString(),kind,...value};
     fs.appendFileSync(path.join(dir,'events.jsonl'),JSON.stringify(data)+'\n',{mode:0o600,flush:true});

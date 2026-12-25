@@ -15,6 +15,12 @@ async function check(){
   assert.equal(r.effects.C.delta,1);assert.deepEqual(r.effects.C.interval,[1,1]);
   assert.equal(r.effects.full_vs_current.wins,24);
   assert.equal(r.counts['111'].n,24);
+  const fixture=rows.map((r,i)=>({...r,tag:String(i),counts:[{drafts:1}],
+    on:{...r.on,text:'那是我爹的队徽。别的我不清楚。'},off:{...r.off,text:'是不是我爹留下的，我说不准。'}}));
+  const audit=require('../tools/study/audit.cjs')({rows:fixture,config:{items:test,repeats:2}});
+  assert.equal(audit.cases.length,test.filter(q=>q.badge).length*4);
+  assert(audit.cases.every(x=>x.arm==='on'));
+  assert(fixture.filter(r=>r.tuned).every(r=>r.on.ok));
   rows[2].start='other';assert.throws(()=>analyze(rows,test,2));
   assert.equal(best([{round:3,rank:[2,0,0]},{round:2,rank:[2,0,0]}]).round,2);
   for(const flag of [true,false]){

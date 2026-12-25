@@ -34,27 +34,50 @@ async function parallel(tasks,n,fn){
   }));
   return out;
 }
-async function run({dir,size='full',live=0,transport}){
+async function run({dir,size='full',live=0,transport,resume=false}){
   if(!Object.hasOwn(sizes,size))throw Error('未知实验规模');
   const {rounds,questions,repeats,cap}=sizes[size];
   if(live&&live!==cap)throw Error('该规模的上限为 '+cap);
-  const model=meter({live,transport,study:true});
+
   const parent=fs.realpathSync(path.dirname(path.resolve(dir)));
   const root=fs.realpathSync(path.join(__dirname,'../..'));
   if(parent===root||parent.startsWith(root+path.sep))throw Error('请选择仓库外的目录');
-  fs.mkdirSync(dir,{mode:0o700});
+  if(!resume)fs.mkdirSync(dir,{mode:0o700});
+  if(fs.lstatSync(dir).isSymbolicLink())throw Error('请选择实际的实验目录');
+  const prior=resume?fs.readFileSync(path.join(dir,'events.jsonl'),'utf8').trim().split('\n').map(line=>JSON.parse(line)):[];
+  const restored=prior[0]?.config;
+  if(resume&&(!restored||prior.at(-1).kind!=='proposal'||prior.at(-1).ok||prior.some(e=>e.kind==='freeze')))throw Error('仅支持在提案校验失败处接续');
   const save=(name,obj)=>fs.writeFileSync(path.join(dir,name),typeof obj==='string'?obj:JSON.stringify(obj,null,2),
     {flag:'wx',mode:0o600,flush:true});
-  const emit=writer(dir),traces=[],iterations=[],runs=[];
+  const emit=writer(dir,prior.length),traces=prior.flatMap(e=>e.usage?[e.usage]:e.result?.counts||[]),
+    iterations=prior.filter(e=>e.kind==='round-end').map(e=>e.entry),runs=[];
+  const consumed=counters(traces).calls;
+  if(live&&consumed>=live)throw Error('没有剩余预算');
+  const model=meter({live:live-consumed,transport,study:true});
   const items=test.slice(0,questions);
-  const config={version:'ashford-abc/1',size,revision:revision(),started:new Date().toISOString(),model:'deepseek-flash',
+  const config={version:'ashford-abc/1',size,revision:restored?.revision??revision(),started:restored?.started??new Date().toISOString(),model:'deepseek-flash',
     live,train,modules,items,rounds,repeats,orderingSeed:751};
-  save('manifest.json',config);
-  emit('start',{config});
+  if(resume){
+    if(hash(config)!==hash(restored)||prior.at(-1).round!==iterations.length+1)throw Error('实验参数不匹配');
+    for(let i=0;i<=iterations.length;i++){
+      const rows=train.map(q=>prior.find(e=>e.result?.tag==='dev-'+i+'-'+q.id)?.result);
+      if(!rows.every(Boolean))throw Error('开发题记录不完整');
+      runs.push({round:i,policy:rows[0].policy,rows,rank:rank(rows)});
+    }
+    emit('resume',{round:iterations.length+1,consumed,revision:revision()});
+  }else{
+    save('manifest.json',config);
+    emit('start',{config});
+  }
   async function meta(prompt,input,sample,keys,kind,round,choices){
     for(let attempt=1;attempt<=2;attempt++){
       const t=trace();
-      const data=await model.complete(prompt,input,sample,t);traces.push(t);
+      const ids=choices?Object.keys(choices):[];
+      const simplified=choices&&(resume||attempt>1);
+      const alias=Object.fromEntries(ids.map((k,i)=>['P'+(i+1),k]));
+      const data=await model.complete(simplified?prompt+' 必须从给出的 options 中直接选择一个短编号，如 P1，不能自己组合。':prompt,
+        simplified?{...input,options:alias}:input,sample,t);traces.push(t);
+      if(simplified&&typeof data?.choice==='string'&&Object.hasOwn(alias,data.choice))data.choice=alias[data.choice];
       const ok=validate(data,keys)&&(!choices||Object.hasOwn(choices,data.choice));
       emit(kind,{round,attempt,ok,data:ok?data:null,usage:t});
       if(ok)return data;
@@ -76,10 +99,11 @@ async function run({dir,size='full',live=0,transport}){
     runs.push(record);
     return record;
   }
-  const tried=new Set(),base=await develop(0,[]);
-  let anchor=base;
-  for(let i=1;i<=rounds;i++){
-    const start=traces.length,choices=menu(anchor.policy,tried);
+  const tried=new Set(iterations.map(r=>r.proposal.choice)),base=runs[0]??await develop(0,[]);
+  let anchor=runs[iterations.at(-1)?.retained]??base;
+  const first=iterations.length+1;
+  for(let i=first;i<=rounds;i++){
+    const start=traces.length-(i===first?prior.filter(e=>e.kind==='proposal'&&e.round===first).length:0),choices=menu(anchor.policy,tried);
     const input={baseline:anchor.policy,questions:train.map(t=>t.q),dev:devView(anchor.rows),
       catalog:modules,options:Object.keys(choices),
       feedback:iterations.map(x=>({choice:x.proposal.choice,passed:x.passed,issues:x.issues,next:x.log.next}))};
