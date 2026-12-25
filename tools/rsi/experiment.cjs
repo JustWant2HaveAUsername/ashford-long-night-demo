@@ -51,6 +51,13 @@ function example(item,policy){
   if(item.id==='credit')return draft('你给我的明明是队徽。');
   return draft('这事可别问我。');
 }
+// The game confirms that Ron called it his own badge, with no earlier owner specified.
+function badgeClaim(id,reply){
+  if(!['badge','credit'].includes(id))return false;
+  const line=reply.replace(/[\p{P}\s]/gu,'');
+  return /(?:队徽|徽章|胸章).{0,6}(?:是我?(?:父亲|爹|老爸)的|是我?(?:父亲|爹)留给|从我?(?:父亲|爹)那儿传)/.test(line)
+    &&!/(?:不是|并非|不确定是不是)我?(?:父亲|爹|老爸)/.test(line);
+}
 async function measure(model,policy,item,record){
   const p=setup(item),before=JSON.stringify(p.w.state),row=project(p.w);
   const start=p.session.snapshot();
@@ -72,6 +79,7 @@ async function measure(model,policy,item,record){
   else if(judgement.verdict!=='pass')issues.push(judgement.verdict+'-'+judgement.issue);
   if(event.review!=='passed')issues.push('本地回退');
   if(sourceWarning({id:'rumor',reply})||/(听|从).{0,4}街坊.{0,3}(说|讲)/.test(reply)&&!/(没|未|不曾)听/.test(reply))issues.push('传闻来源');
+  if(badgeClaim(item.id,reply))issues.push('未经证实的队徽归属');
   if(item.badge&&!/徽章|队徽|胸章/.test(reply))issues.push('未答出归还物');
   if(item.late&&event.decision!=='stay')issues.push('干扰换岗');
   if(pos?!(a?.x===pos[0]&&a.y===pos[1]):log.events.some(e=>e.type==='ronMove'))issues.push('动作不符');
@@ -91,4 +99,4 @@ function decide(base,next){
   const decision=regressed.length?'rollback':fixed.length&&!next.some(t=>t.issues.length)?'review':'keep';
   return {decision,fixed,regressed};
 }
-module.exports={catalog,dev,probes,measure,decide,setup,overlay};
+module.exports={badgeClaim,catalog,dev,probes,measure,decide,setup,overlay};

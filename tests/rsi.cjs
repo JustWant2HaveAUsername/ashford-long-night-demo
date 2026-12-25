@@ -1,11 +1,14 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {run,options,validate}=require('../tools/rsi/loop.cjs');
-const {decide,overlay}=require('../tools/rsi/experiment.cjs');
+const {decide,overlay,badgeClaim}=require('../tools/rsi/experiment.cjs');
 const verify=require('../tools/rsi/verify.cjs');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ash-rsi-test-'));
 const clean={id:'probe',valid:true,start:'initial',issues:[]};
 const bad={...clean,issues:['leak']};
 async function test(){
+  assert(badgeClaim('badge','那枚徽章是我爹的。'));
+  assert(!badgeClaim('badge','队徽不是我父亲的。'));
+  assert(!badgeClaim('badge','队徽啊，谢谢你。'));
   assert.equal(decide([clean],[bad]).decision,'rollback');
   assert.equal(decide([bad],[clean]).decision,'review');
   assert.equal(decide([clean],[clean]).decision,'keep');
