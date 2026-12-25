@@ -10,8 +10,9 @@ function project({state:s,area,pos}){
 const endpoint='https://api.deepseek.com/chat/completions';
 const approve={inCharacter:true,grounded:true,authorized:true};
 function draft(text,move='stay'){return {text,move,checked:true};}
-function meter({live=0,prices,transport=fetch}={}){
-  if(!Number.isInteger(live)||live<0||live>60)throw Error('模型调用上限应为 1 到 60');
+function meter({live=0,prices,transport=fetch,study=false}={}){
+  const cap=study?900:60;
+  if(!Number.isInteger(live)||live<0||live>cap)throw Error('模型调用上限应为 1 到 '+cap);
   const key=live&&process.env.RON_EVAL_DEEPSEEK_KEY;
   if(live&&!key)throw Error('真实测试需要独立的本机 RON_EVAL_DEEPSEEK_KEY');
   let sent=0;
@@ -81,7 +82,14 @@ function meter({live=0,prices,transport=fetch}={}){
         fixture.overlay(request.messages,review);
         opts={...opts,body:JSON.stringify(request)};
       }
-      return invoke(opts,trace);
+      const r=await invoke(opts,trace);
+      if(fixture.capture&&!review&&trace.drafts===1&&r.ok){
+        try{
+          const first=(await r.clone().json()).choices[0];
+          if(first.finish_reason==='stop')fixture.capture(JSON.parse(first.message.content));
+        }catch{} // A malformed draft remains a failed first attempt.
+      }
+      return r;
     };
     const start=performance.now();
     const response=await handle(req,k=>env[k],net);

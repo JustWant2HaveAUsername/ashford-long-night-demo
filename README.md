@@ -66,7 +66,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接 · 第七阶段**　新增罗恩离线 RSI 实验工具。DeepSeek 可以反思开发样本、组合预先审核的策略、运行配对比较并逐轮写复盘。每轮的基线、候选、观测、原始建议、程序判定、回退版本与用量分开保留。只在实验中选择下一轮策略。未改动正式游戏、模型权重或线上罗恩函数。
+**当前交接 · 第七阶段扩大对照**　新增独立批次工具，先用开发题做多轮实验，再冻结候选并揭开测试集。观察当前回复复核、单个事件记忆和离线策略选择的变化。沿用原游戏规则，不发布候选。详见下方实验说明。
+
+**第七阶段首版**　新增罗恩离线 RSI 实验工具。DeepSeek 可以反思开发样本、组合预先审核的策略、运行配对比较并逐轮写复盘。每轮的基线、候选、观测、原始建议、程序判定、回退版本与用量分开保留。只在实验中选择下一轮策略。未改动正式游戏、模型权重或线上罗恩函数。
 
 **第七阶段首次真实实验**　使用 [e3f5944](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/e3f5944) 运行两轮，真实请求 34 次（上限 60，服务端计数相符），输入 15,487、输出 875 token。10 次独立模拟，第二轮复用两条开发题的基线结果，共六组配对。DeepSeek 两轮都写出了提案和复盘。第一轮选择 `source`，第二轮选择 `reply`，两轮均未减少原评分中的失败项，保留 `base`。有三次实际换桌，10 段回放及日志核对通过。临时评测函数已停用且原凭证被拒绝，独立计数行已删除。未改动正式版本。
 
@@ -211,6 +213,14 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 9. 接入 AI 剧情导演与动态任务链。限定角色、资产与可达地点，主线仍由规则控制。动态结局依据已发生且可知的事实，奖励由可信逻辑核验来源、预算和领取记录。
 10. 大规模实验、真人试玩和成本优化。
 
+### 第七阶段 · A、B、C 八组配对实验
+
+`node tools/study.cjs --out ../study-local --size pilot` 默认只模拟。可选 pilot 为 4 轮、8 题各一次，full 为 6 轮、12 题各两次。启用真实模型需专用本机环境变量 `RON_EVAL_DEEPSEEK_KEY`，另加 `--live 400` 或 `--live 900`，分别对应两个规模的整批请求上限，产生真实费用。仅此实验工具支持扩大预算。保留原有小批次工具及其上限。合成原文、日志与回放只放在仓库外。
+
+- 开始时固定题库、规则和打乱顺序的种子。只把五道开发题和开发反馈交给 DeepSeek。每轮从未尝试的策略组合中选择，开发题通过数严格增加且没有原先通过的题失分才成为实验基线。逐轮写入提案、复盘和对照数据。若一直没有提升，仍按开发题通过数、无效样本少、问题少、轮次早的顺序挑选探索性候选，和通过门槛的版本分开标记。测试集在冻结之后运行，不用于选择候选。
+- 三位分组码依次为 A、B、C。A 比较同一初稿与经过规则、模型复核及必要时重写的最终答复。原始初稿仅在隔离模拟中重算，依然保留游戏动作和碰撞约束。可见结果完全相同时复用语义判定。B 只控制给罗恩生成和复核时提供本周目归还物品的事件事实，关系和其他世界状态保持一致。无此事件的问题是负对照。C 比较基础提示与冻结后的候选提示。110 接近当前线上策略，111 为三层全开，000 仍有基础提示和游戏规则。
+- 主指标为回答通过率。规则检查人物知识、归还物品、越权、换岗和实际走位，另用同一模型独立请求评分。允许合理拒绝。回退、无效评分、无法执行或违规计入失败。各层效果在另两层四种组合中配对，先按题求均值，再以题为单位重采样 5000 次给出探索性区间，不把重复回答当成不同问题。无效配对排除在差值外，原始各组表保留失败。题库很小，区间不含重新训练或重新选择策略的不确定性。
+
 ### 第七阶段 · 离线反思和策略迭代
 
 使用 Node 24。默认使用离线样本，不发出网络请求。下面前两条命令用于模拟和核对。最后一条会调用付费模型，需先在本机进程配置独立的 `RON_EVAL_DEEPSEEK_KEY`。日志目录必须是仓库外尚未创建的新目录。
@@ -325,7 +335,7 @@ node tests/travel.cjs && node tests/commands.cjs && node tests/street.cjs
 node tests/lore.cjs && node tests/people.cjs && node tests/night.cjs
 node tests/court.cjs && node tests/movement.cjs && node tests/controls.cjs
 node tests/render.cjs && node tests/cloud.cjs
-node tests/ron.cjs && node tests/ron-play.cjs && node tests/evaluation.cjs && node tests/agents.cjs && node tests/rsi.cjs
+node tests/ron.cjs && node tests/ron-play.cjs && node tests/evaluation.cjs && node tests/agents.cjs && node tests/rsi.cjs && node tests/study.cjs
 ```
 
 - 每次交接核对 `git status -sb`、`git log -3 --oneline` 和远端 `main`。确认此次更新包含 README、新资源和测试。Cloudflare Pages 项目为 `ashford-long-night-demo`，生产资源目录为 `dist/`。上线后从本页顶部正式网址下载变更脚本和图集与本地比对。只看到首页可访问不足以判断版本。发布受阻时记录实际状态，保留原网址与原有项目。

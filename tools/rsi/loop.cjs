@@ -128,4 +128,4 @@ async function run({dir,rounds=2,live=0,transport}={}){
   save('index.html',require('./report.cjs')(report));
   return report;
 }
-module.exports={run,options,validate,counters,hash};
+module.exports={writer,revision,proposalPrompt,logPrompt,run,options,validate,counters,hash};
