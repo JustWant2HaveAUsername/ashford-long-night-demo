@@ -68,7 +68,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 **当前交接 · 第六阶段**　新增本地评价器、14 条自动玩家路线和可展开的中文报告。开发组 9 条，保留组 5 条。全部从入镇过场后的新周目开始，走过 435 格、40 次过门、16 轮对话，14 条路线和回放均通过。40 次模拟请求中包含故障注入，触发 7 次重写和 1 次预期的本地回退。没有使用真人数据或付费模型。另用错误的审核结果验证独立判错、失败回放、基线退步、用量计价和请求上限。浏览器验证罗恩对话、现场感知、追逐与模拟云存档。规则回归覆盖地图、日程、跨图、人物关系、罗恩与回放。两个单文件版已重建。
 
-自动玩家发现罗恩在地下室答应退到墙边却原地不动，旧目标与旧布占用同一格。现将墙边落脚点改到空地。新 `ronReply` 输入仅在 `wall` 时附带 `spots:2`，旧记录保留当时的原地结果。已验证改动前保存的回放。评价器只在本地运行，线上游戏不收集评测数据。此批未改动 Supabase。
+自动玩家发现罗恩在地下室答应退到墙边却原地不动，旧目标与旧布占用同一格。现将墙边落脚点改到空地。新 `ronReply` 输入仅在 `wall` 时附带 `spots:2`，旧记录保留当时的原地结果。已验证改动前保存的回放。评价器只在本地运行，线上游戏不收集评测数据。此批未改动 Supabase。[游戏和评价器提交 1e68ac2](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/1e68ac2) 已同步 GitHub。游戏修复已发布到 [正式站](https://ashford-long-night-demo.pages.dev/)（[部署 8c84f262](https://8c84f262.ashford-long-night-demo.pages.dev/)），正式域名 46 个文件与本地 dist 逐字节一致。离线报告已在 Chrome 的 1280、390 和 320 像素宽度下验证全部展开时无横向溢出，未用实体手机。
 
 **第五阶段服务记录**　罗恩试点改用 DeepSeek 官方接口，模型和密钥名固定配对。Supabase 函数 `ron` 第 8 版保持 JWT 验证，已核对线上两份源码与仓库一致。请求声明与页面提示一致的服务商，旧页面需要刷新。区分模型认证、余额、限流、超时等失败原因。审核日志只新增通过与拒绝阶段、轮次和错误类别，不写入台词、令牌或上游返回正文。[网页提交 de794ab](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/de794ab) 已发布至 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 05a688ed](https://05a688ed.ashford-long-night-demo.pages.dev/)）。正式域名 46 个文件与本地 dist 逐字节一致。随后的复核调整仅更新服务端、测试和文档。
 
