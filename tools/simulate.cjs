@@ -1,16 +1,7 @@
 // Node entry point. Only load the repository's own rules, never execute a
 // recording or an input file as code. No browser, network or database.
-const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-function load(){
-  const ctx=vm.createContext({});
-  for(const name of ['timeline','lore','game','world','cast','residents','frontier','tents','north',
-    'details','routines','travel','dialogue','street','orders','ron','simulation']){
-    const filename=path.resolve(__dirname,'../dist',name+'.js');
-    vm.runInContext(fs.readFileSync(filename,'utf8'),ctx,{filename});
-  }
-  return vm.runInContext('simulation',ctx);
-}
-module.exports=load();
+const fs=require('node:fs'),vm=require('node:vm');
+module.exports=vm.runInContext('simulation',require('./rules.cjs')());
 if(require.main===module){
   try{
     const sim=module.exports;

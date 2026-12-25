@@ -179,12 +179,13 @@ const simulation=(()=>{
         default:throw Error('未知回放指令 '+c.type);
       }
     }
-    function send(input){
+    function send(input,replaying=false){
       // Checkpoint and rotate in the browser. Offline runs keep every input.
       if(live&&(inputs.length>=60000||events.length>=16000)){
         initial=snapshot();offset+=inputs.length;inputs=[];events=[];
       }
       const c=input.type==='tick'?{type:'tick',dt:input.dt}:copy(input);
+      if(!replaying&&c.type==='ronReply'&&c.move==='wall')c.spots=2;
       inputs.push(c);
       const count=w.state.clock.events.length,before=w.state.social;
       reported=0;
@@ -275,7 +276,7 @@ const simulation=(()=>{
     if(log.version!==version||!Number.isInteger(until)||until<log.offset||until>log.offset+log.inputs.length)
       throw Error('回放版本或指令位置无效');
     const session=create(log.initial);
-    for(let i=0;i<until-log.offset;i++)session.send(log.inputs[i]);
+    for(let i=0;i<until-log.offset;i++)session.send(log.inputs[i],true);
     const result=session.recording();
     for(const e of result.events)e.at+=log.offset;
     const expected=log.events.filter(e=>e.at<=until);

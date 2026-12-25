@@ -1,7 +1,7 @@
 // The model can choose a named destination, never a script, arbitrary tile,
 // quest flag or reward. Both live play and replay resolve the move locally.
 const ronDecision=(()=>{
-  const spots={tavern:{bar:[16,9],quiet:[20,12]},cellar:{stairs:[14,14],wall:[21,11]}};
+  const spots={tavern:{bar:[16,9],quiet:[20,12]},cellar:{stairs:[14,14],wall:[22,12]}};
   function target(w,move){
     const {area,state,pos}=w,a=travel.locate(state,'ron');
     const point=spots[area]?.[move];
@@ -18,7 +18,8 @@ const ronDecision=(()=>{
     const {text,move}=c;
     if(typeof text!=='string'||!text.trim()||text.length>96||/[<>\u0000-\u001f]/.test(text)||
        !['stay','bar','quiet','stairs','wall'].includes(move))return false;
-    const allowed=move==='stay'||!!target(w,move);
+    // Earlier recordings aimed at the cloth tile and always resolved to stay.
+    const allowed=move==='stay'||(move!=='wall'||c.spots===2)&&!!target(w,move);
     w.dialog.plan=allowed?move:'stay';
     event('ronReply',{version:c.version,model:c.model,review:c.review,attempt:c.attempt,
       text,proposed:move,decision:w.dialog.plan});
