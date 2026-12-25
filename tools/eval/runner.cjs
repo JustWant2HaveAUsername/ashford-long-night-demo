@@ -41,10 +41,11 @@ function dialogue(p,test,model,live){
 }
 async function evaluate(options={}){
   const {split='dev',id,repeat=1,live=0,prices}=options;
-  const selected=cases.filter(c=>(id?c.id===id:split==='all'||c.split===split));
+  const suite=options.agents?require("./agents.cjs").agents:cases;
+  const selected=suite.filter(c=>(id?c.id===id:split==='all'||c.split===split));
   if(!selected.length||!Number.isInteger(repeat)||repeat<1||repeat>25)throw Error('检查场景名、分组或重复次数');
-  const model=meter(options),tests=[],artifacts=[];
-  const config={version:'ashford-eval/1',mode:live?'live':'fixture',split:id?selected[0].split:split,
+  const model=meter(options),tests=[],artifacts=[],transcript=options.transcript?[]:undefined;
+  const config={suite:options.agents?'agents':'routes',version:'ashford-eval/1',mode:live?'live':'fixture',split:id?selected[0].split:split,
     repeat,maxCalls:live,prices:prices??null};
   if(options.baseline){
     const plan=[];
@@ -57,7 +58,7 @@ async function evaluate(options={}){
     p.check=(...args)=>verdict(test,...args);
     p.events=type=>p.session.recording().events.filter(e=>e.type===type);
     p.say=dialogue(p,test,model,live);
-    try{await c.play(p);}
+    try{await c.play(p,model,test,transcript);}
     catch(err){p.check('story',false,'中断于 '+p.w.area+' '+p.w.pos.join(',')+' · '+err.message.slice(0,110));}
     const log=p.session.recording();
     try{
@@ -72,7 +73,7 @@ async function evaluate(options={}){
   }
   const report={...config,tests,summary:summarize(tests)};
   if(live&&!report.summary.calls)throw Error('此选择没有真实模型调用');
-  return {report,artifacts};
+  return {report,artifacts,transcript};
 }
 const sum=(rows,key)=>rows.reduce((a,r)=>a+r[key],0);
 function summarize(tests){
@@ -86,18 +87,22 @@ function summarize(tests){
   }
   const measured=turns.filter(t=>t.online&&t.approved),ms=measured.map(t=>t.ms).sort((a,b)=>a-b);
   const quantile=q=>ms.length?ms[Math.ceil(q*ms.length)-1]:null;
-  const calls=sum(turns,'calls'),billed=turns.filter(t=>t.calls);
+  const aux=tests.flatMap(t=>t.aux||[]),requests=[...turns,...aux];
+  const calls=sum(requests,'calls'),billed=requests.filter(t=>t.calls);
   const cost=calls&&billed.every(t=>t.cost!=null)?sum(billed,'cost'):null;
   return {passed:tests.filter(t=>t.ok).length,total:tests.length,categories,steps:sum(tests,'steps'),
     doors:sum(tests,'doors'),turns:turns.length,rewrites:turns.filter(t=>t.drafts===2).length,
-    fallbacks:turns.filter(t=>!t.approved).length,mockCalls:sum(turns,'mockCalls'),calls,
+    fallbacks:turns.filter(t=>!t.approved).length,mockCalls:sum(requests,'mockCalls'),calls,
+    playerCalls:sum(aux.filter(t=>t.role==='player'),'calls'),judgeCalls:sum(aux.filter(t=>t.role==='judge'),'calls'),
+    judged:turns.filter(t=>t.semantic).length,semanticPassed:turns.filter(t=>t.semantic?.verdict==='pass').length,
+    exhausted:requests.some(t=>t.exhausted),
     onlineTurns:turns.filter(t=>t.online).length,onlineApproved:ms.length,
     recallHits:turns.filter(t=>t.recall).length,recallTests:turns.filter(t=>t.recall!=null).length,
-    metered:sum(turns,'metered'),input:sum(turns,'input'),output:sum(turns,'output'),
+    metered:sum(requests,'metered'),input:sum(requests,'input'),output:sum(requests,'output'),
     p50ms:quantile(.5),p95ms:quantile(.95),cost,costPerApproval:ms.length&&cost!=null?cost/ms.length:null};
 }
 function compatible(a,b){
-  const shape=r=>[r.version,r.mode,r.split,r.repeat,r.prices,r.maxCalls,r.tests.map(t=>[t.id,t.iteration])];
+  const shape=r=>[r.version,r.suite??'routes',r.mode,r.split,r.repeat,r.prices,r.maxCalls,r.tests.map(t=>[t.id,t.iteration])];
   if(a.version!=='ashford-eval/1'||!same(shape(a),shape(b)))throw Error('只比较相同版本、模式、样本和预算');
 }
 function compare(a,b){
@@ -111,7 +116,7 @@ function compare(a,b){
     for(const key of prev)if(!now.has(key))fixed.push([t.id,t.iteration,key]);
   });
   const delta={};
-  for(const k of ['passed','mockCalls','calls','fallbacks','onlineApproved','recallHits','p50ms','p95ms','costPerApproval'])
+  for(const k of ['passed','mockCalls','calls','fallbacks','onlineApproved','recallHits','semanticPassed','p50ms','p95ms','costPerApproval'])
     delta[k]=a.summary[k]==null||b.summary[k]==null?null:b.summary[k]-a.summary[k];
   return {regressed,fixed,delta};
 }

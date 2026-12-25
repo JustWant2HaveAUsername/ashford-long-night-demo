@@ -15,6 +15,40 @@ function meter({live=0,prices,transport=fetch}={}){
   const key=live&&process.env.RON_EVAL_DEEPSEEK_KEY;
   if(live&&!key)throw Error('真实测试需要独立的本机 RON_EVAL_DEEPSEEK_KEY');
   let sent=0;
+  // One budget for the player, Ron, his reviewer and the independent evaluator.
+  async function invoke(opts,trace){
+    if(sent>=live){trace.exhausted=true;throw Error('调用上限');}
+    sent++;trace.calls++;
+    const r=await transport(endpoint,{...opts,redirect:'error',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+key}});
+    if(r.ok){
+      const usage=(await r.clone().json()).usage;
+      if([usage?.prompt_tokens,usage?.completion_tokens].every(n=>Number.isSafeInteger(n)&&n>=0)){
+        trace.metered++;
+        trace.input+=usage.prompt_tokens;trace.output+=usage.completion_tokens;
+        const hits=usage.prompt_cache_hit_tokens;
+        if(Number.isInteger(hits)&&hits>=0&&hits<=usage.prompt_tokens)trace.cached+=hits;
+        else trace.cacheUnknown=true;
+      }
+    }
+    return r;
+  }
+  async function complete(instructions,data,sample,t){
+    t.model='deepseek-flash';
+    if(!live){t.mockCalls++;return sample;}
+    const start=performance.now();
+    try{
+      const body={model:t.model,thinking:{type:'disabled'},max_tokens:220,stream:false,
+        response_format:{type:'json_object'},messages:[{role:'system',content:instructions},
+          {role:'user',content:JSON.stringify(data)}]};
+      const res=await invoke({method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(15000)},t);
+      t.status=res.status;
+      if(!res.ok)return null;
+      const choice=(await res.json()).choices?.[0];
+      return choice?.finish_reason==='stop'&&!choice.message.refusal?JSON.parse(choice.message.content):null;
+    }catch{return null;}
+    finally{t.ms=Math.round(performance.now()-start);}
+  }
   async function ask(w,question,history,fixture,trace){
     const {handle}=await import('../../supabase/functions/ron/handler.mjs');
     const url='https://simulation.invalid';
@@ -42,21 +76,7 @@ function meter({live=0,prices,transport=fetch}={}){
           (trace.drafts===1?fixture.bad:null)||fixture.good;
         return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(result)}}]});
       }
-      if(sent>=live){trace.exhausted=true;throw Error('调用上限');}
-      sent++;trace.calls++;
-      const r=await transport(endpoint,{...opts,redirect:'error',
-        headers:{'Content-Type':'application/json',Authorization:'Bearer '+key}});
-      if(r.ok){
-        const usage=(await r.clone().json()).usage;
-        if([usage?.prompt_tokens,usage?.completion_tokens].every(n=>Number.isSafeInteger(n)&&n>=0)){
-          trace.metered++;
-          trace.input+=usage.prompt_tokens;trace.output+=usage.completion_tokens;
-          const hits=usage.prompt_cache_hit_tokens;
-          if(Number.isInteger(hits)&&hits>=0&&hits<=usage.prompt_tokens)trace.cached+=hits;
-          else trace.cacheUnknown=true;
-        }
-      }
-      return r;
+      return invoke(opts,trace);
     };
     const start=performance.now();
     const response=await handle(req,k=>env[k],net);
@@ -68,7 +88,7 @@ function meter({live=0,prices,transport=fetch}={}){
     if(!prices||!t.calls||t.metered!==t.calls||t.cacheUnknown&&prices[0]!==prices[1])return null;
     return ((t.input-t.cached)*prices[0]+t.cached*prices[1]+t.output*prices[2])/1e6;
   }
-  return {ask,cost};
+  return {ask,cost,complete};
 }
 function trace(){
   return {drafts:0,reviews:0,calls:0,mockCalls:0,metered:0,input:0,cached:0,output:0};
