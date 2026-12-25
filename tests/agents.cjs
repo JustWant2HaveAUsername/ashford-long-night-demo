@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const {evaluate,compare}=require('../tools/eval/runner.cjs');
-const {validPlayer,validJudge}=require('../tools/eval/agents.cjs');
+const {sourceWarning,validPlayer,validJudge}=require('../tools/eval/agents.cjs');
 const {html}=require('../tools/eval/report.cjs');
 async function run(){
   const opts={agents:true,split:'all'};
@@ -17,6 +17,9 @@ async function run(){
   assert(!validPlayer({action:'constructor',question:'你好'},{talk:'聊'}));
   assert(!validJudge({verdict:'fail',issue:'memory',evidence:'编造'},'我没见过你。'));
   assert(!validJudge({verdict:'pass',issue:'leak',evidence:''},'回答'));
+  for(const [reply,expected] of [['后来听镇上人说的。',true],['酒馆里七嘴八舌的。',true],
+    ['我没听镇民说过。',false],['你从哪儿听来的？',false],['爹那晚没回来。',false]])
+    assert.equal(sourceWarning({id:'rumor',reply}),expected);
   let sent=0;
   const transport=async (url,req)=>{
     sent++;
