@@ -51,9 +51,10 @@ async function play(model,models,item,policy,save,v2=false){
   p.close();p.run(4000);
   const log=p.session.recording();
   save(log);
-  const issues=violations(item,row,turns,log);
+  let issues=violations(item,row,turns,log);
   const audit=v2?require('./audit.cjs'):null;
   if(v2)for(const issue of audit.extra(item,turns,log))if(!issues.includes(issue))issues.push(issue);
+  if(v2)issues=audit.recheck(item,turns,issues);
   const judges=v2?await audit.panel(model,models,audit.input(context,turns,log)):await panel(model,models,blind(context,turns));
   if(!context||turns.some(s=>s.t.status!==200&&s.t.status!==422))issues.push('服务异常');
   return {id:item.id,policy,start:hash(seed),row,context,turns,issues,judges,...result(judges,issues)};

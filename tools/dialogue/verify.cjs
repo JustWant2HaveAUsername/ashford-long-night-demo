@@ -14,7 +14,8 @@ function verify(dir){
   const eq=assert.deepStrictEqual;
   const v2=config.version==='ron-dialogue/2';
   if(v2){
-    for(const key of ['dev','test','instructions','proposalPrompt','reflectionPrompt','calibration'])eq(config[key],auto[key]);
+    for(const key of ['dev','test','instructions','reflectionPrompt','calibration'])eq(config[key],auto[key]);
+    eq(config.proposalPrompt,config.policyGuard===1?auto.genericPrompt:auto.proposalPrompt);
     assert([0,1400].includes(config.live));
   }
   eq(config,report.config);eq(report.freeze,freeze);eq(freeze.testHash,hash(config.test));
@@ -65,8 +66,9 @@ function verify(dir){
       if(!t.local)history++;
     });
     answer(row.judges,row.turns);
-    const issues=violations(item,row.row,row.turns,log);
+    let issues=violations(item,row.row,row.turns,log);
     if(v2)for(const x of audit.extra(item,row.turns,log))if(!issues.includes(x))issues.push(x);
+    if(v2&&config.policyGuard===1)issues=audit.recheck(item,row.turns,issues);
     if(!row.context||row.turns.some(s=>s.t.status!==200&&s.t.status!==422))issues.push('服务异常');
     eq(issues,row.issues);const {state,scores,disagree}=row;
     eq(result(row.judges,issues),{state,scores,disagree});
@@ -86,7 +88,7 @@ function verify(dir){
       if(i){
         const base=rs[retained];
         if(v2){
-          eq(auto.rejection(r.proposal.v,true,rs.slice(1,i).map(x=>x.proposal.v)),'');
+          eq(auto.rejection(r.proposal.v,true,rs.slice(1,i).map(x=>x.proposal.v),config.policyGuard===1),'');
           eq(auto.rejection(r.log.v,false),'');
           eq(r.policy,[r.proposal.v.policy]);eq(r.probe,auto.probe(r.proposal.v));
           traces.push(...check(r.challenge.base,r.probe,tag+'-old',false,base.policy),

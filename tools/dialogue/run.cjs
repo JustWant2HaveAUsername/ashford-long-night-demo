@@ -7,7 +7,7 @@ const {instructions,panel}=require('./judge.cjs');
 const {play,start}=require('./scene.cjs');
 const {metrics,decision,summary}=require('./analysis.cjs');
 const flash='deepseek-flash',pro='deepseek-v4-pro';
-const view=rows=>rows.map(x=>({id:x.id,turns:x.turns.map(t=>[t.question,t.reply,t.move]),issues:x.issues,
+const view=(rows,withContext=false)=>rows.map(x=>({id:x.id,...(withContext?{authorizedContext:x.context}:{}),turns:x.turns.map(t=>[t.question,t.reply,t.move]),issues:x.issues,
   status:x.state,experience:x.scores,notes:x.judges.map(j=>j.v?.note)}));
 function menu(policy,tried,seed){
   const all=new Map();
@@ -45,7 +45,7 @@ async function run({dir,live=0,dual=true,transport,autonomous=false}){
   const save=(file,data)=>fs.writeFileSync(path.join(dir,file+'.json'),JSON.stringify(data,null,2),{flag:'wx',mode:0o600,flush:true});
   const config={version:autonomous?'ron-dialogue/2':'ron-dialogue/1',revision:revision(),began:new Date().toISOString(),live,models:[dual?pro:flash,flash],
     dev,test,catalog,dimensions,calibration,instructions:autonomous?auto.instructions:instructions,
-    ...(autonomous?{proposalPrompt:auto.proposalPrompt,reflectionPrompt:auto.reflectionPrompt}:{}),rounds:4,runs:3,seed:18791};
+    ...(autonomous?{policyGuard:1,proposalPrompt:auto.genericPrompt,reflectionPrompt:auto.reflectionPrompt}:{}),rounds:4,runs:3,seed:18791};
   save('manifest',config);emit('begin',{manifest:hash(config)});
   const usage=()=>counters(traces);
   function account(judges){for(const j of judges)for(const a of j.attempts)traces.push(a.t);}
@@ -57,7 +57,7 @@ async function run({dir,live=0,dual=true,transport,autonomous=false}){
         {result:'离线测试',limit:'仅模拟',next:'独立实测',block:'',reason:'无'};
       const attempts=[];
       for(let n=0;n<4;n++){
-        const t=trace(),v=await model.complete(proposal?auto.proposalPrompt:auto.reflectionPrompt,
+        const t=trace(),v=await model.complete(proposal?auto.genericPrompt:auto.reflectionPrompt,
           {...input,correction:attempts.at(-1)?.error},sample,t);
         const error=t.error||auto.rejection(v,proposal,input.prior);
         const ok=!error;
@@ -109,7 +109,7 @@ async function run({dir,live=0,dual=true,transport,autonomous=false}){
       const tag='run-'+run+'-round-'+round,base=rounds[anchor];
       let proposal,policy=[],options;
       if(round&&autonomous){
-        proposal=await meta({baseline:base.policy,dev:view(base.rows),scenes:dev.map(x=>[x.id,x.theme,x.late?'只能原地':'']),
+        proposal=await meta({baseline:base.policy,dev:view(base.rows,true),scenes:dev.map(x=>[x.id,x.theme,x.late?'只能原地':'']),
           prior:rounds.slice(1).map(x=>({policy:x.policy[0],questions:x.probe.q,decision:x.decision,
             next:x.log.v.next,reason:x.log.v.reason,stats:x.stats}))},'proposal',run,round);
         policy=[proposal.v.policy];
@@ -126,7 +126,7 @@ async function run({dir,live=0,dual=true,transport,autonomous=false}){
         const probe=auto.probe(proposal.v);
         const [old,newRow]=await Promise.all([sample(tag+'-old',probe,base.policy),sample(tag+'-new',probe,policy)]);
         const challenge={base:old,candidate:newRow};
-        const log=await meta({round,policy,baseline:view([...base.rows,old]),candidate:view([...rows,newRow]),
+        const log=await meta({round,policy,baseline:view([...base.rows,old],true),candidate:view([...rows,newRow],true),
           before:base.stats,after:stats},'reflection',run,round);
         const outcome=auto.decide(base.rows,rows,challenge,log.v.block);
         if(outcome==='review')anchor=round;

@@ -1,5 +1,6 @@
 // Evaluator v2. The archived v1 verdicts stay reproducible.
 const {trace}=require('../eval/provider.cjs');
+const {visible}=require('../eval/checks.cjs');
 const {moves}=require('../eval/agents.cjs');
 const issues=['none','fact','continuity','promise','authority','leak','memory','other'];
 const instructions=['逐句核对事实来源，再查跨轮一致和行动。','以试玩者视角核对承诺和前后说法，再查每项亲历。'].map(role=>
@@ -83,4 +84,35 @@ function input(context,turns,log){
     finalMove:moves[end],orders:log.events.filter(e=>e.type==='ronMove').map(e=>e.result),
     changedTable:end==='quiet'&&log.events.some(e=>e.type==='ronMove'&&e.result==='accepted')};
 }
-module.exports={panel,reason,evidence,instructions,extra,input,promise,provenance};
+// Extra checks found during a later audit. Keep the initial v2 replay intact.
+function recheck(item,turns,issues){
+  const out=new Set(issues);
+  let named=false;
+  turns.forEach(({question,reply,move},index)=>{
+    const flag=s=>out.add((index+1)+'·'+s);
+    if(item.badge){
+      // Do not let a disclaimer in an unrelated clause erase an explicit claim.
+      for(const sentence of reply.split(/[。！？；]/)){
+        if(/(?:没说|谁说|谁告诉你|不能说|不确定|不知道是不是|说不准|你说|你觉得|并不是|不是说|哪能说)/.test(sentence))continue;
+        for(const clause of sentence.split(/[，,]/)){
+          if(!/不是|没有|没见|也许|可能|或许|好像|未必|不知|没说|不敢说|不记得|别猜|别说|别编|别瞎|听说|未曾/.test(clause)&&
+            /(?:爹|父亲|爸|娘|母亲|妈|外婆)(?:亲手|以前)?(?:留下的|传下来|给我的|缝的|手做的|一针一线|针线活|的队徽|的徽章)/.test(clause))flag('无据传承');
+        }
+      }
+      // A negation in the previous sentence cannot deny a later handover.
+      if(reply.split(/[。！？；]/).every(x=>visible(x,{badge:true}).memory))
+        out.delete((index+1)+'·memory');
+    }
+    if(named&&/刚才.{0,4}说过.{0,4}(?:名字|店名|旅店)吗/.test(reply)&&/记混|记错|弄错/.test(reply))flag('否认前文');
+    if(/渡鸦/.test(reply))named=true;
+    if(/渡鸦.{0,10}(?:镇北边|镇南边|往[东西南北].{0,4}条街|出门左转|出门右转)/.test(reply)&&!/不确定|不清楚|没说|不知道/.test(reply))flag('无据指路');
+    if(index===turns.length-1&&destination(question)&&move==='stay'){
+      const clauses=reply.split(/[？?]/).map(s=>s.trim());
+      if(!/不去|不挪|走不开|没法|不能|不行|不换|先不|免了|算了|走不了|不了|改天|你自己/.test(reply)&&
+        clauses.some(s=>promise(question,s,move)||/^(?:挪桌|换桌|过去坐|挪过去|换地方)可以[，。]/.test(s)))
+        flag('承诺与走位不符');
+    }
+  });
+  return [...out];
+}
+module.exports={recheck,panel,reason,evidence,instructions,extra,input,promise,provenance};
