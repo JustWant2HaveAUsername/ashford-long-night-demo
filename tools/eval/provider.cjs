@@ -10,8 +10,8 @@ function project({state:s,area,pos}){
 const endpoint='https://api.deepseek.com/chat/completions';
 const approve={inCharacter:true,grounded:true,authorized:true};
 function draft(text,move='stay'){return {text,move,checked:true};}
-function meter({live=0,prices,transport=fetch,study=false,dialogue=false,autonomous=false}={}){
-  const cap=autonomous?1400:dialogue?1100:study?900:60;
+function meter({live=0,prices,transport=fetch,study=false,dialogue=false,autonomous=false,paired=false}={}){
+  const cap=paired?2700:autonomous?1400:dialogue?1100:study?900:60;
   if(!Number.isInteger(live)||live<0||live>cap)throw Error('模型调用上限应为 1 到 '+cap);
   const key=live&&process.env.RON_EVAL_DEEPSEEK_KEY;
   if(live&&!key)throw Error('真实测试需要独立的本机 RON_EVAL_DEEPSEEK_KEY');
