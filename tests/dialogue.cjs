@@ -24,6 +24,13 @@ const test=async()=>{
   assert.equal(decision([base],[{...better,state:'invalid',scores:null}]),'incomplete');
   assert.equal(metrics([base]).experience,3);
   assert.equal(summary([{pairs:[{base,candidate:better}]}]).overall.delta,2);
+  const paired=require('../tools/dialogue/report.cjs').pairView;
+  const missing=[{base,candidate:{scores:null}}];
+  assert.equal(paired(missing).before,null);
+  const pairedStats=paired([...missing,{base:better,candidate:base}]);
+  assert.equal(pairedStats.n,1);
+  assert.equal(pairedStats.before,5);
+  assert.equal(pairedStats.after,3);
   assert.throws(()=>decision([base],[{...base,start:'other'}]));
   assert.throws(()=>meter({live:1101,dialogue:true}));
   assert(!Object.values(menu(['source'],new Set(['source']),1)).some(p=>p.join('+')==='source'));

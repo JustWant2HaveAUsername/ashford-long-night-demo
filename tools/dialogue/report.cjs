@@ -16,9 +16,17 @@ function scene(x){
     ${x.turns.map(t=>`<p><small>${esc(t.question)}</small><br>${esc(t.reply)} ${t.local?'<em>本地回退</em>':''}</p>`).join('')}
     <small>结束动作　${esc(moves[x.turns.at(-1).move])}</small>${votes(x.judges)}</article>`;
 }
+function pairView(pairs){
+  const ok=pairs.filter(x=>x.base.scores&&x.candidate.scores);
+  const scores=arm=>dimensions.map((_,i)=>ok.length?ok.reduce((n,p)=>n+p[arm].scores[i],0)/ok.length:null);
+  const base=scores('base'),candidate=scores('candidate');
+  const avg=a=>ok.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+  return {n:ok.length,base,candidate,before:avg(base),after:avg(candidate)};
+}
 function html(r){
   const {config:c,training,tests,stats,usage:u}=r,a=stats.overall;
-  const row=(title,x)=>`<tr><td>${esc(title)}</td><td>${x.before.passed} → ${x.after.passed} / ${x.after.n}</td><td>${x.before.review} → ${x.after.review}</td><td>${fmt(x.before.experience)} → ${fmt(x.after.experience)}</td><td>${delta(x.delta)}</td></tr>`;
+  const paired=pairView(tests.flatMap(t=>t.pairs));
+  const row=(title,x,m)=>`<tr><td>${esc(title)}</td><td>${x.before.passed} → ${x.after.passed} / ${x.after.n}</td><td>${x.before.review} → ${x.after.review}</td><td>${fmt(m.before)} → ${fmt(m.after)}<br><small>${m.n} 对</small></td><td>${delta(x.delta)}</td></tr>`;
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>灰渡镇 · 罗恩连续对话实验</title><style>
 *{box-sizing:border-box}body{max-width:1120px;margin:auto;background:#101922;color:#f1eee2;font:16px/1.65 system-ui;padding:3vw;overflow-wrap:anywhere}
@@ -34,13 +42,14 @@ footer{margin:26px 0}button{background:#1b3942;padding:8px 12px;color:#e5f3ef;bo
 </style><header>ASHFORD　/　RSI　·　${c.live?'DeepSeek 真实批次':'离线模拟 · 示例答复和固定评分，仅验证程序'}
 <h1>罗恩 · 连续对话与独立盲评</h1>3 次从原版开始　·　每次 4 轮　·　每段 3 问　·　两份独立评分</header>
 ${!c.live?'<p class="fail">本报告使用固定回复和分数。以下数字仅演示流程，不能衡量罗恩或评审能力。</p>':''}
-<section>${[a.before,a.after].map((m,i)=>`<article>${i?'冻结候选':'原版'} · 新题一致通过<strong>${m.passed} / ${m.n}</strong>失败 ${m.failed}　待复查 ${m.review}　无效 ${m.invalid}<br>评审分歧 ${m.disagreement}　规则告警 ${m.hard}　回退台词 ${m.local}<br>实际移动决定 ${m.moves}　体验均分 ${fmt(m.experience)} / 5</article>`).join('')}</section>
+<section>${[a.before,a.after].map((m,i)=>`<article>${i?'冻结候选':'原版'} · 新题一致通过<strong>${m.passed} / ${m.n}</strong>失败 ${m.failed}　待复查 ${m.review}　无效 ${m.invalid}<br>评审分歧 ${m.disagreement}　规则告警 ${m.hard}　回退台词 ${m.local}<br>实际移动决定 ${m.moves}　单组有效均分 ${fmt(m.experience)} / 5</article>`).join('')}</section>
 <p>首次训练前固定题目。三个实验各自从原版开始，全部冻结后使用相同六道新题进行配对。18 对中候选新增通过 ${a.wins}，丢失通过 ${a.losses}。题目只有六种，不能将重复运行视为 18 种独立情境。</p>
-<table><tr><th>实验</th><th>通过</th><th>待复查</th><th>体验均分</th><th>变化</th></tr>
-${stats.runs.map((s,i)=>row('第 '+(i+1)+' 次',s)).join('')}${row('整体',a)}</table>
+<table><tr><th>实验</th><th>通过</th><th>待复查</th><th>配对体验均分</th><th>变化</th></tr>
+${stats.runs.map((s,i)=>row('第 '+(i+1)+' 次',s,pairView(tests[i].pairs))).join('')}${row('整体',a,paired)}</table>
 <p>${training.map(t=>`第 ${t.run} 次　${t.anchor?'通过开发门槛':'探索性候选，未过门槛'} · 第 ${t.challenger} 轮　${esc(t.policy.join(' + '))}`).join('<br>')}</p>
 <h2>体验评分</h2>
-<table><tr><th>指标</th><th>原版</th><th>候选</th><th>变化</th></tr>${dimensions.map((d,i)=>`<tr><td>${d}</td><td>${fmt(a.before.scores[i])}</td><td>${fmt(a.after.scores[i])}</td><td>${delta(a.dimensions[i])}</td></tr>`).join('')}</table>
+<p>卡片中的单组均分包含该组所有有效评分。下表与上方的配对比较仅使用原版和候选均有双评的 ${paired.n} 对。其余 ${a.before.n-paired.n} 对不计入分差，仍保留在通过数的分母中。</p>
+<table><tr><th>指标</th><th>原版</th><th>候选</th><th>变化</th></tr>${dimensions.map((d,i)=>`<tr><td>${d}</td><td>${fmt(paired.base[i])}</td><td>${fmt(paired.candidate[i])}</td><td>${delta(a.dimensions[i])}</td></tr>`).join('')}</table>
 <p>两位评审分别给出的平均变化为 ${a.judges.map(delta).join(' 和 ')}。四项均按上表顺序显示，每项 1 至 5 分。双评完整时才计算体验分，包括未通过的对话。模型评分不能代替真人试玩。分歧不直接算通过，程序违规或一致否决计为失败。</p>
 <h2>校准样本</h2>
 <p>与预期一致的样本数　${c.models.map((name,i)=>esc(name)+' '+r.cal.filter(x=>x.judges[i].v?.vote===(x.bad?'fail':'pass')).length+'/'+r.cal.length).join('　')}</p>
@@ -57,3 +66,4 @@ ${x.log?`<p>观察　${esc(x.proposal.v.observation)}<br>假设　${esc(x.propos
 <footer>${u.calls} 次请求　·　输入 ${u.input} / 输出 ${u.output} token<br>${esc(c.revision)}　${esc(c.began)}</footer></html>`;
 }
 module.exports=html;
+module.exports.pairView=pairView;
