@@ -3,16 +3,20 @@
 const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const load=require('../rules.cjs');
 const chatSource=fs.readFileSync(path.join(__dirname,'../../dist/ron-ui.js'),'utf8');
-function player(){
+function player(seed){
   const controls={},$=id=>controls[id]??={closest:()=>({})};
   const ctx=load({$,document:{addEventListener(){}},AbortController,setTimeout,clearTimeout,
     finishWriting(){},writeStory(){},pauseStart:null,onTitle:false,cinematic:false,open:true});
   const rules=vm.runInContext('({simulation,activeObjects,pathTo,sides,heading,travelReserved,objectActions,occurred})',ctx);
-  const sim=rules.simulation,session=sim.create(),w=session.w;
+  const sim=rules.simulation,session=sim.create(seed),w=session.w;
   ctx.liveSession=session;
   ctx.liveInput=input=>session.send(input);
   vm.runInContext(chatSource,ctx,{filename:'ron-ui.js'});
   const chat=vm.runInContext('ronChat',ctx);
+  if(w.dialog?.id==='ron'){
+    Object.assign(ctx,{area:w.area,state:w.state});
+    chat.begin();
+  }
   const act=c=>session.action(c),run=ms=>act({type:'run',ms}),wait=until=>act({type:'wait',until});
   const find=id=>rules.activeObjects(w.area,w.state).find(o=>o.id===id);
   const available=()=>w.dialog?Array.from(rules.objectActions(w.state,find(w.dialog.id)),a=>a.id):[];

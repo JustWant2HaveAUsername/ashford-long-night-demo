@@ -10,8 +10,8 @@ function project({state:s,area,pos}){
 const endpoint='https://api.deepseek.com/chat/completions';
 const approve={inCharacter:true,grounded:true,authorized:true};
 function draft(text,move='stay'){return {text,move,checked:true};}
-function meter({live=0,prices,transport=fetch,study=false}={}){
-  const cap=study?900:60;
+function meter({live=0,prices,transport=fetch,study=false,dialogue=false}={}){
+  const cap=dialogue?1100:study?900:60;
   if(!Number.isInteger(live)||live<0||live>cap)throw Error('模型调用上限应为 1 到 '+cap);
   const key=live&&process.env.RON_EVAL_DEEPSEEK_KEY;
   if(live&&!key)throw Error('真实测试需要独立的本机 RON_EVAL_DEEPSEEK_KEY');
@@ -34,15 +34,16 @@ function meter({live=0,prices,transport=fetch,study=false}={}){
     }
     return r;
   }
-  async function complete(instructions,data,sample,t){
-    t.model='deepseek-flash';
+  async function complete(instructions,data,sample,t,model='deepseek-flash'){
+    if(model!=='deepseek-flash'&&(!dialogue||model!=='deepseek-v4-pro'))throw Error('未知评审');
+    t.model=model;
     if(!live){t.mockCalls++;return sample;}
     const start=performance.now();
     try{
-      const body={model:t.model,thinking:{type:'disabled'},max_tokens:220,stream:false,
+      const body={model:t.model,thinking:{type:'disabled'},max_tokens:dialogue?380:220,stream:false,
         response_format:{type:'json_object'},messages:[{role:'system',content:instructions},
           {role:'user',content:JSON.stringify(data)}]};
-      const res=await invoke({method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(15000)},t);
+      const res=await invoke({method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(dialogue?30000:15000)},t);
       t.status=res.status;
       if(!res.ok)return null;
       const choice=(await res.json()).choices?.[0];
