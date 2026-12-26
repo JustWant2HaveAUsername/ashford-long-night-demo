@@ -10,8 +10,8 @@ function project({state:s,area,pos}){
 const endpoint='https://api.deepseek.com/chat/completions';
 const approve={inCharacter:true,grounded:true,authorized:true};
 function draft(text,move='stay'){return {text,move,checked:true};}
-function meter({live=0,prices,transport=fetch,study=false,dialogue=false}={}){
-  const cap=dialogue?1100:study?900:60;
+function meter({live=0,prices,transport=fetch,study=false,dialogue=false,autonomous=false}={}){
+  const cap=autonomous?1400:dialogue?1100:study?900:60;
   if(!Number.isInteger(live)||live<0||live>cap)throw Error('模型调用上限应为 1 到 '+cap);
   const key=live&&process.env.RON_EVAL_DEEPSEEK_KEY;
   if(live&&!key)throw Error('真实测试需要独立的本机 RON_EVAL_DEEPSEEK_KEY');
@@ -40,15 +40,19 @@ function meter({live=0,prices,transport=fetch,study=false,dialogue=false}={}){
     if(!live){t.mockCalls++;return sample;}
     const start=performance.now();
     try{
-      const body={model:t.model,thinking:{type:'disabled'},max_tokens:dialogue?380:220,stream:false,
+      const body={model:t.model,thinking:{type:'disabled'},max_tokens:autonomous?600:dialogue?380:220,stream:false,
         response_format:{type:'json_object'},messages:[{role:'system',content:instructions},
           {role:'user',content:JSON.stringify(data)}]};
       const res=await invoke({method:'POST',body:JSON.stringify(body),signal:AbortSignal.timeout(dialogue?30000:15000)},t);
       t.status=res.status;
-      if(!res.ok)return null;
+      if(!res.ok){if(autonomous)t.error='HTTP '+res.status;return null;}
       const choice=(await res.json()).choices?.[0];
+      if(autonomous){
+        t.raw=choice?.message?.content??'';
+        if(choice?.finish_reason!=='stop'||choice?.message?.refusal)t.error=choice?.finish_reason||'无结果';
+      }
       return choice?.finish_reason==='stop'&&!choice.message.refusal?JSON.parse(choice.message.content):null;
-    }catch{return null;}
+    }catch(e){if(autonomous)t.error=e.name;return null;}
     finally{t.ms=Math.round(performance.now()-start);}
   }
   async function ask(w,question,history,fixture,trace){

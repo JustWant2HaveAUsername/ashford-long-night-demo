@@ -5,12 +5,18 @@ const {result,valid}=require('./judge.cjs');
 const {metrics,decision,summary}=require('./analysis.cjs');
 const {violations}=require('./scene.cjs');
 const {project}=require('../eval/provider.cjs');
+const auto=require('./autonomy.cjs'),audit=require('./audit.cjs');
 const sim=require('../simulate.cjs');
 function verify(dir){
   const read=n=>JSON.parse(fs.readFileSync(path.join(dir,n+'.json'),'utf8'));
   const events=fs.readFileSync(path.join(dir,'events.jsonl'),'utf8').trim().split('\n').map(x=>JSON.parse(x));
   const report=read('report'),config=read('manifest'),freeze=read('freeze'),logs=[],starts=new Map();
   const eq=assert.deepStrictEqual;
+  const v2=config.version==='ron-dialogue/2';
+  if(v2){
+    for(const key of ['dev','test','instructions','proposalPrompt','reflectionPrompt','calibration'])eq(config[key],auto[key]);
+    assert([0,1400].includes(config.live));
+  }
   eq(config,report.config);eq(report.freeze,freeze);eq(freeze.testHash,hash(config.test));
   eq([config.runs,config.rounds,config.dev.length,config.test.length],[3,4,4,6]);
   events.forEach((e,i)=>eq(e.seq,i+1));
@@ -22,13 +28,20 @@ function verify(dir){
     for(const j of judges){
       eq(!!j.v,j.attempts.at(-1).ok);
       if(j.v)assert(valid(j.v,turns));
+      if(v2){
+        for(const a of j.attempts){
+          eq(a.error,a.t.error||audit.reason(a.raw,turns));eq(a.ok,!a.error);
+          if(config.live&&!a.t.error)eq(JSON.parse(a.t.raw),a.raw);
+        }
+        eq(j.v,audit.evidence(j.attempts.at(-1).raw,turns));
+      }
       j.attempts.forEach(a=>eq(a.t.model,j.name));
     }
   };
   eq(report.cal,read('calibration'));eq(report.cal.length,config.calibration.length);
   report.cal.forEach((x,i)=>{
     const [name,,reply,,bad]=config.calibration[i];
-    eq([name,bad],[x.name,x.bad]);answer(x.judges,[{reply}]);
+    eq([name,bad],[x.name,x.bad]);answer(x.judges,v2?auto.calibrate(config.calibration[i]).turns:[{reply}]);
     logs.push(...x.judges.flatMap(j=>j.attempts.map(a=>a.t)));
   });
   let scenes=0,rounds=0;
@@ -39,8 +52,9 @@ function verify(dir){
     eq(entry.digest,hash(row));eq(entry.seq>lock.seq,test);
     const log=read(tag+'.replay');
     eq(hash(log.initial),row.start);eq(hash(project(log.initial)),hash(row.row));
-    if(starts.has(row.id))eq(starts.get(row.id),row.start);
-    else starts.set(row.id,row.start);
+    const startKey=item.id==='probe'?tag.slice(0,-4):row.id;
+    if(starts.has(startKey))eq(starts.get(startKey),row.start);
+    else starts.set(startKey,row.start);
     const replay=sim.replay(log);assert(replay.ok);
     const replies=replay.events.filter(e=>e.type==='ronReply');
     eq(replies.length,3);eq(row.turns.length,3);
@@ -52,6 +66,7 @@ function verify(dir){
     });
     answer(row.judges,row.turns);
     const issues=violations(item,row.row,row.turns,log);
+    if(v2)for(const x of audit.extra(item,row.turns,log))if(!issues.includes(x))issues.push(x);
     if(!row.context||row.turns.some(s=>s.t.status!==200&&s.t.status!==422))issues.push('服务异常');
     eq(issues,row.issues);const {state,scores,disagree}=row;
     eq(result(row.judges,issues),{state,scores,disagree});
@@ -69,20 +84,29 @@ function verify(dir){
       const traces=r.rows.flatMap((row,k)=>check(row,config.dev[k],tag+'-'+row.id,false,r.policy));
       eq(metrics(r.rows),r.stats);
       if(i){
-        const base=rs[retained],opts=menu(base.policy,tried,config.seed+100*run+i);
-        eq(r.options,opts);eq(r.policy,opts[r.proposal.v.choice]);tried.add(r.policy.join('+'));
+        const base=rs[retained];
+        if(v2){
+          eq(auto.rejection(r.proposal.v,true,rs.slice(1,i).map(x=>x.proposal.v)),'');
+          eq(auto.rejection(r.log.v,false),'');
+          eq(r.policy,[r.proposal.v.policy]);eq(r.probe,auto.probe(r.proposal.v));
+          traces.push(...check(r.challenge.base,r.probe,tag+'-old',false,base.policy),
+            ...check(r.challenge.candidate,r.probe,tag+'-new',false,r.policy));
+        }else{
+          const opts=menu(base.policy,tried,config.seed+100*run+i);
+          eq(r.options,opts);eq(r.policy,opts[r.proposal.v.choice]);tried.add(r.policy.join('+'));
+        }
         for(const [kind,key] of [['proposal','proposal'],['reflection','log']]){
           const eventsFor=events.filter(e=>e.kind===kind&&e.run===run&&e.round===i);
-          eq(r[key].attempts,eventsFor.map(({t,ok})=>({t,ok})));eq(eventsFor.at(-1).value,r[key].v);
+          eq(r[key].attempts,eventsFor.map(({t,ok,error})=>v2?{t,ok,error}:{t,ok}));eq(eventsFor.at(-1).value,r[key].v);
           traces.push(...r[key].attempts.map(a=>a.t));
         }
-        eq(decision(base.rows,r.rows),r.decision);
+        eq(v2?auto.decide(base.rows,r.rows,r.challenge,r.log.v.block):decision(base.rows,r.rows),r.decision);
         if(r.decision==='review')retained=i;
         rounds++;
       }else eq(r.policy,[]);
       eq(r.retained,retained);eq(r.usage,counters(traces));logs.push(...traces);
     });
-    eq(retained,anchor);eq(challenger,choose(rs,anchor));eq(policy,rs[challenger].policy);
+    eq(retained,anchor);eq(challenger,(v2?auto.choose:choose)(rs,anchor));eq(policy,rs[challenger].policy);
     eq(freeze.selections[index],{run,anchor,challenger,policy});
   });
   eq(counters(logs),freeze.training);
