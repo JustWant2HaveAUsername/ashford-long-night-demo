@@ -38,3 +38,17 @@ assert(!screen('交谈结束后才动身，不能答应就坦诚说明。'));
 assert(design.tests.every(t=>!devSeen(t)));
 function devSeen(t){return design.dev.some(x=>hash(t.q)===hash(x.q));}
 console.log('PASS recurrence, deduplication, historical evidence, isolation, regression gate and budget');
+const {logError}=require('../tools/recurrence/design.cjs');
+const log={result:'发现问题',limit:'样本少',next:'复测',reason:'承诺未兑现'};
+for(const block of ['','d2/1','d1/2、probe/3','d1/2, d3/3，probe/1'])assert.equal(logError({...log,block}),'');
+for(const block of [null,'d3/3,',' ','probe/2-3','d1/1,other/2'])assert(logError({...log,block}));
+assert(logError({...log,reason:'',block:'d1/2,d1/3'}));
+const diagnostics=require('../tools/recurrence/diagnostics.cjs');
+const disputed={...ok,id:'d3',judges:[{v:{issue:'promise',vote:'fail'}},{v:{issue:'none',vote:'pass'}}]};
+const makeArm=()=>({rounds:[{round:1,rows:[disputed],log}]});
+const batch={config:{design},tracks:[{run:1,base:{rows:[disputed]},arms:{control:makeArm(),learn:makeArm()}}]};
+const before=hash(batch),audit=diagnostics(batch);
+assert.deepEqual(audit.control.sensitivity.matched,{hits:1,n:1});
+assert.deepEqual(audit.learn.program,{hits:0,n:1});
+assert.equal(hash(batch),before);
+console.log('PASS multiple vetoes and non-mutating sensitivity analysis');

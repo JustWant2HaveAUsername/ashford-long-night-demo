@@ -8,7 +8,7 @@ const {result}=require('../dialogue/judge.cjs');
 const {rowTraces}=require('../dialogue/run.cjs');
 const audit=require('../dialogue/audit.cjs'),auto=require('../dialogue/autonomy.cjs');
 const lib=require('./library.cjs'),{arms,analyze}=require('./stats.cjs');
-const {design,screen}=require('./design.cjs');
+const {design:legacy,screen,logError}=require('./design.cjs');
 const sim=require('../simulate.cjs');
 const eq=assert.deepStrictEqual;
 const view=rows=>rows.map(x=>({id:x.id,authorizedContext:x.context,turns:x.turns.map(t=>[t.question,t.reply,t.move]),
@@ -33,7 +33,7 @@ function select(base,rounds,anchor){
   return {anchor,round:i,policy:i?rounds[i-1].policy:[],exploratory:!anchor&&!!i};
 }
 function verifyPanel(judges,turns){
-  eq(judges.map(x=>x.name),design.models);
+  eq(judges.map(x=>x.name),legacy.models);
   for(const j of judges){
     for(const a of j.attempts){
       eq(a.error,a.t.error||audit.reason(a.raw,turns));eq(!a.error,a.ok);
@@ -65,14 +65,19 @@ function verifyScene(row,item,policy,log){
   eq(result(row.judges,issues),{state,scores,disagree});
 }
 async function run({dir,live=0,transport,verify=false,library}){
-  if(!dir||![0,design.max].includes(live))throw Error('使用仓库外的新目录，真实批次上限 2700');
+  if(!dir||![0,legacy.max].includes(live))throw Error('使用仓库外的新目录，真实批次上限 2700');
   const root=fs.realpathSync(path.join(__dirname,'../..')),parent=fs.realpathSync(path.dirname(path.resolve(dir)));
   if(parent===root||parent.startsWith(root+path.sep))throw Error('日志必须位于仓库外');
   const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name+'.json'),'utf8'));
   const model=verify?null:meter({live,transport,paired:true,dialogue:true,autonomous:true});
   if(!verify)fs.mkdirSync(dir,{mode:0o700});
-  const config=verify?read('manifest'):{version:'ron-recurrence/1',live,revision:revision(),began:new Date().toISOString(),
+  const manifest=verify?read('manifest'):null;
+  const old=manifest?.version==='ron-recurrence/1';
+  const design=old?legacy:{...legacy,reflectionPrompt:legacy.reflectionPrompt+
+    '如有多处否决依据，在block中列出全部编号并用逗号分隔，如d3/3,probe/2。每个编号都要写完整，不使用范围缩写。'};
+  const config=verify?manifest:{version:'ron-recurrence/2',live,revision:revision(),began:new Date().toISOString(),
     design,seed:library?lib.validate(JSON.parse(fs.readFileSync(library,'utf8'))):lib.initial()};
+  eq(config.version,old?'ron-recurrence/1':'ron-recurrence/2');
   eq(config.design,design);lib.validate(config.seed);
   const events=verify?fs.readFileSync(path.join(dir,'events.jsonl'),'utf8').trim().split('\n').map(s=>JSON.parse(s)):[];
   const emit=verify?()=>{}:writer(dir);
@@ -173,7 +178,7 @@ async function run({dir,live=0,transport,verify=false,library}){
       for(let i=1;i<=4;i++){
         const log=await request(tag+'-log-'+i,design.reflectionPrompt,{...input,correction:r.reflections.at(-1)?.error},
           {result:'模拟',next:'复查',limit:'模拟',block:'',reason:'无'});
-        const error=log.t.error||auto.rejection(log.v,false);
+        const error=log.t.error||(old?auto.rejection(log.v,false):logError(log.v));
         r.reflections.push({...log,error});
         if(!error){r.log=log.v;break;}
       }

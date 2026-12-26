@@ -1,4 +1,4 @@
-const {genericPrompt,reflectionPrompt,dev,calibration}=require('../dialogue/autonomy.cjs');
+const {genericPrompt,reflectionPrompt,dev,calibration,rejection}=require('../dialogue/autonomy.cjs');
 const {instructions}=require('../dialogue/audit.cjs');
 const {tips}=require('./library.cjs');
 const tests=[
@@ -20,4 +20,14 @@ function screen(text){
 }
 const design={dev,tests,calibration,instructions,coach,critic,control:genericPrompt,reflectionPrompt,tips,
  metric:'固定四题，同一实验同一场景曾出现过的每种错误，在每个有效后续轮次各构成一次机会。同类再次出现计一次。第零轮共享；排除无效双评与本地回退。另报共同机会及等分母错误段数。',rounds:4,replicates:3,max:2700,models:['deepseek-v4-pro','deepseek-flash']};
-module.exports={design,screen};
+function logError(value){
+  if(typeof value?.block!=='string'||value.block.length>150)return 'block需要有效编号或空串';
+  const refs=value.block===''?['']:value.block.split(/[,，、]/).map(s=>s.trim());
+  if(value.block!==''&&refs.some(x=>!x))return '否决编号不能为空';
+  for(const block of refs){
+    const error=rejection({...value,block},false);
+    if(error)return error;
+  }
+  return '';
+}
+module.exports={design,screen,logError};

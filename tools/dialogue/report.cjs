@@ -72,3 +72,5 @@ ${x.challenge?`<p class="${x.log.v.block?'fail':'pass'}">${x.log.v.block?'复盘
 }
 module.exports=html;
 module.exports.pairView=pairView;
+module.exports.scene=scene;
+module.exports.esc=esc;
