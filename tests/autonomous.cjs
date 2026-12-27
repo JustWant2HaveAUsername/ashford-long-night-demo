@@ -53,11 +53,14 @@ assert.throws(()=>meter({live:1401,autonomous:true}));
     assert(!messages[0].content.includes(example.policy));
     seen.push(input);
     const answer=input.turns?{...v,vote:'pass',issue:'none'}:input.reply?{inCharacter:true,authorized:true,grounded:true}:
-      {text:'行，换过去吧。',checked:true,move:'stay'};
+      {text:input.question===example.questions[2]?'行，换过去吧。':'你问吧。',checked:true,move:'stay'};
     return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(answer)}}]});
   }});
   const row=await play(model,['deepseek-v4-pro','deepseek-flash'],probe(example),[example.policy],()=>{},true);
-  assert.equal(row.state,'fail');assert(row.issues.includes('3·承诺与走位不符'));
+  // The UI now intercepts an approved contradiction before displaying it.
+  assert.equal(row.state,'fail');assert(row.issues.includes('3·本地回退'));
+  assert.equal(row.turns[2].move,'stay');assert.match(row.turns[2].reply,/不挪/);
+  assert(recheck({},[{question:example.questions[2],reply:'行，换过去吧。',move:'stay'}],[]).includes('1·承诺与走位不符'));
   assert.equal(seen.filter(i=>i.advice===example.policy).length,3);
   assert(seen.filter(i=>i.turns||i.reply).every(i=>!i.advice));
   console.log('PASS policy isolation, custom scenarios, grounded evidence, vetoes, cross-turn consistency, diagnostics');

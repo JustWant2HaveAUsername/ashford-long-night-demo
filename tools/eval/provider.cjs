@@ -7,6 +7,11 @@ function project({state:s,area,pos}){
     trust:t.trust,fear:t.fear,debt:t.debt,badge:d.badge,cloak:d.remind,confided:f.cub,
     fled:f.fled,mentor:f.mentor,told:d.tellRon,moved:f.returned!=null||f.kept!=null};
 }
+let movement;
+function requestPlan(w,q){
+  movement??=require('node:vm').runInContext('ronMotion',require('../rules.cjs')());
+  return movement.plan(w,q);
+}
 const endpoint='https://api.deepseek.com/chat/completions';
 const approve={inCharacter:true,grounded:true,authorized:true};
 function draft(text,move='stay'){return {text,move,checked:true};}
@@ -59,7 +64,7 @@ function meter({live=0,prices,transport=fetch,study=false,dialogue=false,autonom
     const {handle}=await import('../../supabase/functions/ron/handler.mjs');
     const url='https://simulation.invalid';
     const env={SUPABASE_URL:url,SUPABASE_ANON_KEY:'test',SUPABASE_SERVICE_ROLE_KEY:'test',RON_DEEPSEEK_KEY:'fixture'};
-    const body={provider:'deepseek',question,history,revision:1};
+    const body={provider:'deepseek',question,history,revision:1,intent:requestPlan(w,question)};
     const req=new Request(url+'/ron',{method:'POST',headers:{authorization:'Bearer test',
       'Content-Type':'application/json'},body:JSON.stringify(body)});
     const net=async(u,opts)=>{

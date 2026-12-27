@@ -6,7 +6,7 @@ const origin='https://ashford-long-night-demo.pages.dev';
 const current={room:'tavern',pos:[16,13],minute:1080,phase:0};
 (async()=>{
   const {handle}=await import('../supabase/functions/ron/handler.mjs');
-  async function call({provider='deepseek',row=current,answers=[good,review],quota=true,confirmed=true,blank=false,
+  async function call({intent,provider='deepseek',row=current,answers=[good,review],quota=true,confirmed=true,blank=false,
     question='想去安静一点的地方',history=[],noAuth=false}={}){
     const calls=[],env={SUPABASE_URL:'https://test.invalid',SUPABASE_ANON_KEY:'pub',
       SUPABASE_SERVICE_ROLE_KEY:'private',RON_OPENAI_KEY:'wrong-key',RON_DEEPSEEK_KEY:blank?'':'fixture'};
@@ -34,7 +34,7 @@ const current={room:'tavern',pos:[16,13],minute:1080,phase:0};
     };
     const req=new Request('https://test.invalid/ron',{method:'POST',
       headers:{origin,authorization:noAuth?'':'Bearer test','content-type':'application/json'},
-      body:JSON.stringify({provider,revision:9,actor:'forged',question,history,flags:{treasure:true}})});
+      body:JSON.stringify({provider,intent,revision:9,actor:'forged',question,history,flags:{treasure:true}})});
     const reply=await handle(req,k=>env[k],net);
     assert.equal(reply.headers.get('Access-Control-Allow-Origin'),origin);
     return {status:reply.status,answer:await reply.json(),calls};
@@ -49,6 +49,13 @@ const current={room:'tavern',pos:[16,13],minute:1080,phase:0};
   const context=JSON.parse(valid.calls[0].messages[1].content).context;
   assert(!/分赃|幼兽|披风|真实|供词/.test(JSON.stringify(context)));
   const stay={...good,text:'能再说一遍吗？',move:'stay'};
+  assert.equal((await call({intent:'treasure'})).status,400);
+  for(const intent of ['blocked','cancel','stairs','bar']){
+    const {answer,calls}=await call({intent,answers:[good,stay,review]});
+    assert.equal(answer.attempt,2);
+    assert.deepEqual(Object.keys(JSON.parse(calls[0].messages[1].content).context.moves),
+      intent==='bar'?['stay','bar']:['stay']);
+  }
   for(const bad of [{...good,loot:'coins'},{...good,move:['quiet']},{...good,move:'steal'},{...good,checked:false},{...good,text:'白狼幼兽在地窖。'},
     {...good,text:'镇长分赃。'},{...good,text:'今夜不带队，夜巡先缓一缓。'},
     {...good,text:'镇北最近不太平。'},{...good,text:'先暂停巡逻。'},

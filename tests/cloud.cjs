@@ -116,7 +116,9 @@ const mock=async route=>{
    if(r.method()==='OPTIONS')return route.fulfill({status:200,json:{},headers});
    assert.equal(r.headers().authorization,'Bearer '+token);
    const data=r.postDataJSON();
-   assert.deepEqual(Object.keys(data).sort(),['history','provider','question','revision']);
+   const fields=['history','provider','question','revision'];
+   if(mode==='contradiction'){assert.equal(data.intent,'quiet');fields.push('intent');}
+   assert.deepEqual(Object.keys(data).sort(),fields.sort());
    assert.equal(data.provider,'deepseek');
    assert.equal(data.revision,db.get(uid).revision);talks.push(data);
    if(mode==='delay')await new Promise(res=>{release=res;});
@@ -147,6 +149,12 @@ const mock=async route=>{
  await second.evaluate('finishWriting();closeScene()');
  await second.waitForFunction('state.travel.ron.x===16&&state.travel.ron.y===9');
  assert(require('../tools/simulate.cjs').replay(await second.evaluate('ashfordReplay.recording()')).ok);
+ mode='contradiction';await ron();
+ await second.fill('#ronInput','能一起换到靠窗那桌吗？');await second.click('#ronSend');
+ await second.waitForFunction("$('ronStatus').textContent.includes('留在原处')");
+ assert(await second.evaluate("finishWriting();$('written').textContent.includes('不挪')"));
+ await second.evaluate("closeScene()");
+ assert(await second.evaluate("!state.travel.ron"));
  mode='limit';await ron();await second.fill('#ronInput','你好');await second.click('#ronSend');
  await second.waitForFunction("$('ronStatus').textContent.includes('额度')");
  await second.evaluate("finishWriting();closeScene()");
