@@ -70,6 +70,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 **当前交接 · 第九阶段**　25 名角色可自由交谈并持有物品，12 人具备委托条件。已移除人物对话的固定分支按钮和原有固定结局。游戏负责主线、证据、库存、奖励和午夜事件。导演负责组织委托、第一人称请求和离镇后记。具体边界与复测见下文。
 
+**第九阶段发布核验**　[游戏提交 50f3cba](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/50f3cba458609a5e7c8ef6e85aebdb2ade405f70) 已同步到 GitHub，并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 dd7f3824](https://dd7f3824.ashford-long-night-demo.pages.dev/)）。首轮核对有一处差异，单独重取后再次完整核对正式域名，50 个文件全部与本地一致。未登录调用 AI 接口返回 HTTP 401。
+
 **第九阶段验证**　Supabase 的 `ron` 第 11 版已启用 JWT 校验，五份源文件和本地一致，无新增迁移。通过独立临时账号向正式接口提交合成场景。委托生成与复核通过，再依据该委托构造已完成的测试存档，生成与复核离镇后记也通过。合计 4 次 DeepSeek 请求。已退出并删除临时账号，核对身份、会话、存档和个人额度记录均为零，全站真实用量保留。此项只抽查一组委托与结局。Chrome 另测游客流程、云端模拟、回放、触屏横竖屏与单文件版，尚未在手机真机复测。
 
 **第八阶段发布核验**　[游戏提交 8f3252c](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/8f3252c) 已同步至 GitHub 并发布到 [Cloudflare Pages 正式站](https://ashford-long-night-demo.pages.dev/)（[部署 e21bf16d](https://e21bf16d.ashford-long-night-demo.pages.dev/)）。从正式域名读取的 48 个文件全部与本地一致。未登录访问对话接口返回 HTTP 401。Chrome 复测了模拟云端刷新后的记忆、重复问答、人物志、触控布局、日程和旅店事件。已重建两个本地单文件版并通过交互抽测。移动端使用浏览器模拟，未在实体手机复测。后续交接文档提交不改变游戏版本。
