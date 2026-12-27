@@ -234,6 +234,11 @@ function showContact(id){
   const tone=r.fear>=3?'说话时明显紧张':r.trust<0?'对我有所戒备':r.trust>=3?'愿意信任我':r.trust>0?'已渐渐熟络':'初识';
   add('p',tone+(r.debt>0?'，记得我的相助':'')+'。');
   if(r.promise)add('p','约定 · '+r.promise);
+  const chats=state.life?.book?.[id]?.items;
+  if(Array.isArray(chats)&&chats.length){
+    const labels=chats.filter(x=>Object.hasOwn(conversationTopics,x.topic)).map(x=>conversationTopics[x.topic]);
+    if(labels.length)add('p','谈过的话题 · '+labels.reverse().join('、'),'record');
+  }
   const heard=lore.perspective(state,'hero').knowledge;
   if(heard.some(k=>k.key==='cloak')&&['ron','gardener','dyer'].includes(id))add('p','罗恩的父亲是老队长，母亲是织工，染布婆婆是他的外婆。','record');
   for(const item of heard.filter(k=>k.source===lore.name(id))){

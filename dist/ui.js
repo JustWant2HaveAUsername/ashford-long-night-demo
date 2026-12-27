@@ -236,7 +236,7 @@ async function interact(o=adjacent()){
   if(!first)return;
   const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id)]);
   showScene(first.name,first.text,options,false,first.role);
-  if(o.id==='ron')ronChat.begin();
+  if(o.type==='npc'&&residentsAI.eligible(o.role??o.id))ronChat.begin();
 }
 async function perform(o,id){
   if(cinematic)return;

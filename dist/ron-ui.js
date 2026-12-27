@@ -11,8 +11,12 @@ const ronChat=(()=>{
   function begin(){
     stop();
     chat={session:liveSession,dialog:liveSession.w.dialog,area,minute:state.clock.minute,history:[],pending:null};
+    chat.id=chat.dialog.first.role;
+    chat.name=chat.id==='burglar'&&area!=='camp'?'金发青年':lore.name(chat.id);
+    input.placeholder='对'+chat.name+'说些什么……';
+    input.setAttribute?.('aria-label','对'+chat.name+'说');
     form.hidden=false;
-    status.textContent=cloud?.ready()?'DeepSeek 将处理本句、最近三轮在线对话和角色资料，请勿输入个人信息。':'本地回应 · 登录网页版可使用在线对话';
+    status.textContent=cloud?.ready()?'DeepSeek 将处理本句、最近三轮在线对话和角色资料（含过往话题和偏好），请勿输入个人信息。':'本地回应 · 登录网页版可使用在线对话';
   }
   function fallback(q,intent,conflict){
     const known=lore.knows(state,'ron','murder');
@@ -31,7 +35,31 @@ const ronChat=(()=>{
     else text=familiarLine(state,'ron',area)??'等等，你说慢些。我今天脑子有点乱。';
     return {text,move,version:'ron-1',model:'local',attempt:0};
   }
-  const messages={movement:'罗恩暂时留在原处',limit:'请稍后再试，今日额度可能已用完',login:'在线对话需在正式网页版登录',unconfigured:'在线服务尚未开启',
+  function residentConflict(d,option,q){
+    if(d.move!=='stay'&&d.move!==option)return true;
+    const asks=/挪|借一步|换个地方|让一让|停一停|稍等|停下|等等我|等一下|换桌|带我|跟我|陪我/.test(q);
+    const kind=ronMotion.classify(d.text);
+    if(d.move==='stay')return asks&&kind==='accept'||/我跟你走|我带你去|我这就挪|我这就停/.test(d.text);
+    if(kind==='decline'||kind==='conditional')return true;
+    return d.move==='pause'?!/停|等|歇/.test(d.text):!/让开|让一让|挪|旁边|边上|让路|退一步/.test(d.text);
+  }
+  function residentReply(c,option,q,veto){
+    const id=c.id,key=Object.keys(sharedStories).reverse().find(k=>sharedStories[k][0]===id&&state.social.done[k]);
+    let text=residentVoices[id],move='stay';
+    if(veto)text='我还有事在身，先照原来的安排办吧。';
+    else if(state.phase===2&&area==='town'&&['guard','hunter','refugee'].includes(id))
+      text=id==='refugee'?'我腿动不了，快来搭把手！':'守住北门！先让受伤的人过去！';
+    else if(/停一停|等等我|停下|等一下|稍等|歇一歇/.test(q)){
+      if(option==='pause'){move='pause';text='好，我停一会儿。一会儿可得接着走了。';}
+      else text='有什么事就直说吧，我不能耽搁太久。';
+    }else if(/挪|借一步|让一让|让开|让路/.test(q)){
+      if(option==='aside'){move='aside';text='行，我往旁边挪一步。';}
+      else text='我暂时走不开，有话就在这儿说吧。';
+    }else if(residentsAI.topic(q)==='pressure')text='别逼我。有话好好说。';
+    else if(key&&/上次|刚才|那晚|之前|还记得|证词/.test(q))text=sharedStories[key][1];
+    return {text,move,version:'npc-1',speaker:id,model:'local',attempt:0};
+  }
+  const messages={recall:'回想上次交谈',movement:'留在原处或继续原有安排',limit:'请稍后再试，今日额度可能已用完',login:'在线对话需在正式网页版登录',unconfigured:'在线服务尚未开启',
     authentication:'模型服务密钥验证失败',permission:'模型服务权限不足',balance:'模型服务余额不足',
     model:'模型暂不可用',format:'模型请求格式有误',busy:'模型服务繁忙',timeout:'模型响应超时',
     refresh:'请刷新网页后再试',storage:'存档服务暂不可用',stale:'请等待存档同步',review:'本轮未通过复核',offline:'离线',unavailable:'暂时无法连线'};
@@ -49,13 +77,20 @@ const ronChat=(()=>{
     });
     const timer=setTimeout(()=>controller.abort(),18500);
     send.disabled=true;input.readOnly=true;
-    const online=!!cloud?.ready();
-    status.textContent=online?'罗恩在斟酌措辞……':'罗恩想了想……';
-    const intent=ronMotion.plan(c.session.w,q);
+    const id=c.id,ron=id==='ron',topic=residentsAI.topic(q),w=c.session.w;
+    const recall=/^(?:你还|还|你)?记得(?:我吗|我么|我是谁吗|(?:咱们|我们)?(?:上次|上回)(?:说|谈|聊|见面).{0,6}(?:吗|么|什么|过啥))[吗么？?。]*$/.test(q)&&!!state.life;
+    if(c.last?.q===q&&c.last.reusable){
+      clearTimeout(timer);c.pending=null;send.disabled=false;input.readOnly=false;input.value='';
+      status.textContent=c.last.status+'（重复提问，沿用上句）';
+      finishWriting();writeStory(c.last.text);return;
+    }
+    const online=!recall&&!!cloud?.ready();
+    status.textContent=c.name+(online?'在斟酌措辞……':'想了想……');
+    const intent=ron?ronMotion.plan(w,q):residentsAI.offer(w,id,q);
     let d,reason=online?'unavailable':'login';
     try{
       if(online){
-        d=await Promise.race([timeout,cloud.ask(q,c.history,controller.signal,intent)]);
+        d=await Promise.race([timeout,cloud.ask(q,c.history,controller.signal,intent,state.life?id:undefined)]);
         if(d?.error){reason=d.error;d=null;}
       }
     }catch{reason='unavailable';}
@@ -66,15 +101,19 @@ const ronChat=(()=>{
       status.textContent='这轮交谈已中止，可以重新发送。';return;
     }
     if(controller.signal.aborted)d=null;
-    const apply=(a,review)=>liveInput({type:'ronReply',area,minute:state.clock.minute,version:a.version,
+    const apply=(a,review)=>liveInput({type:ron?'ronReply':'npcReply',speaker:ron?undefined:a.speaker,
+      preference:state.life?residentsAI.preference(q):undefined,topic:state.life&&!recall?topic:undefined,area,minute:state.clock.minute,version:a.version,
       model:a.model,attempt:a.attempt,text:a.text,move:a.move,review});
-    const now=ronMotion.plan(c.session.w,q);
-    const conflict=d&&(typeof d.text!=='string'||ronMotion.conflict(now,d.text,d.move,area)||
-      d.move!=='stay'&&!ronDecision.target(c.session.w,d.move));
+    const now=ron?ronMotion.plan(w,q):residentsAI.offer(w,id,q);
+    const conflict=d&&(typeof d.text!=='string'||(ron?
+      ronMotion.conflict(now,d.text,d.move,area)||d.move!=='stay'&&!ronDecision.target(w,d.move):
+      d.speaker!==id||d.version!=='npc-1'||residentConflict(d,now,q)));
     if(conflict)reason='movement';
     const approved=d&&!conflict&&apply(d,'passed');
     if(!approved){
-      d=fallback(q,now,conflict||reason==='review');
+      if(recall)reason='recall';
+      d=ron?fallback(q,now,conflict||reason==='review'):residentReply(c,now,q,conflict||reason==='review');
+      if(recall){d.text=residentsAI.recall(state,id);d.move='stay';}
       if(!apply(d,reason)){stop();return;}
     }
     if(approved){
@@ -83,6 +122,7 @@ const ronChat=(()=>{
     }
     input.value='';
     status.textContent=approved?'在线 · 已复核　继续说，或结束交谈。':'本地回应 · '+(messages[reason]??messages.unavailable);
+    c.last={q,text:d.text,status:status.textContent,reusable:approved||recall};
     finishWriting();writeStory(d.text);
     form.closest('.dialogPaper').scrollTop=0;
   };

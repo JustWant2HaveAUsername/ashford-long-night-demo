@@ -16,7 +16,7 @@ const travel=(()=>{
     if(!a)return false;
     if(job.kind==='schedule'){
       // Supersede a stale shift even when a higher-priority errand is running.
-      a.stack=a.stack.filter(j=>j.kind!=='schedule');
+      a.stack=a.stack.filter(j=>!['schedule','duty','aside'].includes(j.kind));
       if(a.job&&a.job.priority>job.priority){
         const at=a.stack.findIndex(other=>other.priority>job.priority);
         a.stack.splice(at<0?a.stack.length:at,0,job);
@@ -87,6 +87,13 @@ const travel=(()=>{
   }
   function plan(s,id,a,p){
     const job=a.job,room=a.room;
+    // A chore picks a clear orthogonal lane of one or two tiles.
+    // startStep still rechecks terrain and reservations on every step.
+    if(job.kind==='duty'&&room===job.room){
+      const [x,y]=job.goals[0],dx=x-a.x,dy=y-a.y;
+      if((!dx||!dy)&&Math.abs(dx+dy)<=2)
+        return {path:Array.from({length:Math.abs(dx+dy)},(_,i)=>[a.x+Math.sign(dx)*(i+1),a.y+Math.sign(dy)*(i+1)]),door:null};
+    }
     const door=firstDoor(s,id,a,job.room,job.goals[0]);
     if(door===false)return null;
     const avoid=(x,y)=>busy(s,id,p,room,x,y);
@@ -121,6 +128,9 @@ const travel=(()=>{
     return {room,x,y,u,v,door:door.id};
   }
   function wait(a,reason){
+    if(['duty','aside'].includes(a.job?.kind)&&(a.job.failures=(a.job.failures||0)+1)>=4){
+      finish(a,'blocked');return;
+    }
     plans.delete(a);a.blocked=reason;a.retry=450;
   }
   function startStep(s,id,a,p){
@@ -159,6 +169,11 @@ const travel=(()=>{
     }
     if(!a.step){
       if(!a.job||a.paused||a.listening)return;
+      if(a.job.kind==='pause'){
+        a.job.remaining-=dt;
+        if(a.job.remaining<=0)finish(a,'resumed');
+        return;
+      }
       if(a.retry>0&&(a.retry-=dt)>0)return;
       startStep(s,id,a,p);
     }
@@ -286,8 +301,18 @@ function advanceJourney(s,until,p,waiting,observe=()=>null,report){
       travel.tick(next,Math.min(100,ms),p,track);ms-=100;
     }
   }
-  for(const {at,id} of events){
+  if(s.life){
+    events.push(...residentsAI.slots(s.clock.minute,until));
+    events.sort((a,b)=>a.at-b.at);
+  }
+  for(const slot of events){
+    const {at,id}=slot;
     elapse(at);
+    if(slot.who){
+      if(next.clock.minute<at)next={...next,clock:{...next.clock,minute:at}};
+      residentsAI.duty(next,slot,p,report);
+      continue;
+    }
     const before=next;
     const previous={inquiry:'toCounter',mark:'toMark',attempt:'toLock'}[id];
     let absent=false;

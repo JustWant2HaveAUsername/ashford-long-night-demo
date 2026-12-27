@@ -116,7 +116,16 @@ const mock=async route=>{
    if(r.method()==='OPTIONS')return route.fulfill({status:200,json:{},headers});
    assert.equal(r.headers().authorization,'Bearer '+token);
    const data=r.postDataJSON();
-   const fields=['history','provider','question','revision'];
+   const fields=['history','provider','question','revision','speaker'];
+   if(mode==='keeper'){
+     assert.equal(data.speaker,'keeper');assert.equal(data.history.length,0);
+     const save=db.get(uid).payload.journey;
+     assert.equal(save.social.met.keeper.room,'inn');
+     assert.equal(save.social.met.keeper.at,save.clock.minute);
+     assert.equal(data.revision,db.get(uid).revision);talks.push(data);
+     return route.fulfill({status:200,json:{version:'npc-1',speaker:'keeper',model:'fixture',attempt:1,move:'stay',text:'房间给你留好了。'},headers});
+   }
+   assert.equal(data.speaker,'ron');
    if(mode==='contradiction'){assert.equal(data.intent,'quiet');fields.push('intent');}
    assert.deepEqual(Object.keys(data).sort(),fields.sort());
    assert.equal(data.provider,'deepseek');
@@ -162,6 +171,29 @@ const mock=async route=>{
  for(let i=0;i<70&&!release;i++)await second.waitForTimeout(60);
  assert(release);await second.evaluate("closeScene()");release();await second.waitForTimeout(250);
  assert(await second.evaluate("!open&&!state.travel.ron&&$('ronForm').hidden"));
+ mode='keeper';
+ const keeper=()=>second.evaluate(async()=>{
+   area='inn';pos=[17,8];face='up';startRecording();render();await interact();finishWriting();
+ });
+ await keeper();const old=talks.length;
+ assert.equal(await second.getAttribute('#ronInput','aria-label'),'对旅店掌柜说');
+ for(let i=0;i<2;i++){
+   await second.fill('#ronInput','我不喝酒，二楼客房准备好了吗？');await second.click('#ronSend');
+   await second.waitForFunction("$('ronStatus').textContent.includes('已复核')");
+ }
+ assert.equal(talks.length,old+1);
+ await second.evaluate('finishWriting();closeScene()');
+ assert.equal(await second.evaluate('state.life.book.keeper.preference'),'water');
+ assert(!JSON.stringify(await second.evaluate('ashfordReplay.recording()')).includes('准备好了吗'));
+ await synced(second);
+ assert.equal(db.get(uid).payload.journey.life.book.keeper.preference,'water');
+ await second.reload();await synced(second);await second.click('#continueGame');
+ assert.equal(await second.evaluate('state.life.book.keeper.preference'),'water');
+ await keeper();await second.fill('#ronInput','你还记得我吗？');await second.click('#ronSend');
+ await second.waitForFunction("$('ronStatus').textContent.includes('回想')");
+ assert(await second.evaluate("finishWriting();$('written').textContent.includes('不喝酒')"));
+ assert.equal(talks.length,old+1);
+ console.log('PASS keeper speaker isolation, recall, duplicate question and no extra requests');
  console.log('PASS online Ron form, IME hotkeys, privacy, route, replay, limits and cancellation');
  assert.deepEqual(errors,[]);
  console.log('PASS guest import, two-device restore, write conflicts, retry, reload, guest isolation');

@@ -78,7 +78,7 @@ const simulation=(()=>{
       const before=w.state;
       const {next,seen}=advanceJourney(before,until,{room:w.area,tiles:[w.pos]},wait,street.nearby,travelEvent);
       if(next===before)return false;
-      if(!wait&&next.clock.events.length===before.clock.events.length){
+      if(!wait&&next.travel===before.travel&&next.clock.events.length===before.clock.events.length){
         before.clock=next.clock;
         return false;
       }
@@ -97,6 +97,7 @@ const simulation=(()=>{
         if(lane){w.area=room;w.pos=[lane,y];}
       }
       event('step',{room:w.area,pos:w.pos,dir});
+      if(!crossing)residentsAI.approach(w,street,event);
     }
     function inspect(o){
       if(o.id==='crookedTree'&&!w.state.flags.treeClue)return;
@@ -126,6 +127,7 @@ const simulation=(()=>{
     function choose(o,id){
       if(!o||id==='ledger'||!objectActions(w.state,o).some(a=>a.id===id))return false;
       const first=w.dialog?.id===o.id?w.dialog.first:objectLine(o,w.area,w.state.phase,w.state);
+      residentsAI.commit(w,event);
       w.dialog=null;
       if(id==='night')street.finishWait();
       const before=w.state;
@@ -164,9 +166,14 @@ const simulation=(()=>{
           const o=find(c.id);
           return o&&inspect(o);
         }
-        case 'ronReply':return ronDecision.accept(w,c,event);
+        case 'npcReply':return residentsAI.accept(w,c,event);
+        case 'ronReply':
+          if(!ronDecision.accept(w,c,event))return false;
+          residentsAI.remember(w,c);return true;
         case 'close':
+          residentsAI.commit(w,event);
           if(w.dialog?.plan)ronDecision.leave(w,event);
+          else residentsAI.leave(w,event);
           w.dialog=null;return;
         case 'choose':return choose(find(c.id),c.action);
         case 'order':case 'control':case 'converse':{
@@ -227,6 +234,7 @@ const simulation=(()=>{
         if(w.dialog)throw Error('请先选择对话选项或关闭对话');
         return run(c.ms);
       }
+      if(c.type==='npcReply'){if(!send(c))throw Error('回应不匹配');return;}
       if(c.type==='ronReply'){
         if(!send(c))throw Error('罗恩的回应已经过期或无效');
         return;
@@ -288,5 +296,8 @@ const simulation=(()=>{
       firstMismatch:same?null:result.events[mismatch]?.at??expected[result.events.length]?.at??until,
       snapshot:result.end,events:result.events};
   }
-  return {version,minuteMs,movementRate,stepMs,startPoint,openingState,create,simulate,replay,adjacentTo,toward};
+  function populated(seed=startPoint()){
+    const next=copy(seed);residentsAI.enable(next.state);return next;
+  }
+  return {populated,version,minuteMs,movementRate,stepMs,startPoint,openingState,create,simulate,replay,adjacentTo,toward};
 })();

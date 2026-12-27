@@ -11,7 +11,7 @@ if(require.main===module){
     let output;
     if(mode==='run'){
       if(!Array.isArray(data.actions))throw Error('需要 actions 数组');
-      output=sim.simulate(data.snapshot,data.actions);
+      output=sim.simulate(data.snapshot??sim.populated(),data.actions);
     }else if(['verify','seek','branch'].includes(mode)){
       const result=sim.replay(data,mode==='verify'||cursor===undefined?undefined:Number(cursor));
       if(!result.ok)process.exitCode=1;

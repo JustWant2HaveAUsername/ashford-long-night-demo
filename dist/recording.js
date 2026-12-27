@@ -3,6 +3,7 @@
 let liveSession,street,lastSample;
 function startRecording(){
   if(window.ashfordReplay)ronChat.stop();
+  residentsAI.enable(state);
   const w={
     get state(){return state;},set state(s){state=s;},
     get area(){return area;},set area(room){area=room;},

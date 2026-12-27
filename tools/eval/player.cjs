@@ -13,7 +13,7 @@ function player(seed){
   ctx.liveInput=input=>session.send(input);
   vm.runInContext(chatSource,ctx,{filename:'ron-ui.js'});
   const chat=vm.runInContext('ronChat',ctx);
-  if(w.dialog?.id==='ron'){
+  if(w.dialog?.first?.role&&w.dialog.first.role!=='hero'){
     Object.assign(ctx,{area:w.area,state:w.state});
     chat.begin();
   }
@@ -44,7 +44,7 @@ function player(seed){
     const door=find(id).door;
     act({type:'interact',id});
     if(door&&w.area!==door)throw Error('过门失败 '+id);
-    if(w.dialog?.id==='ron'){
+    if(w.dialog?.first?.role&&w.dialog.first.role!=='hero'){
       Object.assign(ctx,{area:w.area,state:w.state});
       chat.begin();
     }
@@ -55,12 +55,12 @@ function player(seed){
     chat.stop();act({type:'choose',action});
   }
   async function submit(question,ask){
-    if(w.dialog?.id!=='ron')throw Error('尚未接近罗恩');
+    if(!w.dialog?.first?.role)throw Error('尚未接近人物');
     chat.connect({ready:()=>true,ask});
     $('ronInput').value=question;
     const before=session.recording().inputs.length;
     await $('ronForm').onsubmit({preventDefault(){}});
-    const result=session.recording().events.find(e=>e.at>before&&e.type==='ronReply');
+    const result=session.recording().events.find(e=>e.at>before&&['ronReply','npcReply'].includes(e.type));
     if(!result)throw Error('未显示回复');
     return result;
   }
