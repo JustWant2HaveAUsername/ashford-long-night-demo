@@ -56,15 +56,16 @@ function player(seed){
   }
   async function submit(question,ask){
     if(!w.dialog?.first?.role)throw Error('尚未接近人物');
+    Object.assign(ctx,{area:w.area,state:w.state});
     chat.connect({ready:()=>true,ask});
     $('ronInput').value=question;
     const before=session.recording().inputs.length;
     await $('ronForm').onsubmit({preventDefault(){}});
-    const result=session.recording().events.find(e=>e.at>before&&['ronReply','npcReply'].includes(e.type));
+    const result=session.recording().events.find(e=>e.at>before&&['ronReply','npcReply','director'].includes(e.type));
     if(!result)throw Error('未显示回复');
     return result;
   }
-  return {w,session,sim,act,run,wait,walk,visit,choose,close,submit,find,available,
+  return {w,session,sim,act,run,wait,walk,visit,choose,close,submit,find,available,give:key=>chat.give(key),
     outcome:id=>rules.occurred(w.state,id)};
 }
 module.exports=player;

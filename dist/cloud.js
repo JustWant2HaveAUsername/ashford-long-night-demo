@@ -242,7 +242,7 @@ $('closeAccount').onclick=()=>dialog.close();
   }
   ronChat.connect({
     ready:()=>!!player&&player.id===sessionUser?.id&&!recover,
-    async ask(question,history,signal,intent,speaker){
+    async ask(question,history,signal,intent,speaker,direct){
       const p=player;
       if(!navigator.onLine)return {error:'offline'};
       if(!p||p.choice||p.id!==sessionUser?.id)return {error:'login'};
@@ -252,7 +252,7 @@ $('closeAccount').onclick=()=>dialog.close();
       const current=()=>player===p&&sessionUser?.id===p.id&&!p.dirty&&!p.busy&&!p.choice&&p.revision&&!signal.aborted;
       if(!current())return {error:'stale'};
       const revision=p.revision;
-      const {data,error}=await client.functions.invoke('ron',{body:{provider:'deepseek',question,history,revision,intent,speaker},signal});
+      const {data,error}=await client.functions.invoke('ron',{body:{provider:'deepseek',question,history,revision,intent,speaker,direct},signal});
       if(!current()||revision!==p.revision)return {error:'stale'};
       if(error)return await error.context?.json?.().catch(()=>null)??{error:'unavailable'};
       return data;

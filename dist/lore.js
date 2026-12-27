@@ -157,7 +157,7 @@ function custody(s){
     cub:f.returned?'mother':f.fled||f.mentor?'handler':f.kept?'stoneVault':f.fought?'lost':'cellar',
     cellarKey:f.kept&&!f.fled&&!f.mentor?'hero':'ron',roomKey:'hero',
     report:'yard',cloak:f.mentor?'ron':'home_dyer',relic:'chiefTentRoom',
-    ledger:f.ledger?'hero':s.chase?.drop?'town':'burglar',purse:event('withdraw')==='stolen'?'burglar':'hero',
+    ledger:f.raid?'guard':f.ledger?'hero':s.chase?.drop?'town':'burglar',purse:event('withdraw')==='stolen'?'burglar':'hero',
     mark:f.erased?'erased':event('mark')==='chalk'?'innUp':'absent'
   };
 }
@@ -325,6 +325,6 @@ function utterance(s,actor,id){
   if(!topic||topic.who!==actor||!available(s,id))return null;
   return {actor,voice:profiles[actor].voice,text:topic.text};
 }
-return {name:id=>profiles[id]?.name,custody,utterance,initial,restore,meet,inspect,learn,knows,knowledge,perspective,relation,world,commit,collusion,homicide,candid,topics,available};
+return {adjust,name:id=>profiles[id]?.name,custody,utterance,initial,restore,meet,inspect,learn,knows,knowledge,perspective,relation,world,commit,collusion,homicide,candid,topics,available};
 })();
 if(typeof module!=='undefined')module.exports=ashfordLore;

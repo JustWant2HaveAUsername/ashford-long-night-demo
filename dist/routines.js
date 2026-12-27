@@ -75,7 +75,7 @@ function worldSnapshot(s){
   if(s.area&&s.pos)actors.hero.location={room:s.area,x:s.pos[0],y:s.pos[1]};
   const world=lore.world(s);
   for(const [id,actor] of Object.entries(actors)){
-    actor.holds=Object.keys(world.objects).filter(item=>world.objects[item]===id);
+    actor.holds=[...new Set([...Object.keys(world.objects).filter(item=>world.objects[item]===id),...(s.arc?.bags[id]??[])])];
   }
   return {...world,actors};
 }

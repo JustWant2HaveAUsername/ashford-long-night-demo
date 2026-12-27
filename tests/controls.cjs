@@ -73,7 +73,7 @@ const {pathToFileURL}=require('node:url');
     await page.waitForFunction(()=>cinematic&&area==='inn');
     await key('k');await page.waitForFunction(()=>!cinematic&&state.begun);
     assert(await run("state.notes.length===0&&unlocked.length===1"));
-    await run("area='town';state.phase=1;pos=[17,4];void perform(scenes.town.find(o=>o.id==='bell'),'alarm')");
+    await run("area='town';pos=[17,4];void passTime(midnight,true)");
     await page.waitForFunction(()=>!!lineAdvance);
     await tap('#pauseButton');await tap('#reset');await key('Escape');
     assert(await run("$('pause').open&&!!lineAdvance"));

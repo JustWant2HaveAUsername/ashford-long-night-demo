@@ -43,7 +43,8 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   assert(await run("state.flags.erased&&!markedDoor(state)"));
   await run("closeScene();pos=[21,9];face='right';render()");
   await press('e');await press('e');
-  assert(await run("state.phase===1&&!atLock(state)&&state.clock.minute===breakIn"));
+  await page.waitForFunction('cinematic');await press('k');await page.waitForFunction('!cinematic&&open');
+  assert(await run("state.phase===2&&!atLock(state)&&state.clock.minute===midnight&&$('written').textContent.includes('惊醒')"));
   await run("closeScene();state={...fresh(),begun:true};area='innUp';pos=[21,9];face='right';render()");
   await press('e');await press('e');await press('e');
   assert(await run("atLock(state)&&!state.notes.length&&!state.flags.scout&&!state.flags.inquiry"));

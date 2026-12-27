@@ -18,10 +18,10 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   assert(!await run("/维克托|分赃|抓走|幼兽|披风/.test($('peoplePage').textContent)"));
   await key('Escape');
   await run("area='tavern';pos=[16,13];face='up';render()");
-  await key('e');await page.getByRole('button',{name:'把脚边的徽章递还给他'}).tap();
-  await key('e');await key('e');await page.getByRole('button',{name:'坐下，听他把话说完'}).tap();
+  await key('e');await page.tap('#giveItem');await page.tap('[data-item=badge]');
+  await page.fill('#ronInput','你有什么心事？我愿意听');await page.tap('#ronSend');await page.locator('#choices button').first().tap();
   assert(await run("state.flags.cub&&!state.flags.sawCub&&state.notes.length===2"));
-  await key('e');await key('j');await page.tap('#peopleTab');
+  await key('j');await page.tap('#peopleTab');
   await page.tap('[data-role=ron]');
   assert(await run("$('personSheet').textContent.includes('听闻')&&!$('personSheet').textContent.includes('新月')"));
   await shot('ron');
@@ -60,7 +60,10 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   await key('t');
   assert(await run("$('waitHour').options.length===1&&$('waitMinute').disabled&&$('waitGo').textContent==='等到 00:00'"));
   await page.tap('#waitGo');
-  assert(await run("state.clock.minute===1440&&$('phase').disabled"));
+  await page.waitForFunction("cinematic");await key('k');
+  await page.waitForFunction("!cinematic&&open");
+  assert(await run("state.phase===2&&state.clock.minute===1440&&$('phase').disabled&&$('written').textContent.includes('等候')"));
+  await key('e');
   await run("area='cellar';pos=[19,10];face='up';render()");
   await key('e');await key('e');
   assert(await run("state.flags.sawCub&&lore.knows(state,'hero','cub')"));

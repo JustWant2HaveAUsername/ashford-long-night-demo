@@ -59,6 +59,12 @@ function render(){
     const [name,objective]=quest;
     if($('questName').textContent!==name)$('questName').textContent=name;
     if($('objective').textContent!==objective)$('objective').textContent=objective;
+    const jobs=director.requests(state),j=jobs.find(t=>t.id===state.arc.track)??jobs[0];
+    $('sideQuest').hidden=!j;
+    if(j){
+      $('sideName').textContent='支线 · '+j.title+(jobs.length>1?'　+'+(jobs.length-1):'');
+      $('sideStep').textContent=director.hint(state,j);
+    }
   }
   drawField();
 }
@@ -183,12 +189,9 @@ function readEndings(){
   }catch{return [];}
 }
 const unlocked=readEndings();
-function endingEntry({flags:f,story,loot}){
-  const night=f.returned==='early'?'钟未响起':f.returned==='late'?'林间止战':'守住北门';
-  const town=f.deposed?(f.guard||f.mentor?(f.raid?'商路重开':'夜巡归来'):(f.raid?'渡口重开':'盗贼占镇')):(f.raid?'渡口平息':'镇长仍在');
-  const ron=f.mentor?'王都重逢':f.fled?'罗恩远走':'';
-  const title=[night,town,ron].filter(Boolean).join(' · ');
-  return {title,story,loot:[...new Set(loot.filter(item=>item!=='分账单'))]};
+function endingEntry(s){
+  const {title,story}=s.arc?.finale?s:storyCore.epilogue(s);
+  return {dynamic:1,title,story,loot:[...new Set(s.loot.filter(item=>item!=='分账单'))]};
 }
 function rememberEnding(journey=state){
   const entry=endingEntry(journey);
@@ -224,7 +227,8 @@ async function interact(o=adjacent()){
     }finally{gesture=null;reaching=false;}
   }
   if(onTitle||version!==sceneVersion||$('journal').open)return;
-  const first=liveInput({type:'inspect',id:o.id});
+  const inspected=liveInput({type:'inspect',id:o.id});
+  const first=o.door?inspected:inspected&&{...inspected};
   if(o.door){
     sound.fx(o.flap?'flap':o.type==='stairs'||o.type==='sign'||o.type==='winch'?'step':'door',area);
     if(first){
@@ -234,9 +238,22 @@ async function interact(o=adjacent()){
     return;
   }
   if(!first)return;
+  if(o.id==='road'&&state.arc&&state.phase===3&&state.flags.thanked&&ronChat.connected())
+    first.text+='\n启程时可由 DeepSeek 根据本次旅程的关键事实撰写尾声。';
+  if(o.type==='npc'){
+    const action=o.id==='refugee'&&state.phase===2?'evacuate':o.id==='villager'&&state.phase===3?'thanks':null;
+    if(action&&objectActions(state,o).some(a=>a.id===action)){
+      await perform(o,action);return;
+    }
+    const j=state.arc?.jobs[first.role];
+    let text=first.text;
+    if(j&&!j.closed)text=j.accepted?(director.objective(state,j)?'你回来了。还得麻烦你'+director.hint(state,j)+'。':'你回来了。调查有结果了？说给我听听吧。'):j.opening+' 愿意替我'+director.hint(state,j)+'吗？';
+    showScene(first.name,text,[],false,first.role);
+    ronChat.begin();return;
+  }
   const options=objectActions(state,o).map(a=>[a.label,()=>perform(o,a.id)]);
   showScene(first.name,first.text,options,false,first.role);
-  if(o.type==='npc'&&residentsAI.eligible(o.role??o.id))ronChat.begin();
+
 }
 async function perform(o,id){
   if(cinematic)return;
@@ -244,11 +261,22 @@ async function perform(o,id){
   sound.fx(id==='return'?'cub':id==='night'?'door':'touch');
   if(!objectActions(state,o).some(a=>a.id===id))return;
   if(id==='ledger')return;
+  let finale;
+  if(id==='leave'&&state.arc){
+    const before=state,session=liveSession;
+    const local=button('直接启程 · 本地纪行',()=>ronChat.skipFinale());
+    $('choices').replaceChildren(local);finishWriting();writeStory('你牵马走过路牌，回望晨光中的灰渡镇……');
+    finale=await ronChat.finale();
+    if(version!==sceneVersion||session!==liveSession||state!==before||onTitle||!open)return;
+    if(pauseStart!==null||document.hidden){
+      $('choices').replaceChildren(button('踏上去王都的路',()=>perform(o,id)),button('先离开',closeScene));return;
+    }
+  }
   if(id==='alarm')await runCutscene(attackOnTown);
   if(id==='evacuate')await runCutscene(rescueOpening);
   if(id==='fight')await runCutscene(eliteDuel);
   if(version!==sceneVersion)return;
-  const result=liveInput({type:'choose',id:o.id,action:id});
+  const result=liveInput({type:'choose',id:o.id,action:id,finale});
   if(!result)return;
   sound.sync(state.phase);
   if(state.phase===4){
@@ -257,6 +285,7 @@ async function perform(o,id){
     if(version===sceneVersion)showTitle();
     return;
   }
+  if(id==='night'&&state.arc){await wakeUp();return;}
   if(id==='fight'){closeScene();return;}
   showScene(result.name,result.text,[],false,result.role);
 }
@@ -427,6 +456,14 @@ const readKey=e=>e.key.length===1?e.key.toLowerCase():e.key;
 document.addEventListener('keydown',e=>{
   if(e.target===$('ronInput')||e.target===$('ronSend')||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=readKey(e), dir=keyMoves[k];
+  if($('satchel').open){
+    if(k==='Escape'||k==='b'){e.preventDefault();$('satchel').close();}
+    return;
+  }
+  if(k==='b'&&!onTitle&&!cinematic&&!moving&&!reaching&&!$('journal').open&&!$('waitBox').open&&
+     !$('confirmBox').open&&!$('accountDialog')?.open){
+    e.preventDefault();if(!e.repeat)openPack(!$('pause').open&&open&&!$('ronForm').hidden);return;
+  }
   if($('waitBox').open){
     if(k==='e'||k==='Enter'&&e.target===$('waitRange')){
       e.preventDefault();if(!e.repeat)finishWait(true);
@@ -545,9 +582,13 @@ async function restartNight(){
   await begin();
 }
 $('newGame').onclick=()=>hasJourney()?restartNight():begin();
-$('continueGame').onclick=()=>{showGame();render();canvas.focus({preventScroll:true});};
+$('continueGame').onclick=()=>{
+  showGame();render();canvas.focus({preventScroll:true});
+  if(state.phase<2&&state.clock.minute===midnight)void passTime(midnight);
+  else if(state.arc?.wake)void wakeUp();
+};
 $('reset').onclick=restartNight;
-if(state.phase===4)rememberEnding();
+if(state.phase===4&&state.arc?.finale)rememberEnding();
 $('phase').onclick=offerWait;
 setInterval(sampleClock,100);
 showTitle();
@@ -640,6 +681,55 @@ async function passTime(until,waiting=false){
   }
   if(waiting&&!motionPreference.matches)canvas.animate([{opacity:.1},{opacity:1}],{duration:330});
   sound.sync(state.phase);
+  if(state.arc?.wake){await wakeUp();return;}
   if(occurred(state,'pack')==='atGate'&&!occurred(before,'pack'))sound.fx('growl');
   render();
 }
+
+async function wakeUp(){
+  const message=state.arc?.wake,version=sceneVersion;
+  if(!message)return;
+  stopInput();resetClockSample();
+  if(state.phase===2)await runCutscene(attackOnTown);
+  if(sceneVersion!==version)return;
+  liveInput({type:'wake'});
+  showScene(state.phase===2?'午夜 · 北门警钟':'翌日 · 晴',message);
+}
+function openPack(giving=false){
+  const box=$('satchel'),session=liveSession;
+  if(box.open||!state.arc||onTitle||cinematic||giving&&ronChat.busy())return;
+  const id=giving&&session.w.dialog?.first?.role;
+  const direct=pauseStart===null;
+  if(direct)freezeGame();
+  $('packTitle').textContent=id?'给予 · '+lore.name(id):'随身行囊';
+  $('packHint').textContent=id?'选一件随身物品。对方收下后才会移出行囊。':'与人交谈时，点「给予」可以递出物品。';
+  const list=director.inventory(state);
+  const rows=list.map(key=>{
+    const row=button(storyCore.items[key],()=>{
+      box.close();if(session===liveSession&&id)ronChat.give(key);
+    });
+    row.dataset.item=key;row.disabled=!id;return row;
+  });
+  $('packItems').replaceChildren(...rows);
+  if(!list.length)$('packItems').textContent='行囊空空';
+  const jobs=Object.values(state.arc.jobs).filter(j=>j.accepted||!j.closed);
+  $('packJobs').replaceChildren();
+  if(!id&&jobs.length){
+    const head=document.createElement('h3');head.textContent='沿途委托';$('packJobs').append(head);
+    for(const j of jobs){
+      const closed={paid:'已回报',declined:'已婉拒',lost:'已错过'}[j.closed];
+      const row=button(j.title+'　·　'+lore.name(j.id)+'\n'+(closed??(j.accepted?director.hint(state,j):'尚未答应'))+'　/　'+storyCore.items[j.reward],()=>{
+        liveInput({type:'track',id:j.id});render();box.close();
+      });
+      row.disabled=!!closed||!j.accepted;$('packJobs').append(row);
+      const record=document.createElement('p');
+      const found=j.steps.filter(k=>storyCore.knows(state,k));
+      record.textContent='「'+j.opening+'」'+(j.accepted?'\n已核实 '+found.length+' / '+j.steps.length+'　'+found.map(k=>storyCore.goals[k][1]).join(''):'');
+      $('packJobs').append(record);
+    }
+  }
+  box.onclose=()=>{if(direct&&session===liveSession)resumeGame();};
+  box.showModal();$('packClose').focus();sound.fx('page');
+}
+$('packClose').onclick=()=>$('satchel').close();
+$('bagButton').onclick=$('sideQuest').onclick=()=>openPack();

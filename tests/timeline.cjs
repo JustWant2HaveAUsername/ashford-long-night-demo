@@ -1,7 +1,7 @@
 // Pure simulation. No canvas, network, clock, timers, or live player data.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const ctx=vm.createContext({assert,console});
-for(const file of ['timeline','lore','game','world','cast','residents','frontier','tents','north','details','routines']){
+for(const file of ['timeline','lore','director-core','game','world','cast','residents','frontier','tents','north','details','routines']){
   vm.runInContext(fs.readFileSync('dist/'+file+'.js','utf8'),ctx);
 }
 vm.runInContext(`

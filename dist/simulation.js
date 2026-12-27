@@ -73,16 +73,32 @@ const simulation=(()=>{
       const changed=street.tick(dt);
       return travel.tick(w.state,dt,p,travelEvent)||changed;
     }
+    function midnightEvent(source){
+      const s=w.state;
+      if(!s.arc||s.phase>=2||s.clock.minute!==midnight)return false;
+      const quiet=s.flags.returned==='early';
+      w.state=quiet?finishNight(s):lore.commit({...s,phase:2,place:'gate'},'alarm');
+      const origin=source==='sleep'?'你被北门的钟声惊醒。':source==='wait'?'一声长吼打断了等候。':'北门的警钟突然响了。';
+      w.state.story=quiet?'窗外的鸟鸣把你唤醒。这一夜，没有警钟。':origin+'狼嚎越过屋脊，猎魔队正在北门迎战！';
+      if(quiet&&source!=='sleep')w.state.story='镇外渐渐安静下来。天边透出晨光，北门的钟始终没响。';
+      if(quiet&&occurred(w.state,'withdraw')==='stolen')w.state.story+=' 你摸了摸行囊，路费不见了。';
+      w.state.arc.wake=w.state.story;
+      reconcileTravel(s,w.state,quiet?'dawn':'alarm');
+      w.state=keepPlayerTile(w.state,w.area,w.pos);
+      event('midnight',{source,quiet});return true;
+    }
     function time(until,wait){
+      if(w.state.arc&&w.state.phase<2&&w.state.clock.minute===midnight)return midnightEvent('clock');
       if(wait){w.carry=0;street.finishWait();}
       const before=w.state;
-      const {next,seen}=advanceJourney(before,until,{room:w.area,tiles:[w.pos]},wait,street.nearby,travelEvent);
+      const {next,seen}=advanceJourney(before,until,{room:w.area,tiles:[w.pos]},wait,wait&&before.arc&&until===midnight?undefined:street.nearby,travelEvent);
       if(next===before)return false;
       if(!wait&&next.travel===before.travel&&next.clock.events.length===before.clock.events.length){
         before.clock=next.clock;
         return false;
       }
       w.state=keepPlayerTile(next,w.area,w.pos);
+      midnightEvent(wait?'wait':'clock');
       if(seen)street.begin(seen);
       if(wait)event('wait',{until,seen});
       return true;
@@ -120,24 +136,28 @@ const simulation=(()=>{
         w.state.notes.push(o.note);
         memory(o.note,objectTitle(o),[first]);
       }
+      if(w.state.arc)director.collect(w.state,o,w.area,first);
       w.dialog={id:o.id,first};
       event('inspect',{id:o.id,room:w.area,options:objectActions(w.state,o).map(a=>a.id)});
       return first;
     }
-    function choose(o,id){
+    function choose(o,id,finale){
       if(!o||id==='ledger'||!objectActions(w.state,o).some(a=>a.id===id))return false;
       const first=w.dialog?.id===o.id?w.dialog.first:objectLine(o,w.area,w.state.phase,w.state);
       residentsAI.commit(w,event);
       w.dialog=null;
       if(id==='night')street.finishWait();
       const before=w.state;
-      const slept=id==='night'?advanceJourney(before,breakIn,{room:w.area,tiles:[w.pos]},true,undefined,travelEvent).next:null;
+      const slept=id==='night'?advanceJourney(before,before.arc?midnight:breakIn,{room:w.area,tiles:[w.pos]},true,undefined,travelEvent,!!before.arc).next:null;
       w.state=act({...before,place:o.place},id,slept);
       if(slept)w.state=keepPlayerTile(w.state,w.area,w.pos);
-      reconcileTravel(before,w.state,id);
+      if(id==='leave'&&before.arc&&storyCore.validEnd(before,finale)){
+        w.state.title=finale.title;w.state.story=finale.story;w.state.arc.finale='model';
+      }
+      if(!(slept&&midnightEvent('sleep')))reconcileTravel(before,w.state,id);
       const result=actionLine(o,id,w.state);
       if(w.state.notes.length>before.notes.length)memory(w.state.notes.at(-1),actionTitles[id],memoryLines(id,first,result));
-      if(before.phase!==w.state.phase&&w.state.phase>=2&&w.state.phase<4){
+      if(!(slept&&before.arc)&&before.phase!==w.state.phase&&w.state.phase>=2&&w.state.phase<4){
         w.area='town';w.pos=w.state.phase===2?[17,7]:[17,14];w.face='up';
       }
       event('choice',{id,source:o.id,phase:w.state.phase,loot:w.state.loot.slice(before.loot.length)});
@@ -175,7 +195,10 @@ const simulation=(()=>{
           if(w.dialog?.plan)ronDecision.leave(w,event);
           else residentsAI.leave(w,event);
           w.dialog=null;return;
-        case 'choose':return choose(find(c.id),c.action);
+        case 'wake':if(w.state.arc)delete w.state.arc.wake;return;
+        case 'track':if(director.requests(w.state).some(j=>j.id===c.id))w.state.arc.track=c.id;return;
+        case 'story':return director.resolve(w,c,find(w.dialog?.id),choose,event);
+        case 'choose':return choose(find(c.id),c.action,c.finale);
         case 'order':case 'control':case 'converse':{
           const result=c.type==='order'?issueOrder(w,c.id,c.request,c.mode):
             c.type==='control'?travel.control(w.state,c.id,c.op,c.token):street.converse(c.lines);
@@ -197,6 +220,8 @@ const simulation=(()=>{
       const count=w.state.clock.events.length,before=w.state.social;
       reported=0;
       const result=apply(c);
+      if(w.state.arc&&['inspect','choose','story','minute','wait','contact','close'].includes(c.type))
+        director.update(w.state,event);
       for(const item of w.state.clock.events.slice(count+reported))event('schedule',{id:item.id,minute:item.at,result:item.result});
       socialChanges(before);
       return result;
@@ -234,6 +259,7 @@ const simulation=(()=>{
         if(w.dialog)throw Error('请先选择对话选项或关闭对话');
         return run(c.ms);
       }
+      if(c.type==='story')return send(c);
       if(c.type==='npcReply'){if(!send(c))throw Error('回应不匹配');return;}
       if(c.type==='ronReply'){
         if(!send(c))throw Error('罗恩的回应已经过期或无效');
@@ -280,6 +306,14 @@ const simulation=(()=>{
     for(const c of actions)session.action(c);
     return session.recording();
   }
+  // Key insertion order can change after a cloud JSONB or browser round trip.
+  // Only object keys are unordered. Array order, events and values stay exact.
+  function equivalent(a,b){
+    if(JSON.stringify(a)===JSON.stringify(b))return true;
+    const canonical=x=>JSON.stringify(x,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)?
+      Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+    return canonical(a)===canonical(b);
+  }
   function replay(log,until=log.offset+log.inputs.length){
     if(log.version!==version||!Number.isInteger(until)||until<log.offset||until>log.offset+log.inputs.length)
       throw Error('回放版本或指令位置无效');
@@ -288,10 +322,10 @@ const simulation=(()=>{
     const result=session.recording();
     for(const e of result.events)e.at+=log.offset;
     const expected=log.events.filter(e=>e.at<=until);
-    const mismatch=result.events.findIndex((e,i)=>JSON.stringify(e)!==JSON.stringify(expected[i]));
+    const mismatch=result.events.findIndex((e,i)=>!equivalent(e,expected[i]));
     const same=mismatch===-1&&expected.length===result.events.length;
     const complete=until===log.offset+log.inputs.length;
-    const matches=complete?JSON.stringify(result.end)===JSON.stringify(log.end):null;
+    const matches=complete?equivalent(result.end,log.end):null;
     return {ok:same&&matches!==false,complete,until,eventsMatch:same,stateMatch:matches,
       firstMismatch:same?null:result.events[mismatch]?.at??expected[result.events.length]?.at??until,
       snapshot:result.end,events:result.events};
@@ -299,5 +333,8 @@ const simulation=(()=>{
   function populated(seed=startPoint()){
     const next=copy(seed);residentsAI.enable(next.state);return next;
   }
-  return {populated,version,minuteMs,movementRate,stepMs,startPoint,openingState,create,simulate,replay,adjacentTo,toward};
+  function directed(seed=startPoint()){
+    const next=populated(seed);director.enable(next.state);return next;
+  }
+  return {directed,populated,version,minuteMs,movementRate,stepMs,startPoint,openingState,create,simulate,replay,adjacentTo,toward};
 })();

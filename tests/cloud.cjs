@@ -117,6 +117,18 @@ const mock=async route=>{
    assert.equal(r.headers().authorization,'Bearer '+token);
    const data=r.postDataJSON();
    const fields=['history','provider','question','revision','speaker'];
+   if(mode==='director'){
+     assert.equal(data.revision,db.get(uid).revision);
+     const saved=db.get(uid).payload.journey;
+     assert(!('arc' in data||'flags' in data||'social' in data));
+     talks.push(data);
+     if(data.direct==='end'){
+       assert.equal(saved.phase,3);
+       return route.fulfill({status:200,json:{finale:{title:'清晨的信',story:'你在北门逼退了白狼王，带着镇民的信向王都出发。'}},headers});
+     }
+     assert.equal(data.direct,'offer');assert.equal(data.speaker,'witness');assert(saved.flags.witness);
+     return route.fulfill({status:200,json:{speaker:'witness',plan:{title:'桥上的风',opening:'那条路我不敢走了。',steps:['maps','lamp','entry'],reward:'wax'}},headers});
+   }
    if(mode==='keeper'){
      assert.equal(data.speaker,'keeper');assert.equal(data.history.length,0);
      const save=db.get(uid).payload.journey;
@@ -195,6 +207,26 @@ const mock=async route=>{
  assert.equal(talks.length,old+1);
  console.log('PASS keeper speaker isolation, recall, duplicate question and no extra requests');
  console.log('PASS online Ron form, IME hotkeys, privacy, route, replay, limits and cancellation');
+ mode='director';
+ await second.evaluate(async()=>{
+   closeScene();state=lore.commit({...simulation.openingState(),flags:{witness:true}},'witness');
+   area='inn';pos=[13,11];face='up';startRecording();render();await interact();
+ });
+ await second.fill('#ronInput','有什么需要帮忙吗？');await second.click('#ronSend');
+ await second.waitForFunction("state.arc.jobs.witness?.source==='model'");
+ await second.fill('#ronInput','好，我帮你');await second.click('#ronSend');
+ assert(await second.evaluate("state.arc.jobs.witness.accepted"));
+ await second.evaluate(async()=>{
+   closeScene();state={...state,phase:3,flags:{thanked:true,fought:true},clock:{minute:1800,events:[]}};
+   area='town';pos=[19,18];face='down';startRecording();render();await interact();
+ });
+ await second.locator('#choices button').first().click();
+ await second.waitForFunction("state.phase===4&&cinematic");
+ assert(await second.evaluate("state.arc.finale==='model'&&unlocked[0].title==='清晨的信'"));
+ assert.equal(talks.length,old+3);
+ assert(require('../tools/simulate.cjs').replay(await second.evaluate('ashfordReplay.recording()')).ok);
+ await second.keyboard.press('k');await second.waitForFunction('onTitle');
+ console.log('PASS client director offer, no charge on acceptance, revision gate, cloud finale and replay');
  assert.deepEqual(errors,[]);
  console.log('PASS guest import, two-device restore, write conflicts, retry, reload, guest isolation');
  }finally{await b.close()}

@@ -49,7 +49,7 @@ function openBook(endings,index=0){
   if(directBook)freezeGame();
   clearNotice();
   bookEndings=endings;bookIndex=index;
-  entries=endings?unlocked:state.notes.map(note=>state.memories?.[note]??oldMemory(note)).reverse();
+  entries=endings?unlocked.filter(e=>e.dynamic===1):state.notes.map(note=>state.memories?.[note]??oldMemory(note)).reverse();
   $('journal').dataset.mode=endings?'endings':'notes';
   $('peoplePage').hidden=true;$('peopleTab').hidden=endings;$('peopleTab').textContent='人物志';
   $('bookName').textContent=endings?'异闻录':'见闻簿';

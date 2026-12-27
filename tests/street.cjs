@@ -89,7 +89,9 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   await run("saveJourney();restoreJourney(readGuest());render();walkToTarget('lostLedger')");
   await page.keyboard.press('e');await wait('state.flags.ledger');
   assert(await run("!open&&!cinematic&&state.loot.length===1&&!state.chase&&lore.custody(state).ledger==='hero'"));
-  await run("passTime(midnight,true)");
+  await run("void passTime(midnight,true)");
+  await wait('cinematic');await page.keyboard.press('k');
+  await wait('!cinematic&&open');await run('closeScene()');
   assert(await run("occurred(state,'withdraw')==='caught'"));
   await verify('memory');
   await run("state={...fresh(),begun:true};area='inn';pos=[15,10];startRecording();render()");

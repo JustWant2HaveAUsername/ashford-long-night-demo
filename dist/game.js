@@ -22,10 +22,9 @@ function mainQuest({phase,flags},room){
       return ['旅店落脚','回到镇西的渡鸦旅店休息'];
     case 1:
       if(flags.returned==='early')return ['平安夜色','回到旅店二楼，在床边休息到天亮'];
-      if(room==='north')return ['夜半异响','向南回镇，查看北门警钟'];
-      if(room==='innUp')return ['夜半异响','下楼出门，前往北门警钟处'];
-      return ['夜半异响','前往镇北，查看北门警钟'];
+      return ['夜半异响','留心镇中动静，或按 T 等候至午夜'];
     case 2:
+      if(room!=='town')return ['午夜警钟','赶回镇内，前往北门支援猎魔队'];
       return flags.evacuated
         ? ['守住北门','迎战北门的白狼王']
         : ['救援镇民','到北门附近救出受伤的农夫'];
@@ -94,32 +93,25 @@ function actions(s) {
     }
     else if(!f.asked) add('ask','向镇长提起石桥伏击','镇长听完便叫人送来药膏，说可以替旅人垫付医药费。围观的人散开了。旅人的口述还无法证明路线是故意设下的。',{asked:true});
   }
-  if(l==='inn' && p===0) add('night','回客房休息','你睡了一觉。醒来时，窗外已是一片漆黑。',{phase:1});
+  if(l==='inn' && (p===0||s.arc&&p===1&&!f.returned)) add('night','回客房休息','你睡了一觉。醒来时，窗外已是一片漆黑。',{phase:1});
   if(l==='inn' && p===1 && f.returned==='early')add('dawn','休息到天亮','天色渐白。一整夜，北门的警钟都没有响。',{phase:3});
-  if(p===1 && !f.returned) add('alarm',occurred(s,'pack')?'查看北门的火光':'守到午夜，查看北门的火光','北门的钟被敲响。低矮的兽群越过篱笆，一只白狼王紧随其后。猎魔队的新人在街上四散奔走。',{phase:2,place:'gate'});
+  if(!s.arc&&p===1 && !f.returned) add('alarm',occurred(s,'pack')?'查看北门的火光':'守到午夜，查看北门的火光','北门的钟被敲响。低矮的兽群越过篱笆，一只白狼王紧随其后。猎魔队的新人在街上四散奔走。',{phase:2,place:'gate'});
   if(l==='square' && p===3 && !f.thanked)
     add('thanks','收下镇民的谢礼',f.returned==='early'?'旅店掌柜把一袋干粮和一封信递给你。守门人已经告诉她，夜里为什么平安无事。':'镇民在井边摆了张长桌。有人递来一袋旅费，有人替你写好一封给王都的见证信。',{thanked:true},'镇民写下这一夜的见证','王都见证信');
-  if(l==='square' && p===3) add('leave','踏上去王都的路',ending(s),{phase:4});
+  if(l==='square' && p===3&&(!s.arc||f.thanked)) add('leave','踏上去王都的路','',{phase:4});
   return a;
-}
-function ending(s) {
-  const f=s.flags;
-  const night = f.returned==='early'?'那一夜，灰渡镇的钟没有敲响。':f.returned==='late'?'镇口的棚屋仍要重建，母兽和幼崽已经回到林中。':'镇民仍记得你在拒马前击退了白狼王。';
-  const town = !f.deposed ? f.raid?'数月后你路过灰渡，商队重新使用渡口，镇长依然在旅店门前招呼客人。':'数月后你路过灰渡，镇长依然在旅店门前招呼客人。' :
-    f.guard||f.mentor ? f.raid?'重访时商队已经回归，重组的猎魔队守着重新开放的北门。':'重访时，巡逻队守住了北门。盗贼仍在山中，旅店已经重新开张。' :
-    f.raid?'重访时，渡口已恢复通行。镇里仍靠民兵轮流守夜。':'重访时，盗贼占领了小镇。北门上挂着一盏画了三角记号的灯。';
-  const ron=f.mentor?'在王都，你遇到通过正式试炼的罗恩。他把磨损的灰渡徽章缝在皇家猎魔人的斗篷内侧。':f.fled?'此后你没再见过罗恩。':'';
-  const cub=f.fought&&!f.kept?'战后，破损的木笼空了。后来有巡夜人说，他在林缘发现了没能熬过寒夜的幼兽。':'';
-  const theft=occurred(s,'withdraw')==='stolen'?'天亮时，你才发现行囊里的路费不翼而飞。':'';
-  const truth=f.confessed?(f.deposed?'新月夜的供词记入镇志。老队长不再是那个擅离职守的失踪者。':'你记下了镇长的供词。那一夜的真相还没有公之于众。'):'';
-  return [night,theft,town,truth,ron,cub].filter(Boolean).join('\n\n');
 }
 function act(s,id,nightState) {
   const a=actions(s).find(x=>x.id===id);
   if(!a)return s;
   const {phase=s.phase,place=s.place,...flags}=a.change;
   let next={...s,place,flags:{...s.flags,...flags},title:a.label,story:a.story,notes:a.note&&!s.notes.includes(a.note)?[...s.notes,a.note]:s.notes,loot:a.loot?[...s.loot,a.loot]:s.loot};
-  if(id==='night'){
+  if(id==='leave'){
+    const core=typeof module!=='undefined'?require('./director-core.js'):storyCore;
+    const finale=core.epilogue(s);
+    next.story=finale.story;next.title=finale.title;next.phase=4;
+    if(next.arc)next.arc={...next.arc,finale:'local'};
+  }else if(id==='night'){
     next=nightState?{...next,phase:nightState.phase,clock:nightState.clock,travel:nightState.travel}:advanceTime(next,breakIn);
     if(atLock(next))next.story+='门外响起一声细小的刮擦。';
   }else if(id==='alarm')next={...advanceTime(next,midnight),phase:2};

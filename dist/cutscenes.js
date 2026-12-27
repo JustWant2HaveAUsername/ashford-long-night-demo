@@ -186,7 +186,7 @@ async function attackOnTown(){
   const hunters=[actor('hunter',26,7),actor('guard',26,7)];
   const civilian=actor('refugee',7,11);
   const giant=actor(null,16,-2,'beast'), hero=actor('hero',pos[0],pos[1]);
-  setShot('town',[...prowlers,hero],['beast','skirmishA','skirmishB','packA','packB','refugee'],1,true);
+  setShot('town',state.arc?prowlers:[...prowlers,hero],['beast','skirmishA','skirmishB','packA','packB','refugee'],1,true);
   sound.fx('growl');
   await animateActors([[prowlers[0],16,2],[prowlers[1],18,2]],600);
   await line('guard','林子边上全是影子……它们在围着镇子走。快，敲钟！');
@@ -203,7 +203,7 @@ async function attackOnTown(){
   hunters.forEach(a=>a.face='up');prowlers[1].face='left';frameShot();
   await line('hunter','队长呢？他不来我们撑不住啊！','guard');
   await line('guard','先把街上的人带进石屋！我还能再挡一下！','hunter');
-  await walkShot(hero,17,7);
+  if(!state.arc)await walkShot(hero,17,7);
 }
 async function rescueOpening(){
   const hero=actor('hero',pos[0],pos[1]), civilian=actor('refugee',16,8);

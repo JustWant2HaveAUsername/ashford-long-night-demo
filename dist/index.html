@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="./style.css">
 <script defer src="./timeline.js"></script>
 <script defer src="./lore.js"></script>
+<script defer src="./director-core.js"></script>
 <script defer src="./game.js"></script>
 <script defer src="./world.js"></script>
 <script defer src="./cast.js"></script>
@@ -40,6 +41,7 @@
 <script defer src="./ron.js"></script>
 <script defer src="./personas.js"></script>
 <script defer src="./residents-ai.js"></script>
+<script defer src="./director.js"></script>
 <script defer src="./simulation.js"></script>
 <script defer src="./journal.js"></script>
 <script defer src="./speech.js"></script>
@@ -59,6 +61,7 @@
     <section id="mainQuest" aria-label="主线任务" aria-live="polite" aria-atomic="true" hidden>
       <div><span>主线</span><strong id="questName"></strong></div>
       <p id="objective"></p>
+      <button id="sideQuest" aria-label="查看委托" hidden><b id="sideName"></b><small id="sideStep"></small></button>
     </section>
   </header>
   <div id="shortcuts">
@@ -159,8 +162,14 @@
     <button id="confirmAccept" value="accept"></button>
   </form>
 </dialog>
+<dialog id="satchel" aria-labelledby="packTitle">
+  <header><h2 id="packTitle">随身行囊</h2><button id="packClose" aria-label="合上行囊">合上</button></header>
+  <p id="packHint"></p><section id="packItems"></section>
+  <section id="packJobs"></section>
+</dialog>
 <dialog id="pause"><h2>暂停</h2><nav>
   <button id="resume">继续游戏</button><button id="journalButton">见闻簿 <kbd>J</kbd> <span id="count"></span></button>
+  <button id="bagButton">行囊与委托 <kbd>B</kbd></button>
   <button id="titleButton">返回标题</button><button id="reset">重新开始</button>
 </nav>
 <div class="volume">

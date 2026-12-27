@@ -152,6 +152,9 @@ const residentsAI=(()=>{
     event('recollection',{id,topics:recent,count:entry.count});
   }
   function recall(s,id){
+    const job=s.arc?.jobs?.[id];
+    if(job?.closed==='paid')return '记得。你替我查过那件事，'+storyCore.items[job.reward]+'还是我亲手交给你的。';
+    if(job?.accepted&&!job.closed)return '当然记得。我拜托你的事有眉目了吗？';
     const last=s.life?.book?.[id]?.items?.at(-1);
     const pref=s.life?.book?.[id]?.preference;
     if(pref==='water')return '记得。你说过不喝酒，我没忘。';

@@ -2,9 +2,9 @@
 // aborts the request. Player text never enters the save or replay stream.
 const ronChat=(()=>{
   const form=$('ronForm'),input=$('ronInput'),send=$('ronSend'),status=$('ronStatus');
-  let chat=null,cloud=null;
+  let chat=null,cloud=null,endingRequest=null;
   function stop(){
-    chat?.pending?.abort();chat=null;
+    endingRequest?.abort();chat?.pending?.abort();chat=null;
     input.value='';form.hidden=true;send.disabled=false;input.readOnly=false;
     status.textContent='';
   }
@@ -16,7 +16,13 @@ const ronChat=(()=>{
     input.placeholder='对'+chat.name+'说些什么……';
     input.setAttribute?.('aria-label','对'+chat.name+'说');
     form.hidden=false;
-    status.textContent=cloud?.ready()?'DeepSeek 将处理本句、最近三轮在线对话和角色资料（含过往话题和偏好），请勿输入个人信息。':'本地回应 · 登录网页版可使用在线对话';
+    if(state.arc&&typeof button==='function'){
+      const give=button('给予',()=>openPack(true));
+      give.id='giveItem';
+      // A plain interaction key always closes the conversation.
+      $('choices').append(give);
+    }
+    status.textContent=cloud?.ready()?'DeepSeek 将处理本句、最近三轮在线对话和角色资料（含话题和偏好）。委托和离镇时会使用筛选后的旅程事实，请勿输入个人信息。':'本地回应 · 登录网页版可使用在线对话';
   }
   function fallback(q,intent,conflict){
     const known=lore.knows(state,'ron','murder');
@@ -66,6 +72,33 @@ const ronChat=(()=>{
   function valid(c){
     return chat===c&&c.area===area&&c.minute===state.clock.minute&&liveSession===c.session&&liveSession.w.dialog===c.dialog&&open&&!onTitle&&!cinematic;
   }
+  function story(c,command,online=false){
+    if(!c||!valid(c))return false;
+    const text=liveInput({type:'story',speaker:c.id,minute:c.minute,area:c.area,...command,online});
+    if(!text)return false;
+    c.last=null;c.history=[];input.value='';
+    c.dialog=c.session.w.dialog;
+    if(!c.dialog){
+      if(typeof showScene==='function')showScene(c.name,text,[],false,c.id);
+      else stop();
+      return true;
+    }
+    status.textContent=(online?'在线 · 已复核　':command.mode==='offer'?'本地委托　':'')+
+      ({offer:'直接说出是否愿意帮忙。',accept:'已记入行囊与委托。',report:'回报须有亲历或证据。',give:'物品归属已核对。',decline:'已婉拒。'}[command.mode]??'可继续交谈，或询问有什么需要帮忙。');
+    finishWriting();writeStory(text);form.closest('.dialogPaper').scrollTop=0;
+    if(typeof render==='function')render();
+    return true;
+  }
+  async function finale(){
+    if(!cloud?.ready())return;
+    const controller=endingRequest=new AbortController(),timer=setTimeout(()=>controller.abort(),16500);
+    try{
+      const aborted=new Promise(resolve=>controller.signal.addEventListener('abort',()=>resolve(null),{once:true}));
+      const result=await Promise.race([aborted,cloud.ask('离镇',[],controller.signal,undefined,undefined,'end')]);
+      return !controller.signal.aborted&&result?.finale||undefined;
+    }catch{return;}
+    finally{clearTimeout(timer);if(endingRequest===controller)endingRequest=null;}
+  }
   form.onsubmit=async e=>{
     e.preventDefault();
     const c=chat,q=input.value.trim();
@@ -84,13 +117,18 @@ const ronChat=(()=>{
       status.textContent=c.last.status+'（重复提问，沿用上句）';
       finishWriting();writeStory(c.last.text);return;
     }
+    const script=state.arc&&!recall?director.intent(w,q):null;
+    if(script&&script.mode!=='offer'){
+      clearTimeout(timer);c.pending=null;send.disabled=false;input.readOnly=false;
+      story(c,script);return;
+    }
     const online=!recall&&!!cloud?.ready();
     status.textContent=c.name+(online?'在斟酌措辞……':'想了想……');
     const intent=ron?ronMotion.plan(w,q):residentsAI.offer(w,id,q);
     let d,reason=online?'unavailable':'login';
     try{
       if(online){
-        d=await Promise.race([timeout,cloud.ask(q,c.history,controller.signal,intent,state.life?id:undefined)]);
+        d=await Promise.race([timeout,cloud.ask(q,c.history,controller.signal,intent,state.life?id:undefined,script?.mode)]);
         if(d?.error){reason=d.error;d=null;}
       }
     }catch{reason='unavailable';}
@@ -101,6 +139,10 @@ const ronChat=(()=>{
       status.textContent='这轮交谈已中止，可以重新发送。';return;
     }
     if(controller.signal.aborted)d=null;
+    if(script){
+      const ok=d?.speaker===id&&storyCore.legal(script.context,d.plan);
+      story(c,{mode:'offer',plan:ok?d.plan:storyCore.fallback(script.context)},!!ok);return;
+    }
     const apply=(a,review)=>liveInput({type:ron?'ronReply':'npcReply',speaker:ron?undefined:a.speaker,
       preference:state.life?residentsAI.preference(q):undefined,topic:state.life&&!recall?topic:undefined,area,minute:state.clock.minute,version:a.version,
       model:a.model,attempt:a.attempt,text:a.text,move:a.move,review});
@@ -132,8 +174,9 @@ const ronChat=(()=>{
     if(e.key==='Enter'){e.preventDefault();if(!e.repeat)form.requestSubmit();}
   };
   function cancel(){
+    endingRequest?.abort();
     if(chat?.pending){chat.cancelled=true;chat.pending.abort();}
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
-  return {begin,stop,cancel,connect:adapter=>{cloud=adapter;}};
+  return {begin,stop,cancel,finale,connected:()=>!!cloud?.ready(),skipFinale:()=>endingRequest?.abort(),busy:()=>!!chat?.pending,give:key=>!chat?.pending&&story(chat,{mode:'give',key}),connect:adapter=>{cloud=adapter;}};
 })();

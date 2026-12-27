@@ -281,8 +281,8 @@ const watchPosts={
   toLock:['burglar','innUp',[[22,11],[21,11],[22,12]]],
   withdraw:['burglar','camp',[[14,10]]]
 };
-function advanceJourney(s,until,p,waiting,observe=()=>null,report){
-  const context={guarding:p.room==='innUp'&&p.tiles[0][0]>=20&&p.tiles[0][1]<=12};
+function advanceJourney(s,until,p,waiting,observe=()=>null,report,asleep=false){
+  const context={guarding:!asleep&&p.room==='innUp'&&p.tiles[0][0]>=20&&p.tiles[0][1]<=12};
   if(s.phase>=2||!Number.isInteger(until)||until<=s.clock.minute)return {next:s};
   until=Math.min(until,midnight);
   const events=advanceTime(s,until,context).clock.events.slice(s.clock.events.length);
