@@ -76,6 +76,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 **制作与交接**　[场景重建步骤](tools/scenery/README.md)和[人物动画交付单](tools/scenery/actors.md)随源码保存。新素材由玩家之后提供，尚未替换人物和立绘。主角当前八帧步态按实际路程推进，每两格长度一周期，转弯保留相位。动画交付规格为八方向单帧 128 × 160，足底锚点 (64,144)，待机 4 帧、步行 8 帧、伸手 5 帧、可选追逐 8 帧。下一步先核对主角样图、方向和左右配件。第十阶段全游戏 RSI 仍在设计阶段，本次没有启动实验。
 
+**30° 版发布核验**　[游戏提交 c28b366](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/c28b3663cb729610a1f4fba561c7c0773ffe9b3f) 已同步至 GitHub，dist/ 已发布到 [正式站](https://ashford-long-night-demo.pages.dev/)（[部署 9aa823ab](https://9aa823ab.ashford-long-night-demo.pages.dev/)）。首轮 interface.js 未通过比对，重新取回后校验值一致，再次全量核对 53 个文件均与本地一致。Blender 工程与 26 人立绘交付包另行提供。交付单 v1.1 更新镜头仰俯角与地面锚点，沿用原画布及帧数。
+
 **上一版场景发布核验**　[游戏提交 412c892](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/412c892ff80fd5667dc91a38c9465ca76ddc88f9) 已同步至 GitHub 并发布到 [正式站](https://ashford-long-night-demo.pages.dev/)（[部署 55985eb8](https://55985eb8.ashford-long-night-demo.pages.dev/)）。从正式域名逐一读取的 53 个静态文件与本地完全一致。场景图集为 1,817,120 字节，约 1.73 MiB。可编辑工程和人物交付包单独提供，未放入站点。
 
 **上一版场景验证**　Blender 3.6.23 重开静态工程并渲染全镇，检查 31 张地图、2,361 个模型实例、31 台相机与 32 张内嵌图片。Chrome 回归覆盖 136 个光点、八向键盘和触摸控制、房屋与树后局部透明、过场、读档、两个单文件版和 670 步北郊路线。规则测试通过 1,283 项互动和 482 项门位检查。立绘导出包的 26 张 PNG 与重新导出逐份一致。手机横竖屏用 Chrome 模拟，未做真机性能验证。并行运行 Blender 的测试中北郊入场用时 554 ms，最慢一步重绘 125 ms，缓存峰值 16 块。后续可优先研究分帧预热地形。
