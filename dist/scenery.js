@@ -2,6 +2,7 @@
 // Reuse small native-size variants rather than redrawing a million blades per visit.
 const grassPatches=[],pines=[];
 function conifer(layers,x,y,n){
+  if(relief.layer(layers,"pine"+((x+y+n)%4),x-32,y))return;
   const variant=n*3+(x+y)%3;
   pines[variant]??=surface(104,176,()=>paintPine(51,160,n,variant));
   scenery(layers,pines[variant],x-51,y-160,y);
@@ -37,7 +38,11 @@ function meadow(x,y,w,h,r){
 }
 function grassPatch(x,y,w,h,r){
   box(x,y,w,h,'#394f41');
-  for(let j=0;j<w*h/68;j++){
+  if(relief.ready){
+    ink.save();ink.globalAlpha=.38;
+    relief.stamp('lawn',x,y+256);ink.restore();
+  }
+  for(let j=0;j<w*h/85;j++){
     const a=x+r(w),b=y+r(h),c=['#2a4541','#526348','#475e45','#354e40'][r(4)];
     box(a,b,3+r(17),1+r(6),c);
     if(j%3)continue;
@@ -72,6 +77,10 @@ function roads(){
   ink.save();
   ink.beginPath();ink.ellipse(1120,800,230,152,0,0,Math.PI*2);ink.clip();
   bricks(885,644,470,318,'#82716a',12);
+  if(relief.ready){
+    ink.globalAlpha=.58;
+    relief.field('flagstone',884,644,470,318);
+  }
   ink.restore();
   plazaRings(r);
 }
@@ -83,6 +92,19 @@ function pave(routes,r,block){
       ink.beginPath();for(const [x,y] of points)ink.lineTo(x*64,y*64);
       ink.lineWidth=2*(radius+delta);ink.strokeStyle=c;ink.stroke();
     }
+  }
+  if(relief.ready){
+    ink.save();
+    ink.globalAlpha=.25;
+    // A single pattern follows the same cobble phase through all valley chunks.
+    const paving=northImage('paving',256,256,()=>relief.stamp('flagstone',0,256));
+    ink.strokeStyle=ink.createPattern(paving,'repeat');
+    for(const [radius,...points] of routes){
+      ink.lineWidth=radius*1.85;ink.beginPath();
+      for(const [x,y] of points)ink.lineTo(x*64,y*64);
+      ink.stroke();
+    }
+    ink.restore();
   }
   for(const [radius,...points] of routes){
     for(let n=1;n<points.length;n++){
@@ -122,6 +144,7 @@ function townGround(layers){
   for(let j=1;j<23;j++)for(const x of [21,COLS*64-25])conifer(layers,x,j*64+36,j%2);
   for(const [x,y] of woods){
     if(y===3&&[14,20].includes(x)){
+      if(relief.layer(layers,"tower",x*64,(y+1)*64))continue;
       const tower=surface(80,135,()=>{
         bricks(8,12,64,119,'#676275',13);
         for(let i=0;i<4;i++)rim(8+16*i,0,12,15,iron);
@@ -133,6 +156,10 @@ function townGround(layers){
   for(const b of buildings){
     if(b.kind==='manor')manorCourt(b);
     const x=b.x*64-12,y=b.y*64-48,base=(b.y+b.h)*64;
+    if(relief.layer(layers,'house'+buildings.indexOf(b),b.x*64,base)){
+      box(b.x*64+4,base-29,b.w*64+10,34,'#150e205e');
+      continue;
+    }
     const image=surface(b.w*64+24,b.h*64+64,()=>{
       ink.translate(-x,-y);
       if(b.kind==='manor')manorExterior(b);
@@ -190,13 +217,15 @@ function roomGround(room){
       }else{
         carpet(54,73,284,261,'#762043');carpet(476,182,316,291,'#43274b');
       }
-    }else if(stone)bricks(0,0,w,h,'#494957',17);
+    }else if(stone&&relief.ready)relief.field('flagstone',0,0,w,h);
+    else if(stone)bricks(0,0,w,h,'#494957',17);
     else if(yard){
       meadow(0,0,w,h,r);bricks(120,166,646,298,'#796d65',18);
       bricks(197,464,58,h-464,'#78665c',16);
     }else{
       box(0,0,w,h,'#271c2a');
-      for(let y=0;y<h;y+=16){
+      if(relief.ready)relief.field('floor',0,0,w,h);
+      else for(let y=0;y<h;y+=16){
         for(let x=0;x<w;){
           const width=Math.min(w-x,64+r(116)),c=shade(room==='yard'?'#67494a':'#744b40',r(18)-9);
           timber(x,y,width+1,17,c);
@@ -214,6 +243,12 @@ function roomGround(room){
     ink.restore();
     for(let i=0;i<cols;i++){
       const x=i*64;
+      if(relief.ready){
+        const key=relief.wall(room,i);
+        relief.stamp(key,x,6);
+        if(key==='wallTorch')radiance(x+32,-24,120,'#ffaa4c66');
+        continue;
+      }
       const occupied=fixtures[room].some(f=>f.y===t&&l+i>=f.x&&l+i<f.x+f.w&&['shelf','keys','bottles','rack','fire','linen','partition'].includes(f.type));
       if(occupied)continue;
       if(!stone&&!yard){

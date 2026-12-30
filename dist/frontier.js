@@ -116,7 +116,8 @@ function wildGround(room,layers){
   }
   for(let j=0;j<22;j++)for(let i=0;i<24;i++){
     const type=grid[j][i],x=i*64,y=j*64;
-    if(type==='bench'){
+    if(relief.ready&&type==='bench')relief.layer(layers,'bench-1-1',x,y+64);
+    else if(type==='bench'){
       const seat=northImage('campSeat',64,80,()=>at(0,16,()=>drawProp({type,x:i,y:j},room)));
       scenery(layers,seat,x,y-16,y+64);
     }else if(type==='pine'&&grid[j-1]?.[i]==='moss')shrub(x+32,y+53,32,r);
@@ -136,8 +137,10 @@ function wildGround(room,layers){
     return;
   }
   const [x,y]=tentSites.chiefTentRoom;
+  if(!relief.ready){
   const pavilion=surface(340,276,()=>at(170,256,chiefTent));
   scenery(layers,pavilion,x*64+32-170,(y+1)*64-256,(y+1)*64);
+  }
   const spit=surface(100,116,()=>at(50,96,()=>{
     for(const d of [-1,1]){
       stroke(dark,7,42*d,13,0,-89);stroke('#b17c52',3,42*d,13,0,-89);
@@ -183,6 +186,7 @@ function chiefTent(){
   stroke(ivory,4,-18,-122,0,-156,18,-122,-18,-122);
 }
 function defenseLayers(s,outside){
+  if(relief.ready)return relief.defenses(s,outside);
   // Composite the gate after static terrain so a switch does not repaint the whole town.
   const closed=!!s.flags.gateClosed,ready=!!s.flags.barricadesDeployed;
   const key='gate:'+closed+':'+outside+':'+(outside&&ready);
@@ -329,6 +333,7 @@ function ferryLanding(){
 // Park the flatboat at the landing on the player's bank, independent of terrain chunks.
 function ferryBoat([x,y],height){
   const quay=height!=null?Math.round(height*64):x>=33&&y<=11?12*64+89:22*64-90;
+  if(relief.stamp('boat',36*64,quay+14))return;
   northSprite('flatboat',320,228,()=>at(160,102,()=>{
       for(const [a,b,c] of [[138,74,dark],[132,69,'#be8049'],[124,63,'#4b3037']])
         poly(c,-a,0,-a+39,-b,a-37,-b,a,0,a-37,b,-a+39,b);

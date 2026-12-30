@@ -88,9 +88,28 @@ function drawLayer(o,room){
   const key=actor?[role,o.face||'down',o.frame||0].join(':'):[room,o.type,o.x,o.y].join(':');
   if(!sprites.has(key)){
     const w=(o.w||1)*64,h=(o.h||1)*64;
-    sprites.set(key,surface(w+64,h+112,()=>at(32,80,paint)));
+    sprites.set(key,surface(w+64,h+144,()=>at(32,112,paint)));
   }
-  ink.drawImage(sprites.get(key),x-32,y-80);
+  ink.drawImage(sprites.get(key),x-32,y-112);
+}
+// Keep the player visible under dense crowns and roofs. Only take a small
+// pre-occlusion snapshot if a foreground surface overlaps the sprite.
+const revealSurfaces=[];
+function revealAt(x,y,unit,view,slot){
+  const w=112*unit,h=164*unit;
+  const u=Math.round(view.x+(x-56)*unit),v=Math.round(view.y+(y-82)*unit);
+  const c=revealSurfaces[slot]??=document.createElement('canvas');
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+  const g=c.getContext('2d');
+  g.clearRect(0,0,w,h);
+  g.drawImage(canvas,u,v,w,h,0,0,w,h);
+  g.save();
+  g.globalCompositeOperation='destination-in';
+  g.translate(w/2,h/2);g.scale(w/2,h/2);
+  const fade=g.createRadialGradient(0,0,0,0,0,1);
+  fade.addColorStop(0,'#000e');fade.addColorStop(.64,'#000c');fade.addColorStop(1,'#0000');
+  g.fillStyle=fade;g.fillRect(-1,-1,2,2);g.restore();
+  return ()=>{ink.save();ink.resetTransform();ink.drawImage(c,u,v);ink.restore();};
 }
 function drawWorld(room,state,pos,face,step,target,shot){
   const valley=room==='north';
@@ -142,7 +161,7 @@ function drawWorld(room,state,pos,face,step,target,shot){
       const near=Math.abs(pos[0]-x)<1.12&&Math.abs(pos[1]-10)<1.65;
       if(near){
         for(const i of [0,57])timber(x*64+i,620,7,78);
-      }else at(x*64,640,()=>{ink.scale(1,.81);doorway(32,72);});
+      }else if(!relief.stamp("door",x*64,704))at(x*64,640,()=>{ink.scale(1,.81);doorway(32,72);});
     }
   }
   const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step};
@@ -156,20 +175,48 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const left=partial?(pos[0]-3)*64:-view.x,top=partial?(pos[1]-3)*64:-view.y;
   const right=left+(partial?448:width/unit),bottom=top+(partial?448:height/unit);
   let index=0;
+  const visibleActors=[],reveals=[];
+  function occlusion(x,y,w,h){
+    for(const actor of visibleActors){
+      if(actor.covered)continue;
+      const {cx,cy}=actor;
+      if(x<cx+35&&x+w>cx-35&&y<cy+57&&y+h>cy-62){
+        reveals.push(revealAt(cx,cy,unit,view,reveals.length));actor.covered=true;
+      }
+    }
+  }
   function paintTo(limit){
     const fixed=backdrop.layers;
     while(index<fixed.length&&fixed[index].depth<=limit){
-      const {image,x,y}=fixed[index++];
-      if(x<right&&y<bottom&&x+image.width>left&&y+image.height>top)ink.drawImage(image,x,y);
+      const {key,image,x,y,w=image?.width,h=image?.height}=fixed[index++];
+      if(x>=right||y>=bottom||x+w<=left||y+h<=top)continue;
+      occlusion(x,y,w,h);
+      if(key){
+        relief.draw(key,x,y);
+      }else ink.drawImage(image,x,y);
     }
   }
   for(const o of layers){
     paintTo(depth(o));
+    if(o.key){
+      const [,,w,h,dx,dy]=blenderFrames[o.key];
+      occlusion(o.x*64+dx,depth(o)*64+dy,w,h);
+      relief.stamp(o.key,o.x*64,depth(o)*64);continue;
+    }
     if(o.image){ink.drawImage(o.image,o.x*64,o.y*64);continue;}
     if(partial&&(o.x>pos[0]+5||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+6||depth(o)<pos[1]-4))continue;
+    if(visibleActors.length&&!['npc','beast','monster','branch','facade','tracks'].includes(o.type)){
+      const rect=blenderFrames[relief.prop(o,room)];
+      if(rect)occlusion(o.x*64+rect[4],depth(o)*64-4+rect[5],rect[2],rect[3]);
+    }
     drawLayer(o,room);
+    // Reveal companions in reach, but don't disclose remote NPCs through buildings.
+    if(o.type==='npc'&&((o.role??o.id)==='hero'||Math.hypot(o.x-pos[0],o.y-pos[1])<1.6)){
+      visibleActors.push({cx:Math.round(o.x*64)+32,cy:Math.round(o.y*64)+4});
+    }
   }
   paintTo(Infinity);
+  for(const show of reveals)show();
   const night=state.phase===1||state.phase===2;
   if(night){
     ink.setTransform(1,0,0,1,0,0);
@@ -177,7 +224,11 @@ function drawWorld(room,state,pos,face,step,target,shot){
     ink.setTransform(unit,0,0,unit,view.x,view.y);
   }
   if(room==='town'){
-    for(const b of buildings)radiance(b.door*64-7,(b.y+b.h)*64-48,night?119:68,night?'#ff9a355b':'#ff9a3530');
+    for(const b of buildings)for(const side of [-1,1]){
+      const x=b.door*64+32+side*45,y=(b.y+b.h)*64-58;
+      if(x+120>left&&y+120>top&&x-120<right&&y-120<bottom)
+        radiance(x,y,night?107:64,night?'#ffa74c6b':'#ff9a353d');
+    }
   }
   if(shot?.slash){
     const [x,y]=shot.slash;

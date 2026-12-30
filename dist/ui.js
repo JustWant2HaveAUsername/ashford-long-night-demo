@@ -73,7 +73,7 @@ function drawField(){
   $('hint').hidden=!target;
   $('hint').textContent=target?.name??'';
   $('interact').disabled=!target||open;
-  drawWorld(area,state,pos,face,0,open?null:target);
+  drawWorld(area,state,pos,face,moving&&heldDirection()&&!motionPreference.matches?Math.floor(stride):0,open?null:target);
 }
 function adjacent(){
   return simulation.adjacentTo({state,area,pos,face});
@@ -327,9 +327,12 @@ async function takeStep(dir){
       step.elapsed+=Math.min(40,Math.max(0,now-step.lastFrame));
       step.lastFrame=Math.max(now,step.lastFrame);
       const fraction=Math.min(1,step.elapsed/duration);
+      const prior=step.point;
       step.point=step.from.map((u,i)=>u+(to[i]-u)*fraction);
+      // One gait cycle per two tile lengths, including a mid-step change of course.
+      stride=(stride+4*Math.hypot(step.point[0]-prior[0],step.point[1]-prior[1]))%8;
       if(!motionPreference.matches){
-        const frameIndex=(stride+Math.min(3,Math.floor(fraction*4)))%8;
+        const frameIndex=Math.floor(stride);
         drawWorld(area,state,step.point,face,frameIndex,null);
       }
       if(fraction===1)resolve();
@@ -341,7 +344,7 @@ async function takeStep(dir){
   currentStep=null;
   if(version!==sceneVersion)return false;
   if(step.blocked){liveInput({type:'blocked',dir:step.dir});render();return false;}
-  sound.fx('step',area);stride=(stride+4)%8;render();
+  sound.fx('step',area);render();
   return true;
 }
 function updateMovement(before,pressed){

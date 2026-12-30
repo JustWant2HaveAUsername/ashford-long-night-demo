@@ -2,7 +2,6 @@
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {pathToFileURL}=require('node:url');
 (async()=>{
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
   try{
@@ -10,15 +9,31 @@ const {pathToFileURL}=require('node:url');
     const page=await browser.newPage({viewport:{width:1366,height:800},hasTouch:true,isMobile:true});
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('https://**/*',r=>r.abort());
-    await page.goto(pathToFileURL(path.resolve(process.argv[2]||'dist/index.html')).href);
+    await require('../tools/scenery/browser.cjs')(page,process.argv[2]);
     const run=s=>page.evaluate(s);
     async function capture(name){
       if(process.env.UI_SHOTS)await page.screenshot({path:path.join(process.env.UI_SHOTS,name+'.png')});
     }
     await capture('title');
     await run('state=fresh();state.begun=true;showGame();open=false;cinematic=false');
+    await page.waitForFunction('relief.ready');
     const report=await run(`(()=>{
       let checks=0;const times=[],markers=new Set();
+      if(Object.keys(blenderFrames).length<159)throw Error('incomplete atlas');
+      for(const [name,[x,y,w,h]] of Object.entries(blenderFrames)){
+        if(!w||!h||x<0||y<0)throw Error('empty '+name);
+      }
+      for(const room of Object.keys(scenes)){
+        for(const o of [...(fixtures[room]||[]),...scenes[room]]){
+          if(['npc','beast','monster','tracks','facade','branch'].includes(o.type))continue;
+          if(!blenderFrames[relief.prop(o,room)])throw Error('missing model '+room+' '+o.type);
+        }
+      }
+      for(const gateClosed of [true,false])for(const barricadesDeployed of [true,false]){
+        const parts=relief.defenses({flags:{gateClosed,barricadesDeployed}},false);
+        if(parts[0].key!==(gateClosed?'sealed':'gate'))throw Error('gate state');
+        for(const part of parts.slice(1))if(!gateSolid(part.x,part.y,{flags:{gateClosed,barricadesDeployed}}))throw Error('stake position');
+      }
       for(const room in scenes){
         area=room;pos=[...start[room]];
         for(const phase of [0,2,3]){
@@ -39,8 +54,7 @@ const {pathToFileURL}=require('node:url');
       return {checks,markers:markers.size,times};
     })()`);
     console.log(report);
-    // Compare the same pixels with and without the actor. A foreground roof
-    // or crown must keep its own colour over the boots, but not in front.
+    // A foreground roof or crown should be translucent around the player only.
     await run(`(()=>{
       state=fresh();
       for(const [room,x,y,behind] of [
@@ -59,7 +73,15 @@ const {pathToFileURL}=require('node:url');
         draw(x);
         const normal=read();
         const changed=(start,end)=>normal.some((v,i)=>i>=start*80&&i<end*80&&v!==blank[i]);
-        if(changed(80,90)===behind||!changed(0,18))throw Error('depth '+[room,x,y]);
+        if(!changed(80,90)||!changed(0,18))throw Error('visibility '+[room,x,y]);
+        const real=revealAt;
+        revealAt=()=>()=>{};
+        draw(x,{actors:[]});
+        const opaque=read();
+        revealAt=real;
+        const cut=normal.some((v,i)=>Math.abs(v-opaque[i])>4);
+        if(cut!==behind)throw Error('depth '+[room,x,y,cut]);
+        draw(x);
         draw(x+.25);draw(x);
         if(read().some((v,i)=>v!==normal[i]))throw Error('partial repaint '+[room,x,y]);
         draw(x,{hideHero:true,actors:[{x,y,type:'npc',role:'hero',face:'down',frame:0}]});

@@ -26,12 +26,14 @@ async function trace(changes,dt){
       if(dir)pushDirection(key,dir);else releaseDirection(key);
     }
     if(!callback&&!moving&&tick>=changes.at(-1)[0])break;
-    const before=point;
+    const before=point,gait=stride;
     clock+=dt;
     const fn=callback;callback=null;fn?.(clock);
     await Promise.resolve();await Promise.resolve();
     const distance=Math.hypot(point[0]-before[0],point[1]-before[1]);
     peak=Math.max(peak,distance);
+    const delta=(stride-gait-4*distance)/8;
+    assert(Math.abs(delta-Math.round(delta))<1e-6,'gait lost phase on turn');
     assert(distance<=Math.min(dt,40)/stepTime+1e-7,
       'Turn advanced '+distance.toFixed(3)+' tiles in '+dt+' ms at tick '+tick);
   }

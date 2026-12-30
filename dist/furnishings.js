@@ -183,6 +183,7 @@ function outdoorItem(type){
   }
 }
 function drawProp(o,room){
+  if(relief.furnishing(o,room))return;
   const w=(o.w||1)*64,h=(o.h||1)*64,r=rng(o.x*37+o.y*757);
   if(!['partition','tracks','window','exit'].includes(o.type)){
     ellipse(w/2,h-11,Math.max(22,w/2-3),9,'#130d205c');

@@ -176,7 +176,7 @@ function northTerrain(l,t){
   if(l<=16&&t<=8)beastTracks();
   if(l>=16&&l<=24&&t>=8&&t<=16)washout();
   scan((tile,i,j,x,y,n)=>{
-    if(tile==='wheat'||tile==='greens')northSprite(tile+n,64,64,()=>cropTile(tile,n),x,y);
+    if((tile==='wheat'||tile==='greens')&&!relief.stamp(tile,x,y+64))northSprite(tile+n,64,64,()=>cropTile(tile,n),x,y);
   });
 }
 // One reference per object, shared sprites per variant. Don't cut a tree
@@ -185,9 +185,19 @@ function northScenery(layers){
   for(let j=0;j<northRows;j++)for(let i=0;i<northCols;i++){
     northDecoration(layers,northGrid[j][i],i,j,i*64,j*64,(i*5+j*11+i*j)%5,northGrid);
   }
-  landingLandmarks(layers);
+  if(!relief.ready)landingLandmarks(layers);
 }
 function northDecoration(layers,tile,i,j,x,y,n,grid){
+  if(relief.ready){
+    const model=relief.woodland(tile,i,j,grid);
+    if(model){
+      relief.layer(layers,model[0],x,y+model[1]*64);
+      return;
+    }
+    if(tile==='pine'&&j<18&&northernGround.has(grid[j-1]?.[i])){
+      relief.layer(layers,'bush',x,y+64);return;
+    }
+  }
   const place=(id,w,h,draw,u,v,rows=1)=>scenery(layers,northImage(id,w,h,draw),u,v,y+rows*64);
   if(tile==='pine'){
     // Shorter understory on the south edge of a trail leaves the path readable.
@@ -339,6 +349,16 @@ function riverSection(l,t){
     const lilies=[3,8,14,21,26,32,36,43].includes(i);
     const signature=[riverTop(i-1)-top,riverTop(i+1)-top,i%3,clear,lilies,height,riverBottom(i-1)-bottom,riverBottom(i+1)-bottom];
     northSprite('river'+signature,64,height+80,()=>waterBand(...signature),i*64,top*64-40);
+  }
+  if(relief.ready){
+    if(l>=8&&l<=16&&t>=8&&t<=24)relief.stamp('bridge',16*64,24*64);
+    if(l>=32){
+      for(const a of [103,216]){
+        box(36*64+a,11*64,4,12*64,'#302334');box(36*64+a+1,11*64,1,12*64,'#d4ac70');
+      }
+      for(const row of [12,24])relief.stamp('dock',36*64,row*64);
+    }
+    return;
   }
   if((l===8||l===16)&&t===16)at(16*64,18*64,()=>{
     for(const s of [-1,1])at(s===1?192:0,0,()=>{
