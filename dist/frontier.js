@@ -332,7 +332,7 @@ function ferryLanding(){
 }
 // Park the flatboat at the landing on the player's bank, independent of terrain chunks.
 function ferryBoat([x,y],height){
-  const quay=height!=null?Math.round(height*64):x>=33&&y<=11?12*64+89:22*64-90;
+  const quay=height!=null?groundY(height):x>=33&&y<=11?12*tileRise+78:22*tileRise-79;
   if(relief.stamp('boat',36*64,quay+14))return;
   northSprite('flatboat',320,228,()=>at(160,102,()=>{
       for(const [a,b,c] of [[138,74,dark],[132,69,'#be8049'],[124,63,'#4b3037']])

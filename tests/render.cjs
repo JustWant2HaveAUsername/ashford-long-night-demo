@@ -20,6 +20,13 @@ const path=require('node:path');
     const report=await run(`(()=>{
       let checks=0;const times=[],markers=new Set();
       if(Object.keys(blenderFrames).length<159)throw Error('incomplete atlas');
+      if(tileRise!==56||groundScale!==.875)throw Error('camera projection');
+      for(const [i,b] of buildings.entries()){
+        const [,,w,h,dx,dy]=blenderFrames['house'+i];
+        const entry=(b.door-b.x+.5)*64;
+        if(dx>0||dx+w<b.w*64||dy>-b.h*tileRise||dy+h<0||entry<32||entry>b.w*64-32)
+          throw Error('house projection '+i);
+      }
       for(const [name,[x,y,w,h]] of Object.entries(blenderFrames)){
         if(!w||!h||x<0||y<0)throw Error('empty '+name);
       }
@@ -65,7 +72,7 @@ const path=require('node:path');
         const draw=(px,shot)=>drawWorld(room,state,[px,y],'down',0,null,shot);
         const read=()=>{
           const view=viewFor(room);
-          return ink.getImageData(view.x+x*64+22,view.y+y*64-32,20,90).data;
+          return ink.getImageData(view.x+x*64+22,view.y+(y+1)*56-96,20,90).data;
         };
         const hidden={hideHero:true,actors:[]};
         draw(x,hidden);
@@ -102,16 +109,17 @@ const path=require('node:path');
           const a=canvas.getBoundingClientRect(),b=$('glints').getBoundingClientRect();
           if(a.x!==b.x||a.y!==b.y||a.width!==b.width||a.height!==b.height)throw Error('marker bounds '+area+' '+innerWidth+' '+[a.width,a.height,b.width,b.height]);
           const view=viewFor(area);
-          const heroY=a.y+(view.y+(pos[1]+.5)*view.scale*TILE)*a.height/canvas.height;
+          if(Math.abs(lastCamera.rise/lastCamera.tile-.875)>.0001)throw Error('camera pitch '+area);
+          const heroY=a.y+(view.y+(pos[1]+.5)*view.scale*TILE*groundScale)*a.height/canvas.height;
           if(heroY<0||heroY>innerHeight)throw Error('player off screen '+area);
-          if(area==='town'&&pos[0]===45&&a.y+2*view.scale*TILE*a.height/canvas.height<0)throw Error('manor roof clipped');
+          if(area==='town'&&pos[0]===45&&a.y+2*view.scale*TILE*groundScale*a.height/canvas.height<0)throw Error('manor roof clipped');
           return [...$('glints').children].every(el=>{
             const o=activeObjects(area,state).find(obj=>obj.id===el.dataset.id);
             const rect=el.getBoundingClientRect();
             const col=(rect.x+rect.width/2-a.x)/a.width*canvas.width;
             const row=(rect.y+rect.height/2-a.y)/a.height*canvas.height;
             if(Math.abs((col-view.x)/(view.scale*TILE)-o.x-(o.w??1)/2)>=.2||
-               Math.abs((row-view.y)/(view.scale*TILE)-o.y)>=.85)throw Error('marker '+area+' '+o.id+' '+[col,row]);
+               Math.abs((row-view.y)/(view.scale*TILE*groundScale)-o.y)>=.85)throw Error('marker '+area+' '+o.id+' '+[col,row]);
             return true;
           });
         })()`));

@@ -112,9 +112,9 @@ function positionCamera(room,point,shot){
   let [x,y]=point;
   const lead=shot?.focus??shot?.actors?.find(a=>a.role==='hero')??shot?.actors?.[0];
   if(lead&&shot.hideHero){x=lead.x;y=lead.y;}
-  const tile=view.scale*TILE;
+  const tile=view.scale*TILE,rise=tile*groundScale;
   let zoom=Math.max(w/canvas.width,h/canvas.height,Math.min(w/13,h/9)/tile);
-  if(room==='north')zoom=Math.max(zoom,w/((northWindow-4)*tile),h/((northWindow-4)*tile));
+  if(room==='north')zoom=Math.max(zoom,w/((northWindow-4)*tile),h/((northWindow-4)*rise));
   if(tentSites[room]){
     // Include the high ridge and the exit. On narrow screens follow the player
     // only on the axis that cannot fit, with room for the mobile controls.
@@ -127,7 +127,7 @@ function positionCamera(room,point,shot){
     y=t+(rows-1)/2-.95;
     if(w<h){
       const clearance=Math.max(44,Math.min(62,h*.07))*3+64;
-      y=Math.max(y,point[1]+.5-(h/2-clearance)/size);
+      y=Math.max(y,point[1]+.5-(h/2-clearance)/(size*groundScale));
     }else if(w<760){
       // Keep the actor clear of the directional pad even on short landscape phones.
       x=Math.min(x,point[0]+(w/2-Math.min(w*.37,202))/size);
@@ -142,25 +142,29 @@ function positionCamera(room,point,shot){
       zoom=Math.min(zoom,w/(right-left+4)/tile,h/(bottom-top+5)/tile);
     }
   }
-  // Reveal the tall roof as the player enters the forecourt. Ease the
-  // framing from either side and keep the player in the lower third.
-  if(room==='town'&&!shot){
-    const manor=buildings.find(b=>b.kind==='manor');
-    const dy=y-manor.y-manor.h;
-    const approach=Math.min(1,Math.max(0,(5-dy)/4),Math.max(0,(8-Math.abs(x-manor.door))/4));
-    y-=Math.min(2.35,h/(tile*zoom)*.26)*approach*approach*(3-2*approach);
+  // Bring the eaves into frame on approach, then ease back to normal follow.
+  if((room==='town'||room==='north')&&!shot){
+    let lift=0;
+    for(const b of room==='town'?buildings:[{x:36,y:2,w:7,h:4},{x:19,y:10,w:5,h:3}]){
+      const dy=y-b.y-b.h;
+      if(dy < -4 || dy >= 5)continue;
+      const approach=Math.min(1,(dy+4)/4,(5-dy)/4,Math.max(0,(b.w/2+2-Math.abs(x-b.x-(b.w-1)/2))/2));
+      const headroom=Math.min(2.35,h/(rise*zoom)*.26,Math.max(0,b.h+1.55-h/(rise*zoom)/2));
+      lift=Math.max(lift,headroom*approach*approach*(3-2*approach));
+    }
+    y-=lift;
   }
   const width=canvas.width*zoom,height=canvas.height*zoom;
   function offset(size,total,center){
     return Math.round(total<size?(size-total)/2:Math.min(0,Math.max(size-total,size/2-center*zoom)));
   }
-  const tx=offset(w,width,view.x+(x+.5)*tile),ty=offset(h,height,view.y+(y+.5)*tile);
+  const tx=offset(w,width,view.x+(x+.5)*tile),ty=offset(h,height,view.y+(y+.5)*rise);
   canvas.style.width=width+'px';canvas.style.height=height+'px';
   canvas.style.transform='translate3d('+tx+'px,'+ty+'px,0)';
   const overlay=$('glints');
   overlay.style.width=canvas.style.width;overlay.style.height=canvas.style.height;
   overlay.style.transform=canvas.style.transform;
-  lastCamera={room,point,shot,tx,ty,tile:tile*zoom,left:tx+view.x*zoom,top:ty+view.y*zoom};
+  lastCamera={room,point,shot,tx,ty,rise:rise*zoom,tile:tile*zoom,left:tx+view.x*zoom,top:ty+view.y*zoom};
 }
 function fitCredits(){
   $('glints').hidden=true;

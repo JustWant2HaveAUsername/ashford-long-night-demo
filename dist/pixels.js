@@ -4,6 +4,9 @@ ink.imageSmoothingEnabled=false;
 const box=(x,y,w,h,c)=>{ink.fillStyle=c;ink.fillRect(x,y,w,h);};
 // Only a sliding 24-tile window is rasterized on the northern map.
 // The camera can pan two tiles past its centre before the next realignment.
+// 30° orthographic camera. Compress only ground distances, never an upright sprite.
+const tileRise=56,groundScale=tileRise/64;
+const groundY=row=>Math.round(row*tileRise);
 const northWindow=24;
 let northView;
 function viewFor(area){
@@ -11,11 +14,11 @@ function viewFor(area){
   if(area==='town'||isWild(area))return {scale:4,x:0,y:0};
   const [l,t,w,h]=bounds[area];
   const scale=8;
-  return {scale,x:(canvas.width-w*TILE*scale)/2-l*TILE*scale,y:(canvas.height-h*TILE*scale)/2-t*TILE*scale};
+  return {scale,x:(canvas.width-w*TILE*scale)/2-l*TILE*scale,y:(canvas.height-h*TILE*scale*groundScale)/2-t*TILE*scale*groundScale};
 }
 
 // A CSS-only pulse keeps idle frames free of canvas work, including on phones.
-const glintY={battleMap:42,facade:18,stairs:14,exit:16,window:-23,bell:-10,well:8,cart:5,post:-5,
+const glintY={battleMap:42,facade:-19,stairs:14,exit:16,window:-23,bell:-10,well:8,cart:5,post:-5,
   rack:-26,sign:-3,cage:2,hatch:20,fire:12,tracks:24,bed:18,boots:11,bowl:27,
   cloth:20,linenBasket:9,bread:9,pears:14,shards:15,pot:-7,kettle:-8};
 const hasGlint=o=>!['npc','beast','monster'].includes(o.type);
@@ -35,18 +38,18 @@ function markObjects(room,objects,target,view,shot){
   layer.replaceChildren(...props.map(o=>{
     const star=document.createElement('i');
     star.dataset.id=o.id;star.className=target?.id===o.id?'near':'';
-    star.style.left=100*(view.x+(o.x*64+36+32*((o.w??1)-1))*unit)/canvas.width+'%';
-    star.style.top=100*(view.y+(o.y*64+(glintY[o.type]??1))*unit)/canvas.height+'%';
+    star.style.left=100*(view.x+(o.x*64+32+32*((o.w??1)-1))*unit)/canvas.width+'%';
+    star.style.top=100*(view.y+(o.y*tileRise+(glintY[o.type]??1))*unit)/canvas.height+'%';
     star.style.animationDelay=-((o.x*71+o.y*43)%1800)+'ms';
     return star;
   }));
 }
 function highlight(o){
-  const y=o.y*64+(o.type==='window'?-54:0);
+  const y=o.y*tileRise+(o.type==='window'?-54:0);
   for(const d of [-1,1]){
     const x=o.x*64+32+d*29+(d>0?64*((o.w??1)-1):0);
     for(const e of [-1,1]){
-      const b=y+27+e*29+(e>0?64*((o.h||1)-1):0);
+      const b=y+23+e*25+(e>0?tileRise*((o.h||1)-1):0);
       for(const [n,c] of [[4,dark],[2,ivory]])stroke(c,n,x-10*d-n/2,b-n/2,x-n/2,b-n/2,x-n/2,b-9*e-n/2);
     }
   }
@@ -64,7 +67,7 @@ function buildBackdrop(room,view,unit){
   if(room==='north')northScenery(layers);
   else image=surface(canvas.width,canvas.height,()=>{
     box(0,0,canvas.width,canvas.height,'#171421');
-    ink.setTransform(unit,0,0,unit,view.x,view.y);
+    ink.setTransform(unit,0,0,unit*groundScale,view.x,view.y);
     terrain(room,layers);
   });
   layers.sort((a,b)=>a.depth-b.depth);
@@ -78,7 +81,7 @@ function surface(w,h,fn){
   return s;
 }
 function drawLayer(o,room){
-  const x=Math.round(o.x*64),y=Math.round(o.y*64);
+  const x=Math.round(o.x*64),y=groundY(o.y+(o.h||1))-(o.h||1)*64;
   if(o.type==='facade'||o.type==='branch')return;
   if(o.type==='beast'||o.type==='monster'){drawAnimal(o);return;}
   const actor=o.type==='npc',role=o.role??o.id;
@@ -115,15 +118,15 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const valley=room==='north';
   if(valley){
     const offset=(p,size)=>-64*Math.max(0,Math.min(size-northWindow,4*Math.round((p+.5-northWindow/2)/4)));
-    northView={scale:4,x:offset(pos[0],northCols),y:offset(pos[1],northRows)};
+    northView={scale:4,x:offset(pos[0],northCols),y:offset(pos[1],northRows)*groundScale};
   }
   const width=valley?northWindow*64:isWild(room)?24*64:room==='town'?COLS*TILE*4:2176;
   if(canvas.width!==width)canvas.width=width;
-  const height=valley?width:isWild(room)?22*64:room==='town'?ROWS*TILE*4:1856;
+  const height=valley?northWindow*tileRise:isWild(room)?22*tileRise:room==='town'?ROWS*tileRise:1856;
   if(canvas.height!==height)canvas.height=height;
   ink.setTransform(1,0,0,1,0,0);ink.imageSmoothingEnabled=false;
   positionCamera(room,pos,shot);
-  const view=viewFor(room),unit=view.scale/4,tile=64*unit;
+  const view=viewFor(room),unit=view.scale/4,tile=64*unit,rise=tileRise*unit;
   let actors=activeObjects(room,state).filter(o=>!shot?.hide?.includes(o.id));
   if(state.travel&&!motionPreference.matches)actors=actors.map(o=>travel.pose(o,state));
   if(!shot&&!motionPreference.matches&&room==='innUp'&&(state.street?.kind==='mark'||atLock(state))){
@@ -134,14 +137,14 @@ function drawWorld(room,state,pos,face,step,target,shot){
   markObjects(room,actors,target,view,shot);
   const previous=previousField;
   const defense=room==='town'||valley?Number(!!state.flags.gateClosed)+2*Number(!!state.flags.barricadesDeployed):0;
-  // Wide highlights can extend past the 7-tile repaint window on the next step.
+  // Wide highlights can extend past the 7 × 9 tile repaint window on the next step.
   previousField=shot||target?.w>1?null:{room,state,pos,phase:state.phase,view,defense};
   const partial=previous?.room===room&&previous.defense===defense&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
     Math.abs(previous.pos[0]-pos[0])+Math.abs(previous.pos[1]-pos[1])<=1;
   ink.save();
   if(partial){
     ink.beginPath();
-    ink.rect(Math.floor(view.x+(pos[0]-3)*tile),Math.floor(view.y+(pos[1]-3)*tile),7*tile,7*tile);
+    ink.rect(Math.floor(view.x+(pos[0]-3)*tile),Math.floor(view.y+(pos[1]-4)*rise),7*tile,9*rise);
     ink.clip();
   }
   if(backdrop?.room!==room){
@@ -160,8 +163,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
     for(const x of [13,16,21]){
       const near=Math.abs(pos[0]-x)<1.12&&Math.abs(pos[1]-10)<1.65;
       if(near){
-        for(const i of [0,57])timber(x*64+i,620,7,78);
-      }else if(!relief.stamp("door",x*64,704))at(x*64,640,()=>{ink.scale(1,.81);doorway(32,72);});
+        for(const i of [0,57])timber(x*64+i,11*tileRise-84,7,78);
+      }else if(!relief.stamp("door",x*64,11*tileRise))at(x*64,11*tileRise-64,()=>{ink.scale(1,.81);doorway(32,72);});
     }
   }
   const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step};
@@ -172,8 +175,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   layers.sort((a,b)=>depth(a)-depth(b));
   // Merge the cached, sorted scenery with this frame's actors. Cull to the
   // same rectangle as the background, including crowns reaching in from below.
-  const left=partial?(pos[0]-3)*64:-view.x,top=partial?(pos[1]-3)*64:-view.y;
-  const right=left+(partial?448:width/unit),bottom=top+(partial?448:height/unit);
+  const left=partial?(pos[0]-3)*64:-view.x,top=partial?(pos[1]-4)*tileRise:-view.y;
+  const right=left+(partial?448:width/unit),bottom=top+(partial?9*tileRise:height/unit);
   let index=0;
   const visibleActors=[],reveals=[];
   function occlusion(x,y,w,h){
@@ -188,7 +191,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   function paintTo(limit){
     const fixed=backdrop.layers;
     while(index<fixed.length&&fixed[index].depth<=limit){
-      const {key,image,x,y,w=image?.width,h=image?.height}=fixed[index++];
+      const {key,image,x,y:original,depth:base,w=image?.width,h=image?.height}=fixed[index++];
+      const y=original+Math.round((tileRise-64)*base);
       if(x>=right||y>=bottom||x+w<=left||y+h<=top)continue;
       occlusion(x,y,w,h);
       if(key){
@@ -200,19 +204,19 @@ function drawWorld(room,state,pos,face,step,target,shot){
     paintTo(depth(o));
     if(o.key){
       const [,,w,h,dx,dy]=blenderFrames[o.key];
-      occlusion(o.x*64+dx,depth(o)*64+dy,w,h);
-      relief.stamp(o.key,o.x*64,depth(o)*64);continue;
+      occlusion(o.x*64+dx,depth(o)*tileRise+dy,w,h);
+      relief.stamp(o.key,o.x*64,depth(o)*tileRise);continue;
     }
-    if(o.image){ink.drawImage(o.image,o.x*64,o.y*64);continue;}
-    if(partial&&(o.x>pos[0]+5||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+6||depth(o)<pos[1]-4))continue;
+    if(o.image){ink.drawImage(o.image,o.x*64,groundY(o.y));continue;}
+    if(partial&&(o.x>pos[0]+5||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+9||depth(o)<pos[1]-5))continue;
     if(visibleActors.length&&!['npc','beast','monster','branch','facade','tracks'].includes(o.type)){
       const rect=blenderFrames[relief.prop(o,room)];
-      if(rect)occlusion(o.x*64+rect[4],depth(o)*64-4+rect[5],rect[2],rect[3]);
+      if(rect)occlusion(o.x*64+rect[4],depth(o)*tileRise-4+rect[5],rect[2],rect[3]);
     }
     drawLayer(o,room);
     // Reveal companions in reach, but don't disclose remote NPCs through buildings.
     if(o.type==='npc'&&((o.role??o.id)==='hero'||Math.hypot(o.x-pos[0],o.y-pos[1])<1.6)){
-      visibleActors.push({cx:Math.round(o.x*64)+32,cy:Math.round(o.y*64)+4});
+      visibleActors.push({cx:Math.round(o.x*64)+32,cy:groundY(o.y+1)-60});
     }
   }
   paintTo(Infinity);
@@ -225,20 +229,20 @@ function drawWorld(room,state,pos,face,step,target,shot){
   }
   if(room==='town'){
     for(const b of buildings)for(const side of [-1,1]){
-      const x=b.door*64+32+side*45,y=(b.y+b.h)*64-58;
+      const x=b.door*64+32+side*45,y=groundY(b.y+b.h)-58;
       if(x+120>left&&y+120>top&&x-120<right&&y-120<bottom)
         radiance(x,y,night?107:64,night?'#ffa74c6b':'#ff9a353d');
     }
   }
   if(shot?.slash){
     const [x,y]=shot.slash;
-    at(Math.round(x*64),Math.round(y*64),()=>{
+    at(Math.round(x*64),groundY(y+1)-64,()=>{
       poly('#e29141',-8,60,20,21,57,1,85,-6,50,11,28,27);
       stroke('#fff5ce',3,-5,56,21,22,52,5,78,-4);
     });
   }
   ink.setTransform(1,0,0,1,0,0);
-  const cx=valley?view.x+northCols*32:canvas.width/2,cy=valley?view.y+northRows*32:height/2;
+  const cx=valley?view.x+northCols*32:canvas.width/2,cy=valley?view.y+northRows*tileRise/2:height/2;
   const vignette=ink.createRadialGradient(cx,cy,height*.26,cx,cy,(valley?northCols*64:canvas.width)*.61);
   vignette.addColorStop(0,'#10112400');vignette.addColorStop(1,'#0c0c2175');
   box(0,0,canvas.width,height,vignette);

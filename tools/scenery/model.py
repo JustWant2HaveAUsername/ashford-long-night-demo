@@ -19,7 +19,8 @@ scene.view_settings.view_transform='Standard'
 scene.render.filter_size=.8
 scene.cycles.filter_width=.85
 scene.render.resolution_percentage=100
-angle=math.radians(35)
+angle=math.radians(30)
+PITCH=56/64
 S,C=sin(angle),cos(angle)
 rng=random.Random(81)
 R=rng.uniform
@@ -367,7 +368,7 @@ def charm(x,y,z):
     block(x-12,y-8,z,24,16,13,dark)
     for k in [-8,6]:block(x+k,y-9,z,3,19,15,brass)
 def prop(t,w,h):
-    x=w/2;d=h/S;y=d*.44
+    x=w/2;d=h*PITCH/S;y=d*.44
     if t=='partition':
         if h>64:
             block(19,0,0,25,d,56,wood);block(16,0,56,31,d,7,oak)
@@ -579,7 +580,7 @@ for o in [dict(type=t,w=1,h=1) for t in extra]+[o for room in data['rooms'].valu
     if key not in models:
         begin(key);prop(t,w*64,h*64);end()
 for key,t,w in [('writing-2-1','writing',128),('provisions-2-1','provisions',128),('innDesk-4-1','innDesk',256)]:
-    begin(key);desk(t,w,64/S);end()
+    begin(key);desk(t,w,56/S);end()
 for i in range(4):
     begin('pine'+str(i))
     a=32;b=24
@@ -719,7 +720,7 @@ for t in ['pear','crooked','bush','rock','den','rail','stakes','hay','firepit','
                 a+=sz
     end()
 def camera(sc,w,h,x,y):
-    cam=bpy.data.cameras.new('Parallel 35');cam.type='ORTHO';cam.ortho_scale=max(w,h)/64
+    cam=bpy.data.cameras.new('Parallel 30');cam.type='ORTHO';cam.ortho_scale=max(w,h)/64
     cam.clip_end=600
     obj=bpy.data.objects.new('Camera',cam);sc.collection.objects.link(obj);sc.camera=obj
     obj.rotation_euler=(pi/2-angle,0,0);obj.location=(x/64,y/64-150*C,150*S)
@@ -739,7 +740,38 @@ def atlas():
     bpy.ops.render.render(write_still=True)
 if '--maps' not in sys.argv:atlas()
 
+def painted_meshes():
+    # Share the exact game sheet. The camera pass is separately selectable
+    # so the original solid architecture stays editable in every viewport.
+    frames=json.loads((root/'painted.json').read_text())
+    mat=bpy.data.materials.new('Ashford • pixel architecture')
+    mat.use_nodes=True
+    t=mat.node_tree
+    src=t.nodes.new('ShaderNodeTexImage')
+    src.image=bpy.data.images.load(str(root/'painted.webp'))
+    src.image.pack()
+    src.interpolation='Closest'
+    width,height=src.image.size
+    on=t.nodes.new('ShaderNodeEmission')
+    off=t.nodes.new('ShaderNodeBsdfTransparent')
+    blend=t.nodes.new('ShaderNodeMixShader')
+    t.links.new(src.outputs[0],on.inputs[0])
+    t.links.new(src.outputs[1],blend.inputs[0])
+    t.links.new(off.outputs[0],blend.inputs[1])
+    t.links.new(on.outputs[0],blend.inputs[2])
+    t.links.new(blend.outputs[0],t.nodes['Material Output'].inputs[0])
+    meshes={}
+    for key,(x,y,w,h,dx,dy) in frames.items():
+        mesh=bpy.data.meshes.new('Pixels • '+key)
+        corners=[(0,h),(w,h),(w,0),(0,0)]
+        mesh.from_pydata([((dx+i)/64,0,-(dy+j)/64/C) for i,j in corners],[],[(0,1,2,3)])
+        mesh.uv_layers.new().data.foreach_set('uv',[v for i,j in corners for v in ((x+i)/width,1-(y+j)/height)])
+        mesh.materials.append(mat)
+        meshes[key]=mesh
+    return meshes
+
 def build_maps():
+    paintings=painted_meshes()
     # Linked meshes keep every copy of an asset editable from the library.
     maps=json.loads((root/'maps.json').read_text())
     scene.name='00 • Town'
@@ -756,7 +788,7 @@ def build_maps():
         sc.world=bpy.data.worlds.new(room+' • Night');sc.world.color=(.013,.009,.025)
         u,v,w,h=[m[k] for k in ('x','y','w','h')]
         deck=bpy.data.meshes.new(room+' terrain')
-        deck.from_pydata([(0,0,-.02),(w,0,-.02),(w,h/S,-.02),(0,h/S,-.02)],[],[(0,1,2,3)])
+        deck.from_pydata([(0,0,-.02),(w,0,-.02),(w,h*PITCH/S,-.02),(0,h*PITCH/S,-.02)],[],[(0,1,2,3)])
         deck.uv_layers.new().data.foreach_set('uv',[0,0,1,0,1,1,0,1])
         obj=bpy.data.objects.new(room+' • terrain',deck);sc.collection.objects.link(obj)
         texmat=bpy.data.materials.new(room+' ground');texmat.use_nodes=True
@@ -767,18 +799,28 @@ def build_maps():
         texmat.node_tree.links.new(tex.outputs[0],emit.inputs[0])
         texmat.node_tree.links.new(emit.outputs[0],nodes['Material Output'].inputs[0])
         deck.materials.append(texmat)
+        facade=bpy.data.collections.new(room+' • Pixel camera pass')
+        sc.collection.children.link(facade)
+        facade.hide_viewport=True
         for i,(key,x,y) in enumerate(m['objects']):
             obj=bpy.data.objects.new(f'{room} • {key} {i:03}',models[key][0].data)
             sc.collection.objects.link(obj)
-            obj.location=(x/64-u,(v+h-y/64)/S,0)
+            if key in ("dock","bridge","wheat","greens"):obj.scale[1]=PITCH
+            obj.location=(x/64-u,(v+h-y/64)*PITCH/S,0)
+            if key in paintings:
+                obj.hide_render=True
+                card=bpy.data.objects.new(obj.name+' • pixels',paintings[key])
+                facade.objects.link(card)
+                card.parent=obj
+                if key.startswith('wall'):card.scale[2]=PITCH
         if room in ['inn','innUp','tavern','manor','manorUp','yard','warehouse','cellar','vault','barracks'] or room.startswith('home'):
             for side in [-1,1]:
                 obj=bpy.data.objects.new(room+' • return wall',models['wall'][0].data)
                 sc.collection.objects.link(obj)
-                obj.location=(0 if side==1 else w,0 if side==1 else h/S,0)
+                obj.location=(0 if side==1 else w,0 if side==1 else h*PITCH/S,0)
                 obj.rotation_euler[2]=side*pi/2
-                obj.scale[0]=h/S
-        camera(sc,(w+2)*64,(h+4)*64,w*32,(h/2+1)*64/S)
+                obj.scale[0]=h*PITCH/S
+        camera(sc,(w+2)*64,(h+4)*56,w*32,(h/2+1)*64*PITCH/S)
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type=='VIEW_3D':

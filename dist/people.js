@@ -318,7 +318,7 @@ function drawAnimal(o){
   const phase=[0,3,6,3,0,-3,-6,-3][o.frame||0];
   const [vx,vy]=directions[o.face]??directions.down;
   const diagonal=vx&&vy,away=diagonal<0;
-  at(Math.round(o.x*64)+32,Math.round(o.y*64)+56,()=>{
+  at(Math.round(o.x*64)+32,groundY(o.y+1)-8,()=>{
     if(giant)ink.scale(1.65,1.65);else ink.translate(0,-11);
     if(vx<0)ink.scale(-1,1);
     ellipse(0,-2,29,6,'#100d2277');

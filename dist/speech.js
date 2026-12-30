@@ -2,9 +2,9 @@ function drawSpeech(id,a,text,point){
   const caption=$('speech');
   if(!lastCamera||lastCamera.room!==area)return;
   const hues={stranger:270,keeper:42,burglar:12,ron:205,witness:159};
-  const {left,top,tile}=lastCamera;
+  const {left,top,tile,rise}=lastCamera;
   const o=motionPreference.matches?a:travel.pose({...a,id,type:'npc'},state);
-  const x=left+(o.x+.5)*tile,y=top+(o.y-.5)*tile;
+  const x=left+(o.x+.5)*tile,y=top+(o.y+1)*rise-1.5*tile;
   caption.hidden=false;
   if(caption.textContent!==text)caption.textContent=text;
   const hue=hues[id]??(Object.keys(cast).indexOf(id)*137)%360;
