@@ -27,6 +27,18 @@ body{height:100dvh;user-select:none;overscroll-behavior:none}
 main,.screen,#titleScreen{position:absolute;inset:0}
 canvas{image-rendering:pixelated;display:block}
 #world{position:absolute;left:0;top:0;will-change:transform;outline:none}
+#stage{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:auto}
+#drift{pointer-events:none;position:absolute;inset:0 -145px -88px 0;color:#ffe8a2}
+#drift.cool{color:#a7f9e5}
+#drift i{position:absolute;width:2px;height:2px;background:currentColor;box-shadow:0 0 5px 1px currentColor;opacity:0;animation:drift linear infinite}
+#drift i:nth-child(3n){width:1px;height:1px}
+#stage[hidden]~#drift{display:none}
+main:has(dialog[open]) #drift i{animation-play-state:paused}
+@keyframes drift{0%{transform:translate(-16px,60px)}24%{opacity:.68}50%{transform:translate(17px,0);opacity:.21}70%{opacity:.59}100%{transform:translate(4px,-74px)}}
+@media(prefers-reduced-motion:reduce){#drift{display:none}}
+#brackets{position:absolute;left:0;top:0;pointer-events:none;border:2px solid #ffeab5;filter:drop-shadow(0 1px 2px #211329);
+  clip-path:polygon(0 0,21% 0,21% 28%,79% 28%,79% 0,100% 0,100% 19%,70% 19%,70% 81%,100% 81%,100% 100%,79% 100%,79% 72%,21% 72%,21% 100%,0 100%,0 81%,30% 81%,30% 19%,0 19%)}
+.screen:has(.scene-dialog:not([hidden])) #brackets{visibility:hidden}
 .screen{background:#141921;touch-action:none}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border:1px solid #a69168;background:#141b23df;padding:.5rem 1rem;border-radius:2px}
 button:focus-visible,button:hover:enabled{outline:2px solid #d29d60;outline-offset:2px}

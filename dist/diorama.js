@@ -91,5 +91,5 @@ const relief=(()=>{
     }
     return out;
   }
-  return {get ready(){return ready},prop,draw,stamp,layer,field,woodland,wall,defenses,furnishing};
+  return {sheet,get ready(){return ready},prop,draw,stamp,layer,field,woodland,wall,defenses,furnishing};
 })();

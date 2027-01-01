@@ -95,9 +95,20 @@ function pave(routes,r,block){
   }
   if(relief.ready){
     ink.save();
-    ink.globalAlpha=.25;
-    // A single pattern follows the same cobble phase through all valley chunks.
-    const paving=northImage('paving',256,256,()=>relief.stamp('flagstone',0,256));
+    ink.globalAlpha=block?.30:.76;
+    // Staggered sandstone pavers, chipped edges and cool recessed joints.
+    const paving=northImage('paving',256,256,()=>{
+      const pick=rng(1902);
+      box(0,0,256,256,'#554043');
+      for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
+        const x=i*32+j%2*16,y=j*16;
+        const c=shade(['#927460','#9f8268','#876f61','#a38571'][pick(4)],pick(17)-8);
+        rim(x+1,y+1,31,15,c,shade(c,29),shade(c,-21));
+        for(let k=0;k<12;k++)box(x+2+pick(24),y+2+pick(11),1+pick(5),1,k%2?'#44262c32':'#ffedbf36');
+        for(const a of [0,30])box(x+a,y+1,2,1+pick(3),'#57403c');
+        if(!pick(4))stroke('#61433588',1,x+pick(4),y+5,x+6,y+7,x+5,y+10,x+11,y+12);
+      }
+    });
     ink.strokeStyle=ink.createPattern(paving,'repeat');
     for(const [radius,...points] of routes){
       ink.lineWidth=radius*1.85;ink.beginPath();
@@ -118,8 +129,8 @@ function pave(routes,r,block){
         const f=r(1000)/1000,z=(r(201)-100)*radius/100;
         const a=Math.round(64*(x+(X-x)*f)+(Y-y)*z/l),b=Math.round(64*(y+(Y-y)*f)-(X-x)*z/l);
         const c=['#694e44','#c09669','#aa825b','#805f4e'][r(4)];
-        if(j%11===0)rim(a-5,b-3,9+r(13),5+r(5),shade('#96745b',r(28)-14),'#c4a07a','#684e42');
-        else box(a,b,r(7)+1,r(2)+1,c);
+        if(j%11===0&&block)rim(a-5,b-3,9+r(13),5+r(5),shade('#96745b',r(28)-14),'#c4a07a','#684e42');
+        else box(a,b,r(7)+1,r(2)+1,block?c:c+'66');
       }
     }
   }
@@ -152,6 +163,25 @@ function townGround(layers){
       });
       scenery(layers,tower,x*64-8,y*64-70,(y+1)*64);
     }else conifer(layers,x*64+31,y*64+51,(x+y)%2);
+  }
+  // Low roadside planting, below the feet layer. It never occupies a walkable tile.
+  const seed=rng(742);
+  for(const [col,row,n] of [[4.4,12.3,6],[8.6,12.27,5],[4.3,14.06,9],[14,11.3,6],
+    [20.1,11.15,6],[14.3,14.7,6],[20.3,14.96,4],[23.25,14.18,6],[27.94,14.21,7],
+    [33.3,14.2,8],[35.8,14.18,7],[4,6.14,3],[24,8.23,4],[28.2,8.23,5]]){
+    for(let i=0;i<n;i++){
+      const x=Math.round(col*64)+i*14,y=Math.round(row*64)+seed(5);
+      ellipse(x,y,13,7,'#171d2dbb');
+      for(let j=0;j<9;j++){
+        const a=x+seed(20)-10,b=y-5-seed(10);
+        poly(j%2?'#1c3c38':'#426544',x,y,a-3,b+1,a+2,b,a+4,b+4);
+        linePixels(a,b,a+2,b+2,j%2?'#679966':'#9aa449');
+        if(j%3===0){
+          ellipse(a,b-2,3,3,i%2?'#a54048':'#b07938');
+          box(a-2,b-4,4,2,i%2?'#f57665':'#ffcf74');box(a-1,b-3,2,1,ivory);
+        }
+      }
+    }
   }
   for(const b of buildings){
     if(b.kind==='manor')manorCourt(b);

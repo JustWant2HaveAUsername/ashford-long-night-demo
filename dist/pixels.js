@@ -136,10 +136,13 @@ function drawWorld(room,state,pos,face,step,target,shot){
   }
   markObjects(room,actors,target,view,shot);
   const previous=previousField;
+  // The compatibility renderer caches the whole map. Invalidate it at
+  // ten-minute intervals so a time jump cannot leave differently tinted tiles.
+  const band=Math.floor((state.clock?.minute??1080)/10);
   const defense=room==='town'||valley?Number(!!state.flags.gateClosed)+2*Number(!!state.flags.barricadesDeployed):0;
   // Wide highlights can extend past the 7 × 9 tile repaint window on the next step.
-  previousField=shot||target?.w>1?null:{room,state,pos,phase:state.phase,view,defense};
-  const partial=previous?.room===room&&previous.defense===defense&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
+  previousField=shot||target?.w>1?null:{room,state,pos,phase:state.phase,view,defense,band};
+  const partial=previous?.room===room&&previous.band===band&&previous.defense===defense&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
     Math.abs(previous.pos[0]-pos[0])+Math.abs(previous.pos[1]-pos[1])<=1;
   ink.save();
   if(partial){
@@ -155,6 +158,15 @@ function drawWorld(room,state,pos,face,step,target,shot){
     }
     backdrop=room==='town'?(townBackdrop??=buildBackdrop(room,view,unit)):buildBackdrop(room,view,unit);
   }
+  const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step};
+  const depth=o=>o.y+(o.h??1);
+  const props=(fixtures[room]??[]).filter(o=>!o.show||o.show(state));
+  const layers=[...props,...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])];
+  if(room==='town'||valley)layers.push(...defenseLayers(state,valley));
+  layers.sort((a,b)=>depth(a)-depth(b));
+  if(stage.present({room,state,pos,shot,actors,target,layers,view})){
+    ink.restore();previousField=null;return;
+  }
   if(valley)drawNorthernWindow(view,partial?pos:null);
   else ink.drawImage(backdrop.image,0,0);
   ink.setTransform(unit,0,0,unit,view.x,view.y);
@@ -167,12 +179,6 @@ function drawWorld(room,state,pos,face,step,target,shot){
       }else if(!relief.stamp("door",x*64,11*tileRise))at(x*64,11*tileRise-64,()=>{ink.scale(1,.81);doorway(32,72);});
     }
   }
-  const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step};
-  const depth=o=>o.y+(o.h??1);
-  const props=(fixtures[room]??[]).filter(o=>!o.show||o.show(state));
-  const layers=[...props,...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])];
-  if(room==='town'||valley)layers.push(...defenseLayers(state,valley));
-  layers.sort((a,b)=>depth(a)-depth(b));
   // Merge the cached, sorted scenery with this frame's actors. Cull to the
   // same rectangle as the background, including crowns reaching in from below.
   const left=partial?(pos[0]-3)*64:-view.x,top=partial?(pos[1]-4)*tileRise:-view.y;
@@ -221,12 +227,16 @@ function drawWorld(room,state,pos,face,step,target,shot){
   }
   paintTo(Infinity);
   for(const show of reveals)show();
-  const night=state.phase===1||state.phase===2;
-  if(night){
-    ink.setTransform(1,0,0,1,0,0);
-    box(0,0,canvas.width,height,valley||room==='town'||isWild(room)?'#16245952':'#24235b20');
-    ink.setTransform(unit,0,0,unit,view.x,view.y);
+  const sky=skyAt({...state,clock:{minute:band*10}});
+  const night=sky.night>.5;
+  ink.setTransform(1,0,0,1,0,0);
+  const outside=valley||room==='town'||isWild(room)||room==='backyard';
+  if(sky.dawn)box(0,0,canvas.width,height,'#ffe6a313');
+  else{
+    if(sky.gold)box(0,0,canvas.width,height,'rgba(255,139,48,'+(.12*sky.gold)+')');
+    if(sky.night)box(0,0,canvas.width,height,'rgba(18,34,85,'+(sky.night*(outside?.45:.16))+')');
   }
+  ink.setTransform(unit,0,0,unit,view.x,view.y);
   if(room==='town'){
     for(const b of buildings)for(const side of [-1,1]){
       const x=b.door*64+32+side*45,y=groundY(b.y+b.h)-58;

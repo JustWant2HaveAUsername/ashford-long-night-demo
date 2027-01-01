@@ -679,10 +679,11 @@ async function passTime(until,waiting=false){
   const before=state;
   if(!liveInput({type:waiting?'wait':'minute',until})){
     displayHour();
+    if(!moving&&(stage.visible||state.clock.minute%10===0))drawField();
     if(!moving&&state.clock.minute%10===0)saveJourney();
     return;
   }
-  if(waiting&&!motionPreference.matches)canvas.animate([{opacity:.1},{opacity:1}],{duration:330});
+  if(waiting&&!motionPreference.matches) (stage.visible?$('stage'):canvas).animate([{opacity:.1},{opacity:1}],{duration:330});
   sound.sync(state.phase);
   if(state.arc?.wake){await wakeUp();return;}
   if(occurred(state,'pack')==='atGate'&&!occurred(before,'pack'))sound.fx('growl');

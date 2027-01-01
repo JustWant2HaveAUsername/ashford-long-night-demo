@@ -167,6 +167,7 @@ function positionCamera(room,point,shot){
   lastCamera={room,point,shot,tx,ty,rise:rise*zoom,tile:tile*zoom,left:tx+view.x*zoom,top:ty+view.y*zoom};
 }
 function fitCredits(){
+  stage.hide();
   $('glints').hidden=true;
   previousField=null;
   canvas.style.width='100%';canvas.style.height='100%';canvas.style.transform='none';
@@ -174,5 +175,6 @@ function fitCredits(){
 }
 window.addEventListener('resize',()=>{
   if(!$('credits').hidden)fitCredits();
+  else if(stage.visible)stage.refresh();
   else if(lastCamera)positionCamera(lastCamera.room,lastCamera.point,lastCamera.shot);
 });

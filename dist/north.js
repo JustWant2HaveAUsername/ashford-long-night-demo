@@ -117,7 +117,7 @@ function gateCrossing(room,[x,y],dir,s){
 // Native 512 px terrain blocks. Keep just the blocks intersecting the
 // sliding window, evicting before painting the next strip (at most 16 MiB).
 const northChunks=new Map(),northTiles=new Map();
-function drawNorthernWindow(view,partial){
+function drawNorthernWindow(view,partial,place){
   const left=-view.x/64,top=-view.y/tileRise;
   const inside=(x,y)=>x+8>left&&x<left+northWindow&&y+8>top&&y<top+northWindow;
   if(!partial)for(const [key,c] of northChunks){
@@ -129,7 +129,8 @@ function drawNorthernWindow(view,partial){
     if(partial&&(x>partial[0]+4||x+8<partial[0]-3||y>partial[1]+5||y+8<partial[1]-4))continue;
     const key=y*northCols+x;
     if(!northChunks.has(key))northChunks.set(key,surface(512,512,()=>northTerrain(x,y)));
-    ink.drawImage(northChunks.get(key),view.x+x*64,view.y+y*tileRise,512,8*tileRise);
+    if(place)place(northChunks.get(key),x*64,y*tileRise);
+    else ink.drawImage(northChunks.get(key),view.x+x*64,view.y+y*tileRise,512,8*tileRise);
   }
 }
 function northImage(id,w,h,draw){

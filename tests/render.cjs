@@ -64,6 +64,9 @@ const path=require('node:path');
     // A foreground roof or crown should be translucent around the player only.
     await run(`(()=>{
       state=fresh();
+      // Read the fallback canvas explicitly, even on hardware with WebGL.
+      const present=stage.present;
+      stage.hide();stage.present=()=>false;
       for(const [room,x,y,behind] of [
         ['town',7,6,true],['town',7,12,false],['town',19,14,true],['town',19,16,false],
         ['north',30,29,true],['north',30,33,false],['camp',5,9,true],['camp',5,12,false]
@@ -94,6 +97,7 @@ const path=require('node:path');
         draw(x,{hideHero:true,actors:[{x,y,type:'npc',role:'hero',face:'down',frame:0}]});
         if(read().some((v,i)=>v!==normal[i]))throw Error('cutscene depth '+[room,x,y]);
       }
+      stage.present=present;previousField=null;glintKey='';
     })()`);
     console.log('PASS foreground occlusion, partial repaints and cutscene actors');
     await run("state=fresh();area='innUp';pos=[21,9];face='right';render()");
@@ -110,6 +114,18 @@ const path=require('node:path');
           if(a.x!==b.x||a.y!==b.y||a.width!==b.width||a.height!==b.height)throw Error('marker bounds '+area+' '+innerWidth+' '+[a.width,a.height,b.width,b.height]);
           const view=viewFor(area);
           if(Math.abs(lastCamera.rise/lastCamera.tile-.875)>.0001)throw Error('camera pitch '+area);
+          if(stage.visible){
+            const project=lastCamera.project;
+            const feet=project((pos[0]+.5)*64,(pos[1]+1)*56);
+            if(feet.y<0||feet.y>innerHeight||feet.x<0||feet.x>innerWidth)throw Error('stage projection '+area+' '+[innerWidth,pos,feet.x,feet.y]);
+            return [...$('glints').children].every(el=>{
+              const o=activeObjects(area,state).find(obj=>obj.id===el.dataset.id);
+              const p=project((o.x+(o.w||1)/2)*64,(o.y+(o.h||1))*56,(o.h||1)*56-(glintY[o.type]??1));
+              const r=el.getBoundingClientRect();
+              if(Math.abs(p.x-r.x-r.width/2)>1||Math.abs(p.y-r.y-r.height/2)>1)throw Error('projected marker '+area+' '+o.id);
+              return true;
+            });
+          }
           const heroY=a.y+(view.y+(pos[1]+.5)*view.scale*TILE*groundScale)*a.height/canvas.height;
           if(heroY<0||heroY>innerHeight)throw Error('player off screen '+area);
           if(area==='town'&&pos[0]===45&&a.y+2*view.scale*TILE*groundScale*a.height/canvas.height<0)throw Error('manor roof clipped');
