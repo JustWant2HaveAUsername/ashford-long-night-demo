@@ -28,13 +28,21 @@ function shotState(){
   return s;
 }
 function frameShot(){
-  if(shot)drawWorld(shot.area,shotState(),pos,face,0,null,shot);
+  if(shot)drawWorld(shot.area,shotState(),pos,face,null,null,shot);
 }
 function setShot(area,actors,hide=[],phase,openPassage=false){
   shot={area,actors,hide,phase,openPassage,hideHero:true};
   frameShot();
   $('location').textContent=areaName[area];
   $('phase').textContent=times[phase??state.phase];
+}
+function sceneStride(a,distance){
+  a.action=shot.phase===2?'run':'walk';
+  a.frame=Math.floor(((a.distance||0)+distance)*4)%8;
+}
+function sceneRest(a,distance){
+  a.distance=((a.distance||0)+distance)%2;
+  a.action='idle';a.frame=0;
 }
 async function animateActors(moves,duration){
   const starting=moves.map(([a,x,y])=>{
@@ -49,7 +57,9 @@ async function animateActors(moves,duration){
         started??=now;
         const elapsed=(now-started)*movementRate, t=Math.min(elapsed/duration,1);
         for(const [a,x,y,dx,dy] of starting){
-          a.x=x+dx*t;a.y=y+dy*t;a.frame=Math.floor(elapsed/48)%8;
+          a.x=x+dx*t;a.y=y+dy*t;
+          if(a.role==='hero')sceneStride(a,t*Math.hypot(dx,dy));
+          else a.frame=Math.floor(elapsed/48)%8;
         }
         frameShot();
         if(t<1)schedule(frame);
@@ -58,7 +68,10 @@ async function animateActors(moves,duration){
       schedule(frame);
     });
   }
-  for(const [a,x,y] of moves){a.x=x;a.y=y;a.frame=0;}
+  for(const [a,x,y,dx,dy] of starting){
+    a.x=x+dx;a.y=y+dy;a.frame=0;
+    if(a.role==='hero')sceneRest(a,Math.hypot(dx,dy));
+  }
   frameShot();
 }
 // Use the same eight-direction grid routes as NPC commands. Door thresholds
@@ -86,7 +99,8 @@ async function followShotRoute(a,route){
         const [x,y]=points[i], [nx,ny]=points[i+1], f=(distance-lengths[i])/(lengths[i+1]-lengths[i]);
         a.x=x+(nx-x)*f;a.y=y+(ny-y)*f;
         a.face=heading(nx-x,ny-y);
-        a.frame=Math.floor((now-start)*movementRate/48)%8;
+        if(a.role==='hero')sceneStride(a,distance);
+        else a.frame=Math.floor((now-start)*movementRate/48)%8;
         frameShot();
         if(distance===total)resolve();else schedule(frame);
       }
@@ -96,7 +110,9 @@ async function followShotRoute(a,route){
   const [px,py]=points.at(-2);
   [a.x,a.y]=points.at(-1);
   a.face=heading(a.x-px,a.y-py);
-  a.frame=0;frameShot();
+  if(a.role==='hero')sceneRest(a,total);
+  else a.frame=0;
+  frameShot();
 }
 async function walkShot(a,x,y){
   const sceneState=shotState();

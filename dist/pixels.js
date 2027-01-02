@@ -85,6 +85,13 @@ function drawLayer(o,room){
   if(o.type==='facade'||o.type==='branch')return;
   if(o.type==='beast'||o.type==='monster'){drawAnimal(o);return;}
   const actor=o.type==='npc',role=o.role??o.id;
+  const atlas=actor&&actorArt.frame(o);
+  if(atlas){
+    const [u,v,w,h,dx,dy]=atlas.rect;
+    at(x+32,y+58,()=>ellipse(1,-1,20,5,'#100f23a1'));
+    ink.drawImage(atlas.image,u,v,w,h,x+dx,y+58+dy,w,h);
+    return;
+  }
   const paint=()=>actor?person(0,0,o.coat,o.face,o.frame,role==='hero',role):drawProp(o,room);
   if(actor&&gesture){at(x,y,paint);return;}
   if(o.reach){at(x,y,()=>person(0,0,o.coat,o.face,0,false,role,o.reach));return;}
@@ -149,7 +156,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
     }
     backdrop=room==='town'?(townBackdrop??=buildBackdrop(room,view,unit)):buildBackdrop(room,view,unit);
   }
-  const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step};
+  const action=step!=null?(state.chase||state.phase===2?'run':'walk'):'idle';
+  const hero={x:pos[0],y:pos[1],type:'npc',role:'hero',face,frame:step??0,action};
   const depth=o=>o.y+(o.h??1);
   const props=(fixtures[room]??[]).filter(o=>!o.show||o.show(state));
   const layers=[...props,...actors,...(shot?.actors??[]),...(shot?.hideHero?[]:[hero])];

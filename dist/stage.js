@@ -255,12 +255,12 @@ function createStage(screen){
       if(p.x<-245||p.x>width+245||p.y<-245||p.y>height+245)return;
       lights.push({x,y,z,strength,r,dist:Math.hypot(x-cx,y-cy)});
     };
-    function add(key,x,y,dx=0,dy=0,image=null,mode=1,obj=null){
+    function add(key,x,y,dx=0,dy=0,image=null,mode=1,obj=null,crop=null){
       if(key){
         if(meshes.add(camera,key,x,y))models.push({key,x,y});
         return;
       }
-      const rect=[0,0,image.width,image.height,dx,dy];
+      const rect=crop??[0,0,image.width,image.height,dx,dy];
       const [,,w,h,l,t]=rect;
       const p=project(x+l+w/2,y,-t);
       const margin=220*p.scale;
@@ -363,8 +363,12 @@ function createStage(screen){
         const p=project(x+32,y,0);
         if(p.x<-250||p.x>width+250||p.y<-200||p.y>height+400)continue;
         const pose=living?{...o,face:orbit.screen(o.face||'down',camera.turns)}:o;
-        const image=sprite(pose,room);
-        add(null,x,y,((o.w||1)*64-image.width)/2,-image.height+32,image,living?4:1,o);
+        const atlas=npc&&actorArt.frame(pose);
+        if(atlas)add(null,x,y,0,0,atlas.image,4,o,atlas.rect);
+        else{
+          const image=sprite(pose,room);
+          add(null,x,y,((o.w||1)*64-image.width)/2,-image.height+32,image,living?4:1,o);
+        }
       }
       if(lit)addLight(x+32,y,o.type==='fire'?27:81,o.type==='fire'?1.7:.95,104);
       if(o.type==='counter'&&room==='inn')for(const i of [25,229])addLight(x+i,y,78,.85,65);

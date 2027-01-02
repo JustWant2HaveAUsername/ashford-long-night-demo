@@ -73,7 +73,7 @@ function drawField(){
   $('hint').hidden=!target;
   $('hint').textContent=target?.name??'';
   $('interact').disabled=!target||open;
-  drawWorld(area,state,pos,face,moving&&heldDirection()&&!motionPreference.matches?Math.floor(stride):0,open?null:target);
+  drawWorld(area,state,pos,face,moving&&heldDirection()&&!motionPreference.matches?Math.floor(stride):null,open?null:target);
 }
 function adjacent(){
   return simulation.adjacentTo({state,area,pos,face});
@@ -211,15 +211,17 @@ async function interact(o=adjacent()){
     reaching=true;
     try{
       await new Promise(resolve=>{
-        let began;
+        let began,touched=false;
         function frame(now){
           if(onTitle||version!==sceneVersion||$('journal').open){resolve();return;}
           began??=now;
-          const t=Math.min(1,(now-began)/185);
+          // A single slow GPU frame must not skip the extended-hand pose.
+          const t=Math.min(touched?1:.5,(now-began)/250);
+          if(t>=.4)touched=true;
           const amount=Math.sin(t*Math.PI);
-          gesture={role:'hero',amount,reply:o.type==='npc'?(o.role??o.id):null,response:Math.sin(Math.max(0,(t-.2)/.8)*Math.PI)*.8};
+          gesture={role:'hero',column:Math.min(4,Math.floor(t*5)),amount,reply:o.type==='npc'?(o.role??o.id):null,response:Math.sin(Math.max(0,(t-.2)/.8)*Math.PI)*.8};
           const other=o.type==='npc'?{...travel.pose(o,state),face:opposite[face]}:null;
-          drawWorld(area,state,pos,face,0,o,other?{hide:[o.id],actors:[other]}:null);
+          drawWorld(area,state,pos,face,null,o,other?{hide:[o.id],actors:[other]}:null);
           if(t===1)resolve();else gameFrame(frame);
         }
         gameFrame(frame);
@@ -622,6 +624,8 @@ function displayHour(){
   button.textContent=clockText(state.clock.minute)+(button.disabled?'':' · 等候');
 }
 function sampleClock(){
+  if(!onTitle&&!open&&!cinematic&&!moving&&!reaching&&!document.hidden&&pauseStart===null&&
+      state.phase!==4&&orbit.settled&&!document.querySelector('dialog[open]'))actorArt.breathe(gameNow());
   if(!clockRunning()){clockSample=null;return;}
   const now=gameNow();
   if(clockSample!==null)clockElapsed+=Math.max(0,Math.min(250,now-clockSample));

@@ -70,7 +70,13 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接 · 可旋转镜头与整栋遮挡**　探索时的镜头可旋转一整圈，默认斜向 45°，每档 45°。按 Q / R、左右拖动画面或点罗盘两侧，按 0 或点中间可回到北朝上。键盘和触控先合并方向，再按镜头换算成地图方向。旋转中已迈出的一步保留落点，持续按住的方向从下一步换算。主角、其他人物和魔物按观察角度选贴图。视角仅保存在本机的 `ashford-view-v1`，不写入玩家存档与回放。对话和过场不接收旋转输入，减少动态效果时立即换档。
+**当前交接 · 主角八向样图**　地图主角已换成提供的四张原始透明 PNG，共 200 帧。其他 25 人、对话立绘和骑马场景保持原样。探索与开场走路，追赶窃贼和魔兽潮期间跑动，未增加冲刺键，速度、碰撞和存档不变。待机约 3 fps，走跑按实际距离每两格一周期，交互伸手用 5 帧约 250 ms。减弱动态效果时按朝向选静姿。
+
+**图集接入**　[actor-art.js](dist/actor-art.js) 按屏幕方向从 `hero-*.png` 选帧。WebGL 直接取图集区域，Canvas 使用同一帧。缺少必需图集时保留旧人物，单缺跑步图时复用行走。移动帧 0 是着地，静止用空值单独标记。过场按主角实际位移累计步态，其他人沿用原有动画。两份本机单文件版均已内嵌四张图。
+
+**验证与待办**　[主角检查](tests/hero.cjs) 在网页和两份单文件版通过，核对 200 帧边缘、落脚点、腾空帧、连走、过场、奔跑、伸手和减少动态效果。另测 31 张地图、八档旋转、屋后遮挡、触控及剧情。手机为 Chrome 模拟。侧面行走的第 4、5 帧与第 8、1 帧大跨步姿势相近，待机部分鞋尖有小幅漂移，建议在批量绘制前先修一行侧向样图并复查。参见[人物动画交付单](tools/scenery/actors.md)。其余人物接入前还需处理按需加载、显存回收和 NPC 动作状态。
+
+**上一版 · 可旋转镜头与整栋遮挡**　探索时的镜头可旋转一整圈，默认斜向 45°，每档 45°。按 Q / R、左右拖动画面或点罗盘两侧，按 0 或点中间可回到北朝上。键盘和触控先合并方向，再按镜头换算成地图方向。旋转中已迈出的一步保留落点，持续按住的方向从下一步换算。主角、其他人物和魔物按观察角度选贴图。视角仅保存在本机的 `ashford-view-v1`，不写入玩家存档与回放。对话和过场不接收旋转输入，减少动态效果时立即换档。
 
 **遮挡与地图**　`sight.js` 对主角身体的 15 个位置做视线与三角形相交测试。单个建筑、墙段或树挡住至少 8 个位置时整件隐去，降到 5 个及以下才恢复，避免边缘闪烁。其他 NPC 不触发，桌椅和小物件仍正常显示。地基只提示占地，不改碰撞。光点检测跳过已隐去的建筑。Canvas 兼容模式用图像边界近似判断遮挡，同样整件隐去。北郊原有的 16 块近景缓存外，按可视范围补低分辨率远景，修复沿河旋转时的黑边。
 
@@ -100,7 +106,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 **本次验证**　重开 Blender 3.6.23 工程并渲染全镇，确认 31 台相机、2,361 个场景实例与 33 张内嵌图片。31 张地图通过 1,283 项交互、482 项门位检查。Chrome 覆盖 136 个交互光点、遮挡、过场、镜头跟随、触摸与八向移动。站点与两个本地单文件版均通过剧情流程回归。北郊路线 670 步，缓存峰值 16 块，本机入场 209 ms，最慢一步 196 ms。手机横竖屏为桌面 Chrome 模拟，尚需真机验证首载和重绘峰值。图集约 3.31 MiB，后续可评估分区加载。
 
-**制作与交接**　[场景重建步骤](tools/scenery/README.md)和[人物动画交付单](tools/scenery/actors.md)随源码保存。新素材由玩家之后提供，尚未替换人物和立绘。主角当前八帧步态按实际路程推进，每两格长度一周期，转弯保留相位。动画交付规格为八方向单帧 128 × 160，足底锚点 (64,144)，待机 4 帧、步行 8 帧、伸手 5 帧、可选追逐 8 帧。下一步先核对主角样图、方向和左右配件。第十阶段全游戏 RSI 仍在设计阶段，本次没有启动实验。
+**制作与交接**　[场景重建步骤](tools/scenery/README.md)和[人物动画交付单](tools/scenery/actors.md)随源码保存。此阶段仍沿用旧人物，主角样图的接入情况见当前交接。主角当前八帧步态按实际路程推进，每两格长度一周期，转弯保留相位。动画交付规格为八方向单帧 128 × 160，足底锚点 (64,144)，待机 4 帧、步行 8 帧、伸手 5 帧、可选追逐 8 帧。第十阶段全游戏 RSI 仍在设计阶段，本次没有启动实验。
 
 **30° 版发布核验**　[游戏提交 c28b366](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/c28b3663cb729610a1f4fba561c7c0773ffe9b3f) 已同步至 GitHub，dist/ 已发布到 [正式站](https://ashford-long-night-demo.pages.dev/)（[部署 9aa823ab](https://9aa823ab.ashford-long-night-demo.pages.dev/)）。首轮 interface.js 未通过比对，重新取回后校验值一致，再次全量核对 53 个文件均与本地一致。Blender 工程与 26 人立绘交付包另行提供。交付单 v1.1 更新镜头仰俯角与地面锚点，沿用原画布及帧数。
 
@@ -545,7 +551,7 @@ node tests/world.cjs && node tests/stride.cjs && node tests/timeline.cjs && node
 node tests/travel.cjs && node tests/commands.cjs && node tests/street.cjs
 node tests/lore.cjs && node tests/people.cjs && node tests/night.cjs
 node tests/court.cjs && node tests/movement.cjs && node tests/controls.cjs
-node tests/solids.cjs && node tests/lighting.cjs && node tests/camera.cjs && node tests/render.cjs && node tests/cloud.cjs
+node tests/hero.cjs && node tests/solids.cjs && node tests/lighting.cjs && node tests/camera.cjs && node tests/render.cjs && node tests/cloud.cjs
 node tests/ron.cjs && node tests/ron-play.cjs && node tests/evaluation.cjs && node tests/agents.cjs && node tests/rsi.cjs && node tests/study.cjs
 ```
 

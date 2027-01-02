@@ -72,7 +72,7 @@ const path=require('node:path');
         ['north',30,29,true],['north',30,33,false],['camp',5,9,true],['camp',5,12,false]
       ]){
         if(tileBlocked(room,x,y,state))throw Error('invalid depth test '+[room,x,y]);
-        const draw=(px,shot)=>drawWorld(room,state,[px,y],'down',0,null,shot);
+        const draw=(px,shot)=>drawWorld(room,state,[px,y],'down',null,null,shot);
         const read=()=>{
           const view=viewFor(room);
           return ink.getImageData(view.x+x*64+22,view.y+(y+1)*56-96,20,90).data;
