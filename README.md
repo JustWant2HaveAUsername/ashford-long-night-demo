@@ -78,6 +78,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 **回归检查**　[行走](tests/stride.cjs)、[跨图日程](tests/travel.cjs)、[镜头](tests/camera.cjs) 覆盖速度、转弯、NPC 连走两格的八帧顺序及室内外八档旋转下的宽高与落点。另测 31 张地图、主角 200 帧、遮挡、光影、触控、过场、追逐与存档回放。手机使用 Chrome 模拟。
 
+**步态版发布核验**　[游戏提交 437d0f4](https://github.com/JustWant2HaveAUsername/ashford-long-night-demo/commit/437d0f4d9613be4351771dd06ca1fbd87f464459) 已发布至[正式站](https://ashford-long-night-demo.pages.dev/)（[部署 b988b4b7](https://b988b4b7.ashford-long-night-demo.pages.dev/)）。正式域名的 64 个文件与 dist/ 逐字节一致。独立试玩版在本机另测罗恩开场八帧、转身与伸手。配套「行走对照」可逐帧查看，旧版压缩为模拟效果。三人候选图和罗恩侧向摆臂试调只随本机试玩提供。
+
 **上一版 · 主角八向样图**　地图主角已换成提供的四张原始透明 PNG，共 200 帧。其他 25 人、对话立绘和骑马场景保持原样。探索与开场走路，追赶窃贼和魔兽潮期间跑动，未增加冲刺键，速度、碰撞和存档不变。待机约 3 fps，走跑按实际距离每两格一周期，交互伸手用 5 帧约 250 ms。减弱动态效果时按朝向选静姿。
 
 **图集接入**　[actor-art.js](dist/actor-art.js) 按屏幕方向从 `hero-*.png` 选帧。WebGL 直接取图集区域，Canvas 使用同一帧。缺少必需图集时保留旧人物，单缺跑步图时复用行走。移动帧 0 是着地，静止用空值单独标记。过场中的人形角色按实际位移累计步态。两份本机单文件版均已内嵌四张图。
