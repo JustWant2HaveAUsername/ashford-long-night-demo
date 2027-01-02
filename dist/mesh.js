@@ -4,11 +4,11 @@ function createMeshes(g){
   const cache=new Map(),groups=new Map();
   function upload(key){
     const bytes=Uint8Array.from(atob(solids[key]),c=>c.charCodeAt(0)),data=new DataView(bytes.buffer);
-    const vertices=[],indices=[];
+    const vertices=[],indices=[],parts=canCoverHero(key)?[]:null;
     let left=Infinity,right=-Infinity,front=Infinity,back=-Infinity,high=0;
     for(let i=0;i<bytes.length;){
       const n=bytes[i++],material=bytes[i++],red=bytes[i++]/255,green=bytes[i++]/255,blue=bytes[i++]/255;
-      const a=vertices.length/7;
+      const a=vertices.length/7,first=indices.length;
       for(let j=0;j<2*n;j++,i+=6){
         const x=data.getInt16(i,true)/32,y=data.getInt16(i+2,true)/32,z=data.getInt16(i+4,true)/32;
         vertices.push(x,y,z,red,green,blue,material);
@@ -19,30 +19,41 @@ function createMeshes(g){
         const p=a+j,q=a+(j+1)%n;
         indices.push(p,q,q+n,p,q+n,p+n);
       }
+      if(parts){
+        const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+        for(let j=a*7;j<vertices.length;j+=7)for(let k=0;k<3;k++){
+          lo[k]=Math.min(lo[k],vertices[j+k]);hi[k]=Math.max(hi[k],vertices[j+k]);
+        }
+        parts.push({lo,hi,first,end:indices.length});
+      }
     }
     const vao=g.createVertexArray();g.bindVertexArray(vao);
     g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());
-    g.bufferData(g.ARRAY_BUFFER,new Float32Array(vertices),g.STATIC_DRAW);
+    const points=new Float32Array(vertices),faces=new Uint32Array(indices);
+    g.bufferData(g.ARRAY_BUFFER,points,g.STATIC_DRAW);
     g.enableVertexAttribArray(0);g.vertexAttribPointer(0,3,g.FLOAT,false,28,0);
     g.enableVertexAttribArray(2);g.vertexAttribPointer(2,4,g.FLOAT,false,28,12);
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,g.createBuffer());
-    g.bufferData(g.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices),g.STATIC_DRAW);
+    g.bufferData(g.ELEMENT_ARRAY_BUFFER,faces,g.STATIC_DRAW);
     const offsets=g.createBuffer();
     g.bindBuffer(g.ARRAY_BUFFER,offsets);
     g.enableVertexAttribArray(4);g.vertexAttribPointer(4,3,g.FLOAT,false,12,0);g.vertexAttribDivisor(4,1);
     const model={vao,offsets,count:indices.length,dx:(left+right)/2,dy:(front+back)/2,
       z:high*.5,radius:.5*Math.hypot(right-left,(back-front)*.74,high)};
+    if(parts)model.hit=sightMesh(points,faces,parts);
     cache.set(key,model);
     return model;
   }
   function add(camera,key,x,y){
     const {width,height,project}=camera;
-    if(/^pine\d/.test(key)&&Math.hypot(x-camera.x,(y-camera.y)*1.48)>570)key='simplePine';
+    const instanceKey=key;
+    if(/^pine\d/.test(key)&&Math.hypot(x-camera.x,(y-camera.y)/groundScale)>570)key='simplePine';
     const m=cache.get(key)||upload(key);
     const factor=['wheat','greens','dock','bridge'].includes(key)?.4375:.5;
     const p=project(x+m.dx,y-m.dy*factor,m.z);
     const margin=(m.radius*1.36+48)*p.scale;
     if(p.x<-margin||p.x>width+margin||p.y<-margin||p.y>height+margin)return;
+    if(camera.sight.cover(instanceKey,x,y,factor,m))return;
     if(!groups.has(m))groups.set(m,[]);
     groups.get(m).push(x,y,factor);
     return true;

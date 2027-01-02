@@ -6,7 +6,7 @@ const streetPosts=[[3.54,12.44],[11.25,12.05],[9.79,14.82],[15.62,10.23],[19.48,
 const stage=(()=>{
   const screen=$('stage');
   let renderer,unavailable=false;
-  function hide(){glintKey='';screen.hidden=true;$('brackets').hidden=true;canvas.style.opacity='';}
+  function hide(){orbit.show(false);glintKey='';screen.hidden=true;$('brackets').hidden=true;canvas.style.opacity='';}
   function refresh(){
     if(!onTitle&&$('credits').hidden){
       if(cinematic&&shot)frameShot();
@@ -26,7 +26,7 @@ const stage=(()=>{
     if(!solidTerrain)return false;
     try{
       renderer(scene);
-      screen.hidden=false;canvas.style.opacity='0';
+      screen.hidden=false;canvas.style.opacity='0';orbit.show(!scene.shot?.hideHero);
       return true;
     }catch(error){
       console.warn('Switching to the canvas map',error);
@@ -126,11 +126,25 @@ function createStage(screen){
   function floor(image,x,y,w,h){
     quad(image,0,white,[0,0,image.width,image.height],[x,y,0],[x+w,y,0],[x+w,y+h,0],[x,y+h,0]);
   }
-  function pool(x,y,z,rx,ry,color,vertical=false){
-    const point=(s,t)=>vertical?[x+s*rx,y,z-t*ry]:[x+s*rx,y+t*ry,z];
+  // Revealed buildings keep their collision footprint legible on the ground.
+  function foundation({key,x,y}){
+    const lot=key.startsWith('house')?buildings[Number(key.slice(5))]:null;
+    const size=lot?[lot.w,lot.h]:({warehouse:[7,4],barn:[3,2],outpost:[5,3],tent:[3,2],teal:[3,2],pavilion:[5,2]})[key];
+    if(!size)return;
+    const w=size[0]*64,h=size[1]*tileRise;
+    function strip(u,v,a,b,tint){
+      quad(unitTexture,2,tint,[0,0,1,1],[u,v,0],[u+a,v,0],[u+a,v+b,0],[u,v+b,0]);
+    }
+    strip(x,y-h,w,h,[.065,.05,.09,.46]);
+    const rim=[.83,.65,.43,.56];
+    for(const u of [x+2,x+w-5])strip(u,y-h+2,3,h-4,rim);
+    for(const v of [y-h+2,y-5])strip(x+5,v,w-10,3,rim);
+  }
+  function pool(x,y,z,rx,ry,color,basis=null){
+    const point=(s,t)=>basis?[x+s*rx*basis[0],y-s*rx*basis[1]*groundScale,z-t*ry]:[x+s*rx,y+t*ry,z];
     quad(unitTexture,3,color,[0,0,unitTexture.width,unitTexture.height],point(-1,-1),point(1,-1),point(1,1),point(-1,1),color[0]>.5);
   }
-  function render(camera,sky,inside,lamps,people,flash){
+  function render(camera,sky,inside,lamps,flash){
     const {x,y,zoom,width,height,focus,project,distance}=camera;
     const ratio=Math.min(devicePixelRatio||1,1.65,Math.sqrt(1600000/(width*height)));
     resize(Math.round(width*ratio),Math.round(height*ratio));
@@ -147,12 +161,6 @@ function createStage(screen){
     g.uniform4fv(scene.at('weather'),weather);
     g.uniform1i(scene.at('count'),lamps.length);
     if(lamps.length)g.uniform3fv(scene.at('lamps[0]'),lamps.flat());
-    const cuts=new Float32Array(16);
-    people.slice(0,4).forEach(({x,y},i)=>{
-      const p=project(x,y,52);
-      cuts.set([p.x*ratio,(height-p.y)*ratio,p.depth,p.scale*ratio*72],4*i);
-    });
-    g.uniform4fv(scene.at('subject[0]'),cuts);
     g.enable(g.BLEND);g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);
     for(let i=0;i<batches.length;i++){
       // Opaque ground hides foundations below the waterline. Pools and
@@ -218,12 +226,18 @@ function createStage(screen){
     if(!dynamic)sprites.set(key,image);
     return image;
   }
+  let previousSight;
   return function draw({room,state,pos,shot,actors,target:selection,layers,view}){
     const outdoor=room==='town'||room==='north'||isWild(room);
     const inside=!outdoor&&room!=='backyard';
     const camera=stageCamera(room,pos,shot,outdoor),sky=skyAt(state);
     const {project,x:cx,y:cy,width,height}=camera;
-    const items=[],people=[],lights=[],models=[];
+    const items=[],lights=[],models=[];
+    const hero=layers.find(o=>o.type==='npc'&&(o.role??o.id)==='hero');
+    const sight=heroSight(camera,hero,previousSight?.room===room?previousSight.hidden:null);
+    camera.sight=sight;
+    previousSight={room,hidden:sight.hidden};
+    lastCamera.hiddenMeshes=sight.hidden;
     const field=$('drift');
     if(!field.childElementCount){
       const roll=rng(882);
@@ -255,6 +269,7 @@ function createStage(screen){
     }
     if(room==='north'){
       drawNorthernWindow(view,null,(image,x,y)=>floor(image,x,y,512,8*tileRise));
+      distantValley(camera,floor);
       const ferry=travel.ferry(state);
       const quay=ferry!=null?groundY(ferry):pos[0]>=33&&pos[1]<=11?12*tileRise+78:22*tileRise-79;
       add('boat',36*64,quay+14);
@@ -275,17 +290,17 @@ function createStage(screen){
         if(room==='town'&&i>=16&&i<=18&&j>=-8)continue;
         pine(i,j);
       }
-      if(cy>rows*tileRise-600){
+      if(cy>rows*tileRise-1500){
         if(room==='north'||room==='town')floor(approach,15*64,rows*tileRise,320,512);
-        for(let j=rows+1;j<=rows+9;j++)for(let i=0;i<cols;i++){
-          if((room==='town'||room==='north')&&i>=16&&i<=18)continue;
+        for(let j=rows+1;j<=rows+22;j++)for(let i=-15;i<cols+15;i++){
+          if((room==='town'||room==='north')&&i>=16&&i<=18&&j<=rows+9)continue;
           pine(i,j);
         }
       }
-      if(cx<1500||cx>cols*64-1200){
-        for(let j=1;j<=rows+9;j++)for(let i=1;i<=15;i++){
-          if(cx<1500)pine(-i,j);
-          if(cx>cols*64-1200)pine(cols+i-1,j);
+      if(cx<1600||cx>cols*64-1600){
+        for(let j=1;j<=rows;j++)for(let i=1;i<=15;i++){
+          if(cx<1600)pine(-i,j);
+          if(cx>cols*64-1600)pine(cols+i-1,j);
         }
       }
     }
@@ -304,8 +319,9 @@ function createStage(screen){
       for(const [a,b] of streetPosts){
         addLight(a*64,b*tileRise,97,1.18,116);
       }
-      for(const b of buildings){
+      for(const [i,b] of buildings.entries()){
         const x=b.door*64+32,y=(b.y+b.h)*tileRise;
+        if(sight.hidden.has('house'+i+'@'+b.x*64+','+y))continue;
         addLight(x-38,y,58,.85,76);
         if(!b.kind||['manor','home_patron','home_well'].includes(b.kind))addLight(x+38,y,58,.85,76);
         for(let i=0;i<b.w;i++){
@@ -323,20 +339,19 @@ function createStage(screen){
       const [l,t,w]=bounds[room];
       for(let i=0;i<w;i++){
         const key=relief.wall(room,i);
-        if(key==='wallTorch')addLight((l+i+.5)*64,t*tileRise,35,.92,85);
+        if(key==='wallTorch'&&!sight.hidden.has(key+'@'+(l+i)*64+','+t*tileRise))addLight((l+i+.5)*64,t*tileRise,35,.92,85);
       }
     }
     for(const o of layers){
       const x=o.x*64;let y=(o.y+(o.h||1))*tileRise;
       if(o.key){
         add(o.key,x,y);
-        if(o.key==='gate'||o.key==='sealed')for(const a of [32,288])addLight(x+a,y,48);
+        if((o.key==='gate'||o.key==='sealed')&&!sight.hidden.has(o.key+'@'+x+','+y))for(const a of [32,288])addLight(x+a,y,48);
         continue;
       }
       if(o.type==='facade'||o.type==='branch')continue;
       const npc=o.type==='npc',living=npc||o.type==='beast'||o.type==='monster';
       if(living)y-=25;
-      if(npc&&((o.role??o.id)==='hero'||Math.hypot(o.x-pos[0],o.y-pos[1])<1.6))people.push({x:x+32,y});
       if(o.image)throw Error('Unmodelled layer in '+room);
       const key=relief.prop(o,room);
       const lit=['standardLight','fire','markedLamp','window'].includes(o.type);
@@ -347,7 +362,8 @@ function createStage(screen){
       else{
         const p=project(x+32,y,0);
         if(p.x<-250||p.x>width+250||p.y<-200||p.y>height+400)continue;
-        const image=sprite(o,room);
+        const pose=living?{...o,face:orbit.screen(o.face||'down',camera.turns)}:o;
+        const image=sprite(pose,room);
         add(null,x,y,((o.w||1)*64-image.width)/2,-image.height+32,image,living?4:1,o);
       }
       if(lit)addLight(x+32,y,o.type==='fire'?27:81,o.type==='fire'?1.7:.95,104);
@@ -366,6 +382,8 @@ function createStage(screen){
     const ambientLamp=inside?.7:sky.lamps;
     sky.lamps=ambientLamp;
     const night=sky.night;
+    const [co,si]=camera.basis;
+    for(const footprint of sight.footprints)foundation(footprint);
     // A projected silhouette falls on the paving, then a short contact shadow pins the feet.
     for(const {image,x,y,rect,key,mode,obj} of items){
       if(['tracks','exit','window','passage','partition'].includes(obj?.type)||key==='door')continue;
@@ -373,7 +391,8 @@ function createStage(screen){
       const actor=mode===4;
       const a=x+l,b=a+w;
       const shadow=inside?.22:sky.cast*(actor?.72:.54);
-      const cast=(X,H)=>[X+H*shadow,y+H*(inside?.11:.31),0];
+      const mid=(a+b)*.5;
+      const cast=(X,H)=>[mid+(X-mid)*co+H*shadow,y-(X-mid)*si*groundScale+H*(inside?.11:.31),0];
       quad(image,2,[.034,.024,.102,inside?.26:.42-night*.16],rect,cast(a,-t),cast(b,-t),cast(b,-t-h),cast(a,-t-h));
       pool((a+b)*.5,y+Math.min(-6,t+h-4),0,actor?43:w*.74,actor?15:Math.min(45,w*.38),[.03,.02,.07,.69]);
     }
@@ -383,20 +402,19 @@ function createStage(screen){
     for(const light of lights)items.push({light,y:light.y+.05});
     split=batches.length;
     batches.push({image:unitTexture,add:false,start:length/10});
-    const [co,si]=camera.basis;
-    const depth=o=>(o.light?.x??o.x+32)*si+o.y*1.48*co;
+    const depth=o=>(o.light?.x??o.x+32)*si+o.y/groundScale*co;
     items.sort((a,b)=>depth(a)-depth(b));
     for(const {image,x,y,rect,key,mode,light} of items){
       if(light){
         const {x,y,z,strength,r}=light,a=ambientLamp*strength;
-        pool(x,y,z,r,r,[1,.49,.14,.17*a],true);
-        pool(x,y,z,r*.36,r*.36,[1,.59,.2,.29*a],true);
-        if(strength>.7)pool(x,y,z,10,13,[1,.88,.42,.42*a],true);
+        pool(x,y,z,r,r,[1,.49,.14,.17*a],camera.basis);
+        pool(x,y,z,r*.36,r*.36,[1,.59,.2,.29*a],camera.basis);
+        if(strength>.7)pool(x,y,z,10,13,[1,.88,.42,.42*a],camera.basis);
         continue;
       }
       const [,,w,h,l,t]=rect;
       const center=x+l+w/2;
-      const point=(u,z)=>[center+u*co,y-u*si/1.48,z];
+      const point=(u,z)=>[center+u*co,y-u*si*groundScale,z];
       if(mode===4){
         quad(image,mode,white,rect,point(-w/2,-t),point(w/2,-t),point(w/2,-t-h),point(-w/2,-t-h));
       }else{
@@ -404,11 +422,12 @@ function createStage(screen){
       }
     }
     if(shot?.slash){
-      const x=shot.slash[0]*64-12,y=(shot.slash[1]+.55)*tileRise;
-      quad(arc,6,white,[0,0,112,80],[x,y,74],[x+112,y,74],[x+112,y,-6],[x,y,-6]);
+      const x=shot.slash[0]*64+44,y=(shot.slash[1]+.55)*tileRise;
+      const point=(u,z)=>[x+u*co,y-u*si*groundScale,z];
+      quad(arc,6,white,[0,0,112,80],point(-56,74),point(56,74),point(56,-6),point(-56,-6));
     }
     const sources=lights.sort((a,b)=>a.dist/a.strength-b.dist/b.strength).slice(0,12).map(l=>[l.x,l.y,l.strength]);
-    render(camera,sky,inside,sources,people,shot?.flash);
+    render(camera,sky,inside,sources,shot?.flash);
     placeGlints(camera,actors,selection,shot);
   };
 }
@@ -416,27 +435,30 @@ function createStage(screen){
 function stageCamera(room,pos,shot,outdoor){
   const width=innerWidth,height=innerHeight;
   const {tile,left,top}=lastCamera;
-  const pitch=(outdoor?31:38)*Math.PI/180,yaw=(outdoor?24:15)*Math.PI/180;
+  // Equal physical tile edges keep every 45-degree stop aligned with the grid.
+  // Story shots have authored staging and never change the player's bearing.
+  const turns=shot?.hideHero?(outdoor?24:15)/45:orbit.angle;
+  const pitch=(outdoor?31:38)*Math.PI/180,yaw=turns*Math.PI/4;
   const basis=[Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch)];
   const [co,si,cp,sp]=basis;
   const distance=Math.max(width*1.08,height*(outdoor?2:2.5));
-  const zoom=Math.max(tile/64*(outdoor?.82:.88),height/(outdoor?1120:1010));
+  const zoom=Math.max(tile/64*(outdoor?.88:.92),height/(outdoor?1040:980),shot?.hideHero?0:width/1200);
   let x=(width/2-left)*64/tile,y=(height/2-top)*64/tile;
   if(!shot?.hideHero){
     const lift=height*(width<height?.042:outdoor?.133:.094)/zoom/sp;
     x=(pos[0]+.5)*64-lift*si;
-    y=(pos[1]+.55)*tileRise-lift*co/1.48;
+    y=(pos[1]+1)*tileRise-25-lift*co*groundScale;
   }
   const project=(u,v,z=0)=>{
-    const dx=u-x,dy=(v-y)*1.48,f=dx*si+dy*co;
+    const dx=u-x,dy=(v-y)/groundScale,f=dx*si+dy*co;
     const w=Math.max(.1,1-(f*cp+z*sp)*zoom/distance),scale=zoom/w;
     return {x:width/2+(dx*co-dy*si)*scale,y:height/2+(f*sp-z*cp)*scale,scale,depth:.9-.34/w};
   };
-  const focus=shot?.hideHero?{x:width/2,y:height/2}:project((pos[0]+.5)*64,(pos[1]+.55)*tileRise,58);
+  const focus=shot?.hideHero?{x:width/2,y:height/2}:project((pos[0]+.5)*64,(pos[1]+1)*tileRise-25,58);
   lastCamera.project=project;
   const range=distance/zoom;
-  const eye=[x+range*cp*si,y+range*cp*co/1.48,range*sp];
-  return {x,y,zoom,pitch,basis,eye,width,height,focus,project,distance};
+  const eye=[x+range*cp*si,y+range*cp*co*groundScale,range*sp];
+  return {x,y,zoom,pitch,basis,eye,turns,width,height,focus,project,distance};
 }
 function markerHeight(o){
   if(['exit','passage','tracks','hatch'].includes(o.type))return 13;
@@ -445,7 +467,7 @@ function markerHeight(o){
 function markerBase(o){
   return (o.y+(o.h||1))*tileRise-(['facade','branch'].includes(o.type)?0:o.type==='npc'?25:o.type==='window'?47:19);
 }
-function placeGlints({project,focus,eye},actors,target,shot){
+function placeGlints({project,focus,sight,basis},actors,target,shot){
   const group=$('glints'),brackets=$('brackets');
   brackets.hidden=!target||!!shot||onTitle||cinematic;
   const center=o=>(o.x+(o.w??1)/2)*64;
@@ -453,7 +475,9 @@ function placeGlints({project,focus,eye},actors,target,shot){
   const {tx,ty}=lastCamera;
   if(!brackets.hidden){
     const p=project(center(target),base(target),target.type==='npc'?52:target.type==='window'?84:target.type==='facade'?77:target.type==='battleMap'?33:['exit','passage','hatch','tracks'].includes(target.type)?7:54);
-    const w=(64*(target.w||1)-6)*p.scale,h=(target.type==='npc'?97:52)*p.scale;
+    const [co,si,,sp]=basis,w0=64*(target.w||1),d0=64*(target.h||1);
+    const w=(Math.max(64,Math.abs(co)*w0+Math.abs(si)*d0)-6)*p.scale;
+    const h=(target.type==='npc'?97:52+sp*(Math.abs(si)*(w0-64)+Math.abs(co)*(d0-64)))*p.scale;
     brackets.style.cssText='width:'+w+'px;height:'+h+'px;transform:translate('+(p.x-w/2)+'px,'+(p.y-h/2)+'px)';
   }
   if(group.hidden)return;
@@ -463,16 +487,9 @@ function placeGlints({project,focus,eye},actors,target,shot){
     const elevation=markerHeight(o);
     const p=project(center(o),base(o),elevation);
     const above=p.y<focus.y-innerHeight*.48;
-    // CSS sparkles have no depth buffer. Test the sight line against the
-    // structural core of intervening houses before exposing a distant marker.
-    const blocked=area==='town'&&buildings.some(b=>{
-      if(o.type==='facade'&&o.x===b.door&&o.y===b.y+b.h-1)return false;
-      const u=center(o),v=base(o);
-      const front=(b.y+b.h)*56,low=b.y*56+8;
-      const t=Math.max(0,(low-v)/(eye[1]-v),(b.x*64-u)/(eye[0]-u));
-      const end=Math.min((front-v)/(eye[1]-v),((b.x+b.w)*64-u)/(eye[0]-u));
-      return t<end&&elevation+t*(eye[2]-elevation)<(b.kind==='manor'||b.kind==='inn'?225:157);
-    });
+    // Omit the same revealed structures for nearby clues in the DOM layer.
+    const blocked=!above&&p.x>=0&&p.x<innerWidth&&p.y<innerHeight&&
+      sight.blocked(o,center(o),base(o),elevation);
     el.style.visibility=(above||blocked)&&o.id!==target?.id?'hidden':'';
     el.style.left=(p.x-tx)+'px';el.style.top=(p.y-ty)+'px';
   }

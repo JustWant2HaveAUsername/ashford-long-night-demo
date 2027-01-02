@@ -554,3 +554,23 @@ const forestRoutes={
   tracker:[[11,9],[10,9],[10,10],[11,10],[12,10],[13,10],[13,9],[12,9]],
   sentry:[[16,12],[15,12],[14,12],[14,13],[15,13],[16,13],[17,13],[17,12]]
 };
+
+// At a shallow angle the far bank may be beyond the normal 24-tile window.
+// Retain the full-resolution walking cache. Draw just the distant, potentially
+// visible blocks at 1/4 linear resolution (at most 30 × 64 KiB for the valley).
+function distantValley(camera,place){
+  const [co,si,cp,sp]=camera.basis;
+  const {width,height,zoom,distance}=camera;
+  for(let j=0;j<northRows;j+=8)for(let i=0;i<northCols;i+=8){
+    if(northChunks.has(j*northCols+i))continue;
+    const dx=(i+4)*64-camera.x,dy=(j+4)*64-camera.y/groundScale;
+    const f=dx*si+dy*co,side=dx*co-dy*si,r=256*(Math.abs(si)+Math.abs(co));
+    // Conservative test against the projected horizontal and vertical limits.
+    const half=(1/zoom-(f-r)*cp/distance)*.5;
+    if(half<=0||Math.abs(side)-r>width*half||(Math.abs(f)-r)*sp>height*half)continue;
+    const tile=northImage('far-'+i+'-'+j,128,128,()=>{
+      ink.scale(.25,.25);northTerrain(i,j);
+    });
+    place(tile,i*64,j*tileRise,512,8*tileRise);
+  }
+}

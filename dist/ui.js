@@ -293,7 +293,7 @@ const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
 const playerBlocked=(x,y)=>{
   return travelReserved(state,area,x,y)||tileBlocked(area,x,y,state);
 };
-function heldDirection(){
+function screenDirection(){
   // Count each sign once even when e.g. W and ArrowUp are both down.
   let left=false,right=false,up=false,down=false;
   for(const name of pressedDirections.values()){
@@ -301,6 +301,10 @@ function heldDirection(){
     left||=dx<0;right||=dx>0;up||=dy<0;down||=dy>0;
   }
   return heading(right-left,down-up);
+}
+function heldDirection(){
+  const dir=screenDirection();
+  return typeof orbit==='undefined'?dir:orbit.world(dir);
 }
 function aimStep(step,dir){
   const [dx,dy]=directions[dir];
@@ -362,7 +366,9 @@ function updateMovement(before,pressed){
     const [dx,dy]=directions[dir],[sx,sy]=directions[step.dir];
     // Merge near-simultaneous presses into the current tile traversal. Start
     // at the last drawn position so the first axis never jumps backwards.
-    if(pressed&&before&&dx&&dy&&sx*dx+sy*dy===1&&gameNow()-step.started<70&&
+    // A two-key chord can be a cardinal step in world space after a turn.
+    const [horizontal,vertical]=directions[screenDirection()];
+    if(pressed&&before&&horizontal&&vertical&&sx*dx+sy*dy===1&&gameNow()-step.started<70&&
         (step.point===pos||canStep(...pos,dx,dy,playerBlocked))){
       pending=null;aimStep(step,dir);return;
     }
@@ -518,6 +524,11 @@ document.addEventListener('keydown',e=>{
         choice?.click();
       }
     }
+    return;
+  }
+  if(['q','r','0'].includes(k)&&!editable(e.target)&&stage.visible){
+    e.preventDefault();
+    if(!e.repeat)k==='0'?orbit.reset():orbit.turn(k==='q'?-1:1);
     return;
   }
   if(k==='t'&&!e.repeat){e.preventDefault();offerWait();return;}

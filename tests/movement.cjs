@@ -11,6 +11,8 @@ const {pathToFileURL}=require('node:url');
     page.on('pageerror',e=>errors.push(e.stack??e.message));
     await page.route('https://**/*',r=>r.abort());
     page.setDefaultTimeout(6000);
+    // Baseline controller tests use north-up. See camera.cjs for rotated views.
+    await page.addInitScript(()=>localStorage.setItem('ashford-view-v1','0'));
     await page.goto(pathToFileURL(path.resolve(process.argv[2]||'dist/index.html')).href);
     const run=s=>page.evaluate(s),idle=()=>page.waitForFunction(()=>!moving);
     const start=async(x=14,y=14)=>{await idle();await run('stopInput();pos=['+x+','+y+'];render()');};

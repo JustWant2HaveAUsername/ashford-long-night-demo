@@ -40,7 +40,7 @@ const optics={
           at.z=0.;mode=8.;
         }
       }
-      vec2 delta=(at.xy-camera.xy)*vec2(1.,1.48);
+      vec2 delta=(at.xy-camera.xy)*vec2(1.,(64./56.));
       float f=dot(delta,basis.yx);
       float side=dot(delta,vec2(basis.x,-basis.y));
       float w=1.-(f*basis.z+at.z*basis.w)*camera.z*lens.y;
@@ -57,7 +57,7 @@ const optics={
     flat in float mode;
     uniform sampler2D sheet;
     uniform vec3 sun, mist;
-    uniform vec4 weather, camera, subject[4];
+    uniform vec4 weather, camera;
     uniform vec3 lamps[12];
     uniform int count;
     out vec4 pixel;
@@ -68,7 +68,7 @@ const optics={
     }
     // Pixel clusters anchored to the dominant local face. No camera-baked bevels.
     vec3 finishSurface(vec3 base,float mat){
-      vec3 pos=at*vec3(1.,1.48,1.);
+      vec3 pos=at*vec3(1.,(64./56.),1.);
       vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
       vec3 eye=vec3(basis.y*basis.z,basis.x*basis.z,basis.w);
       if(dot(n,eye)<0.)n=-n;
@@ -109,14 +109,6 @@ const optics={
       vec4 src=vec4(1.);
       if(mode==7.){
         src.rgb=finishSurface(colour.rgb,colour.a);
-        for(int j=0;j<4;j++){
-          vec4 a=subject[j];
-          if(a.w>0.&&gl_FragCoord.z<a.z){
-            vec2 d=(gl_FragCoord.xy-a.xy)/a.w;
-            float k=length(d*vec2(1.46,.86));
-            if(k<1.&&grain(floor(gl_FragCoord.xy))>=smoothstep(.60,1.,k))discard;
-          }
-        }
       }else{
         vec2 size=vec2(textureSize(sheet,0)),p=st*size;
         vec2 fw=max(fwidth(p),vec2(.001));
@@ -129,7 +121,7 @@ const optics={
       float night=weather.y, indoor=weather.z, lampPower=weather.w;
       vec3 c=mode==7.?src.rgb:src.rgb*colour.rgb;
       float actor=step(3.5,mode)*step(mode,4.5);
-      float depth=dot((at.xy-camera.xy)*vec2(1.,1.48),basis.yx)*camera.z*camera.w*.5;
+      float depth=dot((at.xy-camera.xy)*vec2(1.,(64./56.)),basis.yx)*camera.z*camera.w*.5;
       float haze=smoothstep(.08,.89,-depth)*(.39-.33*indoor);
       float warm=0.;
       for(int i=0;i<12;i++){

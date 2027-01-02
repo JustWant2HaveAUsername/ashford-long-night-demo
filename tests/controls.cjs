@@ -17,6 +17,8 @@ const {pathToFileURL}=require('node:url');
     const shot=async(s,n)=>{
       if(process.env.UI_SHOTS)await page.locator(s).screenshot({path:path.join(process.env.UI_SHOTS,n+'.png')});
     };
+    // Baseline controller tests use north-up. See camera.cjs for rotated views.
+    await page.addInitScript(()=>localStorage.setItem('ashford-view-v1','0'));
     await page.goto(pathToFileURL(path.resolve(process.argv[2]||'dist/index.html')).href);
     await tap('#newGame');await page.waitForSelector('#skipScene');await key('k');
     await page.waitForFunction(()=>state.begun&&!cinematic);

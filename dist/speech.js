@@ -14,7 +14,8 @@ function drawSpeech(id,a,text,point){
   // Narrow screens wrap into the wider gap, keeping the speaker clear.
   const gap=Math.round(tile*.48+6),margin=12;
   const roomLeft=x-gap-margin,roomRight=innerWidth-x-gap-margin;
-  const right=Math.min(roomLeft,roomRight)>245?o.x>=point[0]:roomRight>roomLeft;
+  const listener=lastCamera.project?.((point[0]+.5)*64,(point[1]+.55)*tileRise);
+  const right=Math.min(roomLeft,roomRight)>245?(listener?x>=listener.x:o.x>=point[0]):roomRight>roomLeft;
   const width=Math.max(100,Math.min(innerWidth-margin*2,right?roomRight:roomLeft));
   caption.style.textAlign=right?'left':'right';
   caption.style.maxWidth='min(16em,'+Math.floor(width)+'px)';

@@ -9,6 +9,8 @@ const {pathToFileURL}=require('node:url'),path=require('node:path'),assert=requi
   await page.route('https://**/*',r=>r.abort());
   page.setDefaultTimeout(15000);
   const run=code=>page.evaluate(code),press=k=>page.keyboard.press(k);
+  // Walk fixed world routes during the scheduled events.
+  await page.addInitScript(()=>localStorage.setItem('ashford-view-v1','0'));
   await page.goto(pathToFileURL(path.resolve(process.argv[2]||'dist/index.html')).href);
   if(process.argv[2]?.includes('开发版'))assert(await run("$('labGoal').options.length>20"));
   await page.tap('#newGame');await press('k');

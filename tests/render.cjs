@@ -61,7 +61,7 @@ const path=require('node:path');
       return {checks,markers:markers.size,times};
     })()`);
     console.log(report);
-    // A foreground roof or crown should be translucent around the player only.
+    // The compatibility renderer also hides the entire obstructing instance.
     await run(`(()=>{
       state=fresh();
       // Read the fallback canvas explicitly, even on hardware with WebGL.
@@ -84,11 +84,11 @@ const path=require('node:path');
         const normal=read();
         const changed=(start,end)=>normal.some((v,i)=>i>=start*80&&i<end*80&&v!==blank[i]);
         if(!changed(80,90)||!changed(0,18))throw Error('visibility '+[room,x,y]);
-        const real=revealAt;
-        revealAt=()=>()=>{};
+        const real=canvasCover;
+        canvasCover=()=>false;
         draw(x,{actors:[]});
         const opaque=read();
-        revealAt=real;
+        canvasCover=real;
         const cut=normal.some((v,i)=>Math.abs(v-opaque[i])>4);
         if(cut!==behind)throw Error('depth '+[room,x,y,cut]);
         draw(x);

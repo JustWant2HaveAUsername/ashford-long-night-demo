@@ -95,24 +95,20 @@ function drawLayer(o,room){
   }
   ink.drawImage(sprites.get(key),x-32,y-112);
 }
-// Keep the player visible under dense crowns and roofs. Only take a small
-// pre-occlusion snapshot if a foreground surface overlaps the sprite.
-const revealSurfaces=[];
-function revealAt(x,y,unit,view,slot){
-  const w=112*unit,h=164*unit;
-  const u=Math.round(view.x+(x-56)*unit),v=Math.round(view.y+(y-82)*unit);
-  const c=revealSurfaces[slot]??=document.createElement('canvas');
-  if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
-  const g=c.getContext('2d');
-  g.clearRect(0,0,w,h);
-  g.drawImage(canvas,u,v,w,h,0,0,w,h);
-  g.save();
-  g.globalCompositeOperation='destination-in';
-  g.translate(w/2,h/2);g.scale(w/2,h/2);
-  const fade=g.createRadialGradient(0,0,0,0,0,1);
-  fade.addColorStop(0,'#000e');fade.addColorStop(.64,'#000c');fade.addColorStop(1,'#0000');
-  g.fillStyle=fade;g.fillRect(-1,-1,2,2);g.restore();
-  return ()=>{ink.save();ink.resetTransform();ink.drawImage(c,u,v);ink.restore();};
+// Canvas fallback has no triangle depth. Estimate coverage from each sprite's
+// projected bounds, using the same hero-only, whole-instance rule.
+function canvasCover(lead,key,x,y,w,h,depth){
+  if(!lead||!key||!canCoverHero(key)||depth<=lead.y+1)return false;
+  const cx=lead.x*64+32,feet=groundY(lead.y+1);
+  if(cx<x-12||cx>x+w+12||feet<y||feet-96>y+h)return false;
+  let n=0;
+  for(const height of [12,32,52,72,90]){
+    const v=feet-height;
+    if(v<y||v>y+h)continue;
+    const trim=key.startsWith('pine')?Math.max(0,.45-(v-y)/h*.55)*w:0;
+    for(const u of [cx,cx-12,cx+12])if(u>=x+trim&&u<x+w-trim)n++;
+  }
+  return n>=8;
 }
 function drawWorld(room,state,pos,face,step,target,shot){
   const valley=room==='north';
@@ -143,14 +139,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const defense=room==='town'||valley?Number(!!state.flags.gateClosed)+2*Number(!!state.flags.barricadesDeployed):0;
   // Wide highlights can extend past the 7 × 9 tile repaint window on the next step.
   previousField=shot||target?.w>1?null:{room,state,pos,phase:state.phase,view,defense,band};
-  const partial=previous?.room===room&&previous.band===band&&previous.defense===defense&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
+  let partial=previous?.room===room&&previous.band===band&&previous.defense===defense&&previous.view.x===view.x&&previous.view.y===view.y&&previous.state===state&&!shot&&previous.phase===state.phase&&
     Math.abs(previous.pos[0]-pos[0])+Math.abs(previous.pos[1]-pos[1])<=1;
-  ink.save();
-  if(partial){
-    ink.beginPath();
-    ink.rect(Math.floor(view.x+(pos[0]-3)*tile),Math.floor(view.y+(pos[1]-4)*rise),7*tile,9*rise);
-    ink.clip();
-  }
   if(backdrop?.room!==room){
     sprites.clear();
     if(!valley&&(northChunks.size||northTiles.size)){
@@ -166,9 +156,29 @@ function drawWorld(room,state,pos,face,step,target,shot){
   if(room==='town'||valley)layers.push(...defenseLayers(state,valley));
   layers.sort((a,b)=>depth(a)-depth(b));
   if(stage.present({room,state,pos,shot,actors,target,layers,view})){
-    ink.restore();previousField=null;return;
+    previousField=null;return;
   }
-  if(!backdrop){ink.restore();drawField();return;}
+  if(!backdrop){drawField();return;}
+  const lead=shot?.hideHero?layers.find(o=>o.type==='npc'&&(o.role??o.id)==='hero'):hero;
+  const hidden=new Set(),hiddenHouses=new Set();
+  for(const l of backdrop.layers){
+    if(!canvasCover(lead,l.key,l.x,l.y+Math.round((tileRise-64)*l.depth),l.w,l.h,l.depth))continue;
+    hidden.add(l);
+    if(l.key.startsWith('house'))hiddenHouses.add(Number(l.key.slice(5)));
+  }
+  for(const o of layers)if(o.key){
+    const [,,w,h,dx,dy]=blenderFrames[o.key];
+    if(canvasCover(lead,o.key,o.x*64+dx,depth(o)*tileRise+dy,w,h,depth(o)))hidden.add(o);
+  }
+  // A roof can span more tiles than the normal dirty rectangle.
+  if(partial&&(previous.covered||hidden.size))partial=false;
+  if(previousField)previousField.covered=hidden.size;
+  ink.save();
+  if(partial){
+    ink.beginPath();
+    ink.rect(Math.floor(view.x+(pos[0]-3)*tile),Math.floor(view.y+(pos[1]-4)*rise),7*tile,9*rise);
+    ink.clip();
+  }
   if(valley)drawNorthernWindow(view,partial?pos:null);
   else ink.drawImage(backdrop.image,0,0);
   ink.setTransform(unit,0,0,unit,view.x,view.y);
@@ -186,23 +196,13 @@ function drawWorld(room,state,pos,face,step,target,shot){
   const left=partial?(pos[0]-3)*64:-view.x,top=partial?(pos[1]-4)*tileRise:-view.y;
   const right=left+(partial?448:width/unit),bottom=top+(partial?9*tileRise:height/unit);
   let index=0;
-  const visibleActors=[],reveals=[];
-  function occlusion(x,y,w,h){
-    for(const actor of visibleActors){
-      if(actor.covered)continue;
-      const {cx,cy}=actor;
-      if(x<cx+35&&x+w>cx-35&&y<cy+57&&y+h>cy-62){
-        reveals.push(revealAt(cx,cy,unit,view,reveals.length));actor.covered=true;
-      }
-    }
-  }
   function paintTo(limit){
     const fixed=backdrop.layers;
     while(index<fixed.length&&fixed[index].depth<=limit){
       const {key,image,x,y:original,depth:base,w=image?.width,h=image?.height}=fixed[index++];
       const y=original+Math.round((tileRise-64)*base);
       if(x>=right||y>=bottom||x+w<=left||y+h<=top)continue;
-      occlusion(x,y,w,h);
+      if(hidden.has(fixed[index-1]))continue;
       if(key){
         relief.draw(key,x,y);
       }else ink.drawImage(image,x,y);
@@ -211,24 +211,14 @@ function drawWorld(room,state,pos,face,step,target,shot){
   for(const o of layers){
     paintTo(depth(o));
     if(o.key){
-      const [,,w,h,dx,dy]=blenderFrames[o.key];
-      occlusion(o.x*64+dx,depth(o)*tileRise+dy,w,h);
+      if(hidden.has(o))continue;
       relief.stamp(o.key,o.x*64,depth(o)*tileRise);continue;
     }
     if(o.image){ink.drawImage(o.image,o.x*64,groundY(o.y));continue;}
     if(partial&&(o.x>pos[0]+5||o.x+(o.w??1)<pos[0]-4||o.y>pos[1]+9||depth(o)<pos[1]-5))continue;
-    if(visibleActors.length&&!['npc','beast','monster','branch','facade','tracks'].includes(o.type)){
-      const rect=blenderFrames[relief.prop(o,room)];
-      if(rect)occlusion(o.x*64+rect[4],depth(o)*tileRise-4+rect[5],rect[2],rect[3]);
-    }
     drawLayer(o,room);
-    // Reveal companions in reach, but don't disclose remote NPCs through buildings.
-    if(o.type==='npc'&&((o.role??o.id)==='hero'||Math.hypot(o.x-pos[0],o.y-pos[1])<1.6)){
-      visibleActors.push({cx:Math.round(o.x*64)+32,cy:groundY(o.y+1)-60});
-    }
   }
   paintTo(Infinity);
-  for(const show of reveals)show();
   const sky=skyAt({...state,clock:{minute:band*10}});
   const night=sky.night>.5;
   ink.setTransform(1,0,0,1,0,0);
@@ -240,7 +230,8 @@ function drawWorld(room,state,pos,face,step,target,shot){
   }
   ink.setTransform(unit,0,0,unit,view.x,view.y);
   if(room==='town'){
-    for(const b of buildings)for(const side of [-1,1]){
+    for(const [i,b] of buildings.entries())for(const side of [-1,1]){
+      if(hiddenHouses.has(i))continue;
       const x=b.door*64+32+side*45,y=groundY(b.y+b.h)-58;
       if(x+120>left&&y+120>top&&x-120<right&&y-120<bottom)
         radiance(x,y,night?107:64,night?'#ffa74c6b':'#ff9a353d');

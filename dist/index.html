@@ -36,6 +36,7 @@
 <script defer src="./rider.js"></script>
 <script defer src="./interface.js"></script>
 <script defer src="./solids.js"></script>
+<script defer src="./sight.js"></script>
 <script defer src="./mesh.js"></script>
 <script defer src="./light.js"></script>
 <script defer src="./stage.js"></script>
@@ -51,6 +52,7 @@
 <script defer src="./simulation.js"></script>
 <script defer src="./journal.js"></script>
 <script defer src="./speech.js"></script>
+<script defer src="./camera.js"></script>
 <script defer src="./ui.js"></script>
 <script defer src="./recording.js"></script>
 <script defer src="./npc-control.js"></script>
@@ -122,6 +124,11 @@
       <button data-move="left" aria-label="向左"></button>
       <button data-move="down" aria-label="向下"></button>
       <button data-move="right" aria-label="向右"></button>
+    </div>
+    <div id="cameraControls" role="group" aria-label="旋转镜头" hidden>
+      <button id="rotateLeft" aria-label="向左转动视野" aria-keyshortcuts="Q" title="向左旋转 (Q)"><kbd>Q</kbd></button>
+      <button id="cameraDial" aria-keyshortcuts="0" title="朝北 (0)"><span aria-hidden="true"></span></button>
+      <button id="rotateRight" aria-label="向右转动视野" aria-keyshortcuts="R" title="向右旋转 (R)"><kbd>R</kbd></button>
     </div>
     <p id="hint"></p><button id="interact" disabled>交互 <kbd>E</kbd></button>
     <small>WASD / 方向键 移动</small>

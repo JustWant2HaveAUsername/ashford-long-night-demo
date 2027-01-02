@@ -853,12 +853,12 @@ def build_maps():
             obj.location=(x/64-u,(v+h-y/64)*PITCH/S,0)
         # Same physical dimensions as the runtime. A wider framing fits the whole scene.
         for ob in sc.objects:
-            ob.scale.y*=.74;ob.location.y*=.74
+            ob.scale.y*=S/PITCH;ob.location.y*=S/PITCH
         exterior=room in ('town','north','camp','trail')
-        yaw=math.radians(24 if exterior else 15);pitch=math.radians(31 if exterior else 38)
+        yaw=math.radians(45);pitch=math.radians(31 if exterior else 38)
         camera(sc,1600,960,0,0)
         cam=sc.camera;cam.data.type='PERSP';cam.data.lens=46;cam.data.name='Street perspective'
-        center=Vector((w/2,h*PITCH*.74/2/S,1.1))
+        center=Vector((w/2,h/2,1.1))
         cam.location=center+Vector((cos(pitch)*sin(yaw),-cos(pitch)*cos(yaw),sin(pitch)))*(max(w,h*1.3)*2.15+9)
         cam.rotation_euler=(center-cam.location).to_track_quat('-Z','Y').to_euler()
     for screen in bpy.data.screens:
