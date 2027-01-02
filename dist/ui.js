@@ -316,7 +316,7 @@ function aimStep(step,dir){
   step.from=step.point;
   step.lastFrame=gameNow();
   step.elapsed=0;
-  step.duration=stepTime*Math.hypot(step.to[0]-step.from[0],step.to[1]-step.from[1]);
+  step.duration=simulation.stepDuration(state)*Math.hypot(step.to[0]-step.from[0],step.to[1]-step.from[1]);
 }
 async function takeStep(dir){
   const version=sceneVersion;

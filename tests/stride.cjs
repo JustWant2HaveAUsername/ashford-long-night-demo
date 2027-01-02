@@ -9,6 +9,9 @@ const ui=fs.readFileSync('dist/ui.js','utf8');
 const movement=ui.slice(ui.indexOf('const playerBlocked='),ui.indexOf('const padKeys='));
 const globals=ui.slice(ui.indexOf('let onTitle='),ui.indexOf('function readGuest()'));
 vm.runInContext(globals+movement+`
+assert.equal(simulation.stepDuration(state),190);
+assert.equal(simulation.stepDuration({...state,phase:2}),147.5);
+assert.equal(simulation.stepDuration({...state,chase:true}),147.5);
 let clock=0,callback=null,point,peak=0;
 const gameNow=()=>clock,gameFrame=fn=>{callback=fn;};
 const motionPreference={matches:false},sound={fx(){}},$=()=>({open:false});

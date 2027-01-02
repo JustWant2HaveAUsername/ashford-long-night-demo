@@ -1,7 +1,9 @@
 // Rule-level recording. The world owns no DOM, real time, audio or persistent storage.
 // External time samples and controller poses are inputs. NPC outcomes are recomputed.
 const simulation=(()=>{
-  const version='ashford-night/1',minuteMs=2000,movementRate=.8,stepMs=118/movementRate;
+  const version='ashford-night/1',minuteMs=2000,movementRate=.8,stepMs=190;
+  // Ordinary travel and raid/pursuit pacing must agree in live and headless play.
+  const stepDuration=s=>s.chase||s.phase===2?118/movementRate:stepMs;
   const copy=value=>JSON.parse(JSON.stringify(value));
   function openingState(){
     let s={...fresh(),begun:true};
@@ -283,7 +285,7 @@ const simulation=(()=>{
         if(!canStep(...w.pos,dx,dy,blocked)){
           sample(c.dir,w.carry,null);send({type:'blocked',dir:c.dir});return false;
         }
-        const remaining=stepMs*Math.hypot(dx,dy);
+        const remaining=stepDuration(w.state)*Math.hypot(dx,dy);
         sample(c.dir,w.carry,{point:w.pos,to:[w.pos[0]+dx,w.pos[1]+dy],remaining,dir:c.dir});
         run(remaining);return true;
       }
@@ -336,5 +338,5 @@ const simulation=(()=>{
   function directed(seed=startPoint()){
     const next=populated(seed);director.enable(next.state);return next;
   }
-  return {directed,populated,version,minuteMs,movementRate,stepMs,startPoint,openingState,create,simulate,replay,adjacentTo,toward};
+  return {directed,populated,version,minuteMs,movementRate,stepMs,stepDuration,startPoint,openingState,create,simulate,replay,adjacentTo,toward};
 })();

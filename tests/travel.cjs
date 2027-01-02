@@ -34,6 +34,20 @@ function run(id,limit=800){
   }
   assert(!a.job&&!a.step,JSON.stringify(a));return rooms;
 }
+// Sample at exactly four ticks per tile. Neither the landing tick nor
+// the first frame after it may reset a traveller to the leading foot.
+{
+  const a={room:'town',x:13,y:14,stack:[],job:job('town',[16,14])};
+  const w={...fresh(),travel:{ron:a}}, frames=[];
+  for(let i=0;i<8;i++){
+    travel.tick(w,158/4,p);
+    const pose=travel.pose({id:'ron',type:'npc',x:a.x,y:a.y},w);
+    assert.equal(pose.action,'walk');frames.push(pose.frame);
+  }
+  assert.deepEqual(frames,[1,2,3,4,5,6,7,0]);
+  a.step={x:16,y:15,t:.5,duration:158*Math.SQRT2};
+  assert.equal(travel.pose({type:'npc',id:'ron'},w).frame,2);
+}
 s.flags.warehouseHatch=true;
 for(const room in scenes){
   go('stranger',job(room,start[room]));

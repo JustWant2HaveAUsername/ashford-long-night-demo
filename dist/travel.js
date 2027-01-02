@@ -2,6 +2,10 @@
 // Room routes and A* paths are disposable, never authoritative.
 const travel=(()=>{
   const plans=new WeakMap();
+  // Presentation only. One tile is a step, two steps make an eight-frame cycle.
+  const strides=new WeakMap();
+  const stepLength=(a,s)=>s.sail?2:Math.hypot(s.x-(s.u??a.x),s.y-(s.v??a.y));
+  const movingPose=(a,d)=>({action:'walk',frame:Math.floor(4*((strides.get(a)??0)+d)+1e-7)%8});
   function locate(s,id){
     if(!Object.hasOwn(cast,id)||id==='hero')return null;
     if(s.travel?.[id])return s.travel[id];
@@ -181,6 +185,7 @@ const travel=(()=>{
     if(!step)return;
     step.t=Math.min(1,step.t+dt/step.duration);
     if(step.t<1)return;
+    strides.set(a,((strides.get(a)??0)+stepLength(a,step))%2);
     delete a.step;
     const exit=step.exit;
     // A retired character leaves through the specified doorway or map edge.
@@ -236,17 +241,20 @@ const travel=(()=>{
   }
   function pose(o,s){
     const a=o.type==='npc'&&s.travel?.[o.id],step=a?.step;
-    if(a?.leaving)return {...o,y:a.y+2*a.leaving.t,frame:Math.floor(a.leaving.t*16)%8};
-    if(!step)return o;
+    if(a?.leaving)return {...o,y:a.y+2*a.leaving.t,...movingPose(a,a.leaving.t*2)};
+    if(!step){
+      if(a?.job?.goals&&!a.paused&&!a.blocked&&!a.listening&&strides.has(a))return {...o,...movingPose(a,0)};
+      return o;
+    }
     const {x,y,t,u=a.x,v=a.y}=step;
     if(step.sail){
       const aboard=boatHeight(step)-.8;
       const from=t<.16,landing=t>.84;
       const f=from?t/.16:landing?(1-t)/.16:1;
       const bank=from?v:step.exit.v;
-      return {...o,x:from?u+(x-u)*f:x,y:bank+(aboard-bank)*f,frame:from||landing?Math.floor(t*40)%8:0};
+      return {...o,x:from?u+(x-u)*f:x,y:bank+(aboard-bank)*f,...(from||landing?movingPose(a,from?f:2-f):{action:'idle',frame:0})};
     }
-    return {...o,x:u+(x-u)*t,y:v+(y-v)*t,frame:Math.floor(t*8)%8,face:a.face};
+    return {...o,x:u+(x-u)*t,y:v+(y-v)*t,...movingPose(a,t*stepLength(a,step)),face:a.face};
   }
   // Save the unconsumed route only in simulation checkpoints. Replanning
   // after a fork can choose a different lane around a moving obstacle.

@@ -23,6 +23,15 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
       await run(`(()=>{
         area='town';pos=[14,14];face='down';render();
         const f=lastCamera.project,p=f(14.5*64,15*56-25);
+        for(const outdoors of [true,false]){
+          const cam=stageCamera(outdoors?'town':'inn',pos,null,outdoors);
+          for(const x of [10,14,18]){
+            const u=(x+.5)*64,v=15*56-25,foot=cam.project(u,v);
+            const q=cam.project(...cam.billboard(u,v,32,96));
+            if(Math.abs(q.x-foot.x-32*foot.scale)>1e-6||Math.abs(q.y-foot.y+96*foot.scale)>1e-6||
+               Math.abs(q.depth-foot.depth)>1e-6)throw Error('sprite skew or aspect ratio');
+          }
+        }
         for(const dir of compass){
           const world=orbit.world(dir),[dx,dy]=directions[world];
           if(orbit.screen(world)!==dir)throw Error('heading '+dir);

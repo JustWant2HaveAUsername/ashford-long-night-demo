@@ -48,11 +48,11 @@ const canCoverHero=key=>/^(house\d+|warehouse|barn|outpost|tower|watch|gate|seal
 // Only the hero can trigger a reveal. Compute one decision for each instance,
 // never for the frame as a whole or for every tree sharing its vertex buffer.
 function heroSight(camera,hero,previous){
-  const hidden=new Set(),footprints=[],blockers=[],[co,si]=camera.basis;
+  const hidden=new Set(),footprints=[],blockers=[];
   const rays=[],[ex,ey,ez]=camera.eye;
   if(hero)for(const z of [12,32,52,72,90])for(const u of [0,-12,12]){
-    const x=hero.x*64+32+u*co,y=(hero.y+1)*tileRise-25-u*si*groundScale;
-    rays.push([x,y,z,ex-x,ey-y,ez-z]);
+    const [x,y,h]=camera.billboard(hero.x*64+32,(hero.y+1)*tileRise-25,u,z);
+    rays.push([x,y,h,ex-x,ey-y,ez-h]);
   }
   function cover(key,x,y,factor,model){
     if(!model.hit||!hero)return false;

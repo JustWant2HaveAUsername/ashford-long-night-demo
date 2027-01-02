@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const run=(code)=>vm.runInContext(code,ctx);
 const ctx=vm.createContext({assert,console});
-for(const file of ['timeline','lore','game','world','cast','residents','frontier','tents','north','details','routines','people','dialogue','cutscenes']){
+for(const file of ['timeline','lore','game','world','cast','residents','frontier','tents','north','details','routines','people','dialogue','simulation','cutscenes']){
   run(fs.readFileSync('dist/'+file+'.js','utf8'));
 }
 run(`

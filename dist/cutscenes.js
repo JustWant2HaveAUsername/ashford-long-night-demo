@@ -58,7 +58,7 @@ async function animateActors(moves,duration){
         const elapsed=(now-started)*movementRate, t=Math.min(elapsed/duration,1);
         for(const [a,x,y,dx,dy] of starting){
           a.x=x+dx*t;a.y=y+dy*t;
-          if(a.role==='hero')sceneStride(a,t*Math.hypot(dx,dy));
+          if(a.type==='npc')sceneStride(a,t*Math.hypot(dx,dy));
           else a.frame=Math.floor(elapsed/48)%8;
         }
         frameShot();
@@ -70,7 +70,7 @@ async function animateActors(moves,duration){
   }
   for(const [a,x,y,dx,dy] of starting){
     a.x=x+dx;a.y=y+dy;a.frame=0;
-    if(a.role==='hero')sceneRest(a,Math.hypot(dx,dy));
+    if(a.type==='npc')sceneRest(a,Math.hypot(dx,dy));
   }
   frameShot();
 }
@@ -84,13 +84,14 @@ async function followShotRoute(a,route){
     lengths.push(lengths[i]+Math.hypot(x-points[i][0],y-points[i][1]));
   }
   const total=lengths.at(-1);
+  const pace=a.type==='npc'?simulation.stepDuration(shotState()):105/simulation.movementRate;
   let steps=0;
   if(!motionPreference.matches){
     await sceneWait((resolve,schedule)=>{
       let start;
       function frame(now){
         start??=now;
-        const distance=Math.min(total,(now-start)*movementRate/105);
+        const distance=Math.min(total,(now-start)/pace);
         if(distance>=lengths[steps+1]){
           while(distance>=lengths[steps+1])steps++;
           sound.fx('step',shot.area);
@@ -99,7 +100,7 @@ async function followShotRoute(a,route){
         const [x,y]=points[i], [nx,ny]=points[i+1], f=(distance-lengths[i])/(lengths[i+1]-lengths[i]);
         a.x=x+(nx-x)*f;a.y=y+(ny-y)*f;
         a.face=heading(nx-x,ny-y);
-        if(a.role==='hero')sceneStride(a,distance);
+        if(a.type==='npc')sceneStride(a,distance);
         else a.frame=Math.floor((now-start)*movementRate/48)%8;
         frameShot();
         if(distance===total)resolve();else schedule(frame);
@@ -110,7 +111,7 @@ async function followShotRoute(a,route){
   const [px,py]=points.at(-2);
   [a.x,a.y]=points.at(-1);
   a.face=heading(a.x-px,a.y-py);
-  if(a.role==='hero')sceneRest(a,total);
+  if(a.type==='npc')sceneRest(a,total);
   else a.frame=0;
   frameShot();
 }

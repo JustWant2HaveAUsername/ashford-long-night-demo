@@ -146,7 +146,7 @@ function createStage(screen){
   }
   function render(camera,sky,inside,lamps,flash){
     const {x,y,zoom,width,height,focus,project,distance}=camera;
-    const ratio=Math.min(devicePixelRatio||1,1.65,Math.sqrt(1600000/(width*height)));
+    const ratio=Math.min(devicePixelRatio||1,2,Math.sqrt(3686400/(width*height)));
     resize(Math.round(width*ratio),Math.round(height*ratio));
     target(targets[0]);
     g.clearColor(.062,.052,.098,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT|g.STENCIL_BUFFER_BIT);
@@ -418,8 +418,8 @@ function createStage(screen){
       }
       const [,,w,h,l,t]=rect;
       const center=x+l+w/2;
-      const point=(u,z)=>[center+u*co,y-u*si*groundScale,z];
       if(mode===4){
+        const point=(u,z)=>camera.billboard(center,y,u,z);
         quad(image,mode,white,rect,point(-w/2,-t),point(w/2,-t),point(w/2,-t-h),point(-w/2,-t-h));
       }else{
         quad(image,mode,white,rect,[x+l,y+t,1],[x+l+w,y+t,1],[x+l+w,y+t+h,1],[x+l,y+t+h,1]);
@@ -458,11 +458,16 @@ function stageCamera(room,pos,shot,outdoor){
     const w=Math.max(.1,1-(f*cp+z*sp)*zoom/distance),scale=zoom/w;
     return {x:width/2+(dx*co-dy*si)*scale,y:height/2+(f*sp-z*cp)*scale,scale,depth:.9-.34/w};
   };
-  const focus=shot?.hideHero?{x:width/2,y:height/2}:project((pos[0]+.5)*64,(pos[1]+1)*tileRise-25,58);
+  // Sprite pixels span camera right/up at constant foot depth. World geometry
+  // stays pitched; labels and occlusion rays use this same local basis.
+  const billboard=(cx,cy,u,z)=>[cx+u*co-z*sp*si,cy-(u*si+z*sp*co)*groundScale,z*cp];
+  const actorProject=(cx,cy,z=0)=>project(...billboard(cx,cy,0,z));
+  const focus=shot?.hideHero?{x:width/2,y:height/2}:actorProject((pos[0]+.5)*64,(pos[1]+1)*tileRise-25,58);
   lastCamera.project=project;
+  lastCamera.actorProject=actorProject;
   const range=distance/zoom;
   const eye=[x+range*cp*si,y+range*cp*co*groundScale,range*sp];
-  return {x,y,zoom,pitch,basis,eye,turns,width,height,focus,project,distance};
+  return {x,y,zoom,pitch,basis,eye,turns,width,height,focus,project,actorProject,billboard,distance};
 }
 function markerHeight(o){
   if(['exit','passage','tracks','hatch'].includes(o.type))return 13;
@@ -471,17 +476,17 @@ function markerHeight(o){
 function markerBase(o){
   return (o.y+(o.h||1))*tileRise-(['facade','branch'].includes(o.type)?0:o.type==='npc'?25:o.type==='window'?47:19);
 }
-function placeGlints({project,focus,sight,basis},actors,target,shot){
+function placeGlints({project,actorProject,focus,sight,basis},actors,target,shot){
   const group=$('glints'),brackets=$('brackets');
   brackets.hidden=!target||!!shot||onTitle||cinematic;
   const center=o=>(o.x+(o.w??1)/2)*64;
   const base=markerBase;
   const {tx,ty}=lastCamera;
   if(!brackets.hidden){
-    const p=project(center(target),base(target),target.type==='npc'?52:target.type==='window'?84:target.type==='facade'?77:target.type==='battleMap'?33:['exit','passage','hatch','tracks'].includes(target.type)?7:54);
+    const p=(target.type==='npc'?actorProject:project)(center(target),base(target),target.type==='npc'?52:target.type==='window'?84:target.type==='facade'?77:target.type==='battleMap'?33:['exit','passage','hatch','tracks'].includes(target.type)?7:54);
     const [co,si,,sp]=basis,w0=64*(target.w||1),d0=64*(target.h||1);
     const w=(Math.max(64,Math.abs(co)*w0+Math.abs(si)*d0)-6)*p.scale;
-    const h=(target.type==='npc'?97:52+sp*(Math.abs(si)*(w0-64)+Math.abs(co)*(d0-64)))*p.scale;
+    const h=(target.type==='npc'?110:52+sp*(Math.abs(si)*(w0-64)+Math.abs(co)*(d0-64)))*p.scale;
     brackets.style.cssText='width:'+w+'px;height:'+h+'px;transform:translate('+(p.x-w/2)+'px,'+(p.y-h/2)+'px)';
   }
   if(group.hidden)return;

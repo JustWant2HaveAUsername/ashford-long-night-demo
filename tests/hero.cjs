@@ -47,7 +47,7 @@ const {chromium}=require('playwright-core'),assert=require('node:assert/strict')
       window.seen=[];window.realFrame=actorArt.frame;
       actorArt.frame=o=>{
         const f=realFrame(o);
-        if(f)seen.push([gesture?.role==='hero'?'reach':o.action||'idle',f.rect[0]/128,f.rect[1]/160]);
+        if(f&&(o.role??o.id)==='hero')seen.push([gesture?.role==='hero'?'reach':o.action||'idle',f.rect[0]/128,f.rect[1]/160]);
         return f;
       }`);
     assert(await run('stage.visible&&solidTerrain'));

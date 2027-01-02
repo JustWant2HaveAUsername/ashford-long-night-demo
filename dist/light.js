@@ -113,6 +113,13 @@ const optics={
         vec2 size=vec2(textureSize(sheet,0)),p=st*size;
         vec2 fw=max(fwidth(p),vec2(.001));
         vec2 sampleUV=(floor(p)+.5+clamp((fract(p)-.5)/fw,-.5,.5))/size;
+        if(mode==4.){
+          // Hold texel centres while magnifying. Blend only across the narrow
+          // band that straddles a boundary, approaching linear at a distance.
+          vec2 band=clamp(fw*.28+smoothstep(vec2(.84),vec2(1.24),fw),.08,1.);
+          vec2 f=fract(p);
+          sampleUV=(floor(p)+.5+(f-clamp(f,band*.5,1.-band*.5))/band)/size;
+        }
         src=texture(sheet,sampleUV);
         if(src.a<.018)discard;
         if(mode==2.){pixel=vec4(colour.rgb,src.a*colour.a);return;}
