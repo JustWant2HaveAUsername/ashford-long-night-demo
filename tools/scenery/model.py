@@ -1,4 +1,4 @@
-"""Ashford orthographic scenery. Run with Blender 3.6 in background mode."""
+"""Ashford solid scenery and compatibility atlas. Run with Blender 3.6 in background mode."""
 import bpy, math, sys, random, json, os
 from mathutils import Vector
 from math import sin,cos,pi,ceil,floor
@@ -148,12 +148,18 @@ def roof(x,y,w,d,z,h,c):
             t=j/rows;f=(j+1.18)/rows
             a=x
             while a<x+w-1:
-                sz=min(x+w-a,10 if j%2 and a==x else 21)
+                tile=17 if solid else 21
+                sz=min(x+w-a,tile//2 if j%2 and a==x else tile)
                 u=y+d/2*(1-sign*(1-t));v=y+d/2*(1-sign*(1-f))
                 r=z+t*h;top=z+f*h
+                if solid:r+=1.7;top-=1.45
                 card=[(a,u,r),(a+sz-.8,u,r),(a+sz-.8,v,top),(a,v,top)]
                 if sign<0:card.reverse()
-                prism([(l,b,k-6) for l,b,k in card],card,c)
+                tint=c
+                if solid:
+                    step=rng.choice([-18,-11,-6,1,3,6,12])
+                    tint=''.join('%02x'%max(0,min(255,v+step)) for v in bytes.fromhex(c))
+                prism([(l,b,k-6) for l,b,k in card],card,tint)
                 a+=sz
     block(x-2,y+d/2-6,z+h-3,w+4,12,9,oak)
     block(x-2,y-6,z-9,w+4,10,10,dark)
@@ -163,6 +169,11 @@ def tower(x,y,r,h,c):
     for a in [6,h*.5,h-8]:taper(x,y,a,r+3,r+4,9,oak,12)
     glass(x,y-r,h*.57,23,50)
     for j in range(10):taper(x,y,h+j*10,(r+12)*(1-j/10),(r+12)*(.88-j/10),12,c,12)
+    if solid:
+        for j in range(12):
+            a=j*pi/6
+            bar((x+(r+13)*cos(a),y+(r+13)*sin(a),h),(x,y,h+100),1.4,brass)
+            for z in [12,74,138,211]:block(x+r*cos(a)-3,y+r*sin(a)-3,z,6,6,52,oak)
     gem(x,y,h+106,7,brass);bar((x,y,h+108),(x,y,h+140),2,brass)
     face([(x,y,h+114),(x+38,y,h+125),(x,y,h+140)],ruby)
 def house(w,h,doorx,c,p,k):
@@ -270,6 +281,8 @@ def house(w,h,doorx,c,p,k):
         for a in [31,w-31]:
             block(a-19,-23,40,38,8,108,'215574')
             gem(a,-30,95,12,brass,19)
+solid='--solid' in sys.argv or '--maps' in sys.argv
+if solid:exec((Path(__file__).parent/'solid.py').read_text())
 for idx,b in enumerate(data['buildings']):
     begin('house'+str(idx));house(64*b['w'],64*b['h'],(b['door']-b['x']+.5)*64,b['palette'][1][1:],b['palette'][3][1:],b.get('kind','home'));end()
 for k,w,h,c in [('warehouse',7,4,'465878'),('outpost',5,3,'3b5968'),('barn',3,2,'a04032')]:
@@ -340,8 +353,13 @@ def bookcase(w,t):
             for i in range(17,w-12,16):bottle(i,R(25,45),z,[sea,ruby,'5f8641','7766b9','c88134'][int(R(0,5))])
         elif t=='keys':
             for x in range(20,w-8,21):
-                gem(x,41,z+18,5,gold)
-                block(x,38,z+3,3,4,16,brass);block(x,38,z+3,7,4,4,brass)
+                if solid:
+                    bar((x,31,z+21),(x,70,z+21),1.4,dark)
+                    for k in range(8):
+                        a=k*pi/4;b=a+pi/4
+                        bar((x+5*cos(a),31,z+18+5*sin(a)),(x+5*cos(b),31,z+18+5*sin(b)),1,gold,4)
+                else:gem(x,41,z+18,5,gold)
+                block(x,30,z+3,3,4,12,brass);block(x,30,z+3,7,4,4,brass)
         elif t=='linen':
             for i in range(14,w-24,34):
                 for k in range(3):block(i,21,z+7*k,28,29,6,[linen,'9cc5b9','db897a'][k])
@@ -415,7 +433,10 @@ def prop(t,w,h):
         for a in [34,44]:
             taper(a,28,35,4,0,10,linen)
             gem(a,20,31,2,ebony)
-        for a in range(3,65,10):block(a,9,7,3,5,66,rock)
+        for a in range(3,65,10):
+            for b in [9,89]:block(a,b,7,3,5,66,rock)
+        for a in [1,60]:
+            for b in range(16,90,11):block(a,b,7,3,4,66,rock)
         block(1,6,67,63,91,7,dark);block(27,4,47,11,7,15,brass)
     elif t in ('stairs','down'):
         for j in range(8):
@@ -445,7 +466,15 @@ def prop(t,w,h):
             taper(x,43,21,20,20,3,'174057')
         for a in [x-24,x+24]:block(a-3,38,0,7,9,96,dark)
         block(0,37,86,64,11,10,oak)
-        if t=='bell':
+        if solid and t=='winch':
+            for a in [-23,23]:
+                bar((x+a,42,18),(x+a,42,79),4,steel)
+                bar((x+a,42,45),(x+a+9,42,45),12,wood)
+                bar((x+a,42,45),(x+a+9,42,45),5,brass)
+            for j in range(12):bar((x-18+3*j,42,45),(x-16+3*j,42,45),10,oak if j%2 else brass)
+            bar((x+33,42,45),(x+33,42,67),2,steel)
+            bar((x+33,42,67),(x+42,42,67),3,wood)
+        elif t=='bell':
             taper(x,40,31,23,13,14,brass);taper(x,40,45,13,9,30,brass)
             taper(x,40,32,25,26,4,gold);gem(x,40,29,5,brass)
             bar((x,40,75),(x,40,92),3,brass)
@@ -588,7 +617,13 @@ for i in range(4):
     for j in range(6):
         r=42-j*5+i;z=26+j*(18+i*2)
         taper(a,b,z,r,2,63,'164346',10)
-        for k in range(14):
+        if solid:
+            for k in range(6):
+                a0=2*pi*k/6+j*.49
+                dx=r*cos(a0);dy=r*sin(a0)
+                bar((a,b,z+18),(a+dx,b+dy,z+1),2.2,dark,4)
+                taper(a+dx,b+dy,z-4,8,1,24,'39706a' if k%2 else '27544c',5,1,-dx*.22)
+        for k in range(8 if solid else 14):
             f=k*2.4;u,v=cos(f),sin(f)
             c=rng.choice(['2c6259','27544c','244e4a','437454','39706a'])
             taper(a+u*r*.72,b+v*r*.72,z+R(-9,8),r*.39,1,38,c,6,1,-u*r*.32)
@@ -599,8 +634,20 @@ for t in ['pear','crooked','bush','rock','den','rail','stakes','hay','firepit','
         x=32;y=32
         if t=='crooked':
             bar((31,y,0),(9,y,88),14,wood);bar((9,y,88),(26,y,192),12,wood)
+            if solid:
+                for i in range(11):
+                    f=i*2.4;u=14*cos(f);v=14*sin(f)
+                    bar((31+u*2,y+v*2,2),(27+u*.8,y+v*.8,24),4,dark)
+                    bar((27+u*.8,y+v*.8,24),(9+u*.85,y+v*.85,88),2.6,dark)
+                    bar((9+u*.85,y+v*.85,88),(24+u*.73,y+v*.73,184),2.4,oak)
             for a,b,u,v in [(6,96,-64,126),(-64,126,-157,193),(-157,193,-180,205),(-157,193,-181,184),(17,153,92,201),(21,185,-68,239)]:
-                bar((a,y,b),(u,y,v),6,oak)
+                bar((a,y,b),(u,y,v),6,wood)
+                if solid:
+                    bar((a,y-5,b-2),(u,y-5,v-2),2,dark)
+                    for j in range(3):
+                        t=.2+j*.27;p=a+(u-a)*t;q=b+(v-b)*t
+                        bar((p,y,q),(p-12,y+j*11-9,q+21),2.7,wood)
+                        bar((p-12,y+j*11-9,q+21),(p-7,y+5,q+37),1.5,dark)
         elif t=='pear':
             taper(x,y,0,10,5,108,wood)
             for i in [-1,1]:bar((x,y,46),(x+i*32,y,106),5,wood)
@@ -614,7 +661,12 @@ for t in ['pear','crooked','bush','rock','den','rail','stakes','hay','firepit','
         for j in range(14 if t=='den' else 6):
             x=R(12,178) if t=='den' else R(9,57)
             z=32 if t=='den' and abs(x-96)>42 else 77 if t=='den' else 22
-            gem(x,R(6,44),z,R(22,37) if t=='den' else R(13,28),rng.choice(['676877','565467','8c8182']),R(22,47))
+            if solid and t=='rock':
+                y=R(12,68);r=R(14,26);h=R(17,56)
+                taper(x,y,0,r,r*.68,h,rng.choice(['676877','565467','8c8182']),7,1.2,-5)
+                taper(x-5,y,h,r*.68,r*.46,5,'907978',7,1.2,-2)
+                for k in range(4):gem(x+R(-8,8),y+R(-8,8),h+4,5,'345b4b',2)
+            else:gem(x,R(6,44),z,R(22,37) if t=='den' else R(13,28),rng.choice(['676877','565467','8c8182']),R(22,47))
     elif t in ('rail','stakes'):
         for x in ([4,52] if t=='rail' else range(6,64,13)):
             taper(x,25,0,8,7,53 if t=='rail' else 92,wood,6)
@@ -622,6 +674,11 @@ for t in ['pear','crooked','bush','rock','den','rail','stakes','hay','firepit','
         for j in [13,37]:block(0,14,j,64,7,7,oak)
     elif t=='hay':
         taper(32,32,0,31,22,57,'cb9235');taper(32,32,57,22,1,25,brass)
+        if solid:
+            for i in range(32):
+                a=i*pi/16;u=cos(a);v=sin(a)
+                bar((32+31*u,32+31*v,2),(32+22*u,32+22*v,57),1.6,brass if i%2 else oak,4)
+            for z in [12,38]:taper(32,32,z,33-z*.15,33-z*.15,4,wood,16)
     elif t=='firepit':
         for j in range(12):gem(32+34*cos(j*pi/6),34+34*sin(j*pi/6),7,10,rock)
         for j in range(11):taper(R(14,47),R(18,47),6,8,1,R(15,54),'ffb23e')
@@ -634,7 +691,7 @@ for t in ['pear','crooked','bush','rock','den','rail','stakes','hay','firepit','
         block(x-27,-16,0,54,58,93,ebony)
         for s in [-1,1]:
             bar((x+s*48,-16,0),(x+s*9,-16,98),10,oak)
-            lamp(x+s*59,-3,40)
+            lamp(x+s*59,-3,40);block(x+s*59-2,-2,0,4,58,45,wood)
         for j in range(16):
             f=2*pi*j/16
             a=x+r*.94*cos(f);b=76+r*.6*sin(f)
@@ -652,7 +709,13 @@ for t in ['pear','crooked','bush','rock','den','rail','stakes','hay','firepit','
             block(x-29,7,112,58,69,8,steel)
             for a in [-25,-5,15]:block(x+a,7,120,12,15,16,rock)
             lamp(x,-1,59)
-        if t=='watch':roof(0,0,128,110,137,52,'444d62')
+        if t=='watch':
+            if solid:
+                block(0,16,117,128,62,18,wood)
+                for x in [0,126]:
+                    p=[(x,0,134),(x,110,134),(x,55,186)]
+                    prism(p,[(a+3,b,v) for a,b,v in p],dark)
+            roof(0,0,128,110,137,52,'444d62')
         if t in ('gate','sealed'):
             for a in [63,257]:
                 dx=1 if a==63 else -1
@@ -671,13 +734,20 @@ for t in ['pear','crooked','bush','rock','den','rail','stakes','hay','firepit','
         taper(160,0,0,113,142,24,wood,8,.71)
         for j in range(-7,8):block(154+j*14,-70,25,13,140,4,oak)
         for x in [70,250]:bar((x,8,28),(x,-138,25),4,oak)
+        if solid:
+            for j in range(8):
+                a=j*pi/4;b=a+pi/4
+                x=160+142*cos(a);y=100*sin(a)
+                bar((x,y,24),(160+142*cos(b),100*sin(b),24),6,dark)
+                bar((x,y,30),(160+142*cos(b),100*sin(b),30),3,oak)
+            for x in [130,205]:block(x,-84,28,18,168,6,wood)
         barrel(86,22,28);lamp(160,58,28)
     elif t in ('bridge','dock'):
         bridge=t=='bridge';w=192 if bridge else 320;length=(384 if bridge else 128)/S
         block(0,0,-17,w,length,16,dark)
         if bridge:
             for x in [13,179]:
-                for k in range(4 if '--maps' in sys.argv else 0):
+                for k in range(4 if solid else 0):
                     # Stone arches below the walkable deck.
                     block(x-12,k*length/3-20,-97,24,42,88,rock)
             for i in range(6):
@@ -705,7 +775,11 @@ for t in ['pear','crooked','bush','rock','den','rail','stakes','hay','firepit','
         block(0,8,0,64,16,89,'966559');stone(0,4,4,64,79,'967064')
         for z in [2,80]:block(0,1,z,64,21,8,wood)
         block(0,1,0,6,19,92,dark)
-        if t=='wallGlass':glass(33,3,21,32,43)
+        if t=='wallGlass':
+            glass(33,3,21,32,43)
+            if solid:
+                for x in [16,50]:block(x-4,-11,16,8,12,58,wood)
+                block(9,-9,67,48,13,6,oak)
         if t=='wallTorch':lamp(32,-9,39)
     elif t=='door':door(32,17,75,49)
     elif t in ('floor','flagstone','lawn'):
@@ -738,40 +812,13 @@ def atlas():
     camera(scene,width,height,width/2,-height/2/S)
     scene.render.filepath=str(root/'atlas.webp')
     bpy.ops.render.render(write_still=True)
-if '--maps' not in sys.argv:atlas()
-
-def painted_meshes():
-    # Share the exact game sheet. The camera pass is separately selectable
-    # so the original solid architecture stays editable in every viewport.
-    frames=json.loads((root/'painted.json').read_text())
-    mat=bpy.data.materials.new('Ashford • pixel architecture')
-    mat.use_nodes=True
-    t=mat.node_tree
-    src=t.nodes.new('ShaderNodeTexImage')
-    src.image=bpy.data.images.load(str(root/'painted.webp'))
-    src.image.pack()
-    src.interpolation='Closest'
-    width,height=src.image.size
-    on=t.nodes.new('ShaderNodeEmission')
-    off=t.nodes.new('ShaderNodeBsdfTransparent')
-    blend=t.nodes.new('ShaderNodeMixShader')
-    t.links.new(src.outputs[0],on.inputs[0])
-    t.links.new(src.outputs[1],blend.inputs[0])
-    t.links.new(off.outputs[0],blend.inputs[1])
-    t.links.new(on.outputs[0],blend.inputs[2])
-    t.links.new(blend.outputs[0],t.nodes['Material Output'].inputs[0])
-    meshes={}
-    for key,(x,y,w,h,dx,dy) in frames.items():
-        mesh=bpy.data.meshes.new('Pixels • '+key)
-        corners=[(0,h),(w,h),(w,0),(0,0)]
-        mesh.from_pydata([((dx+i)/64,0,-(dy+j)/64/C) for i,j in corners],[],[(0,1,2,3)])
-        mesh.uv_layers.new().data.foreach_set('uv',[v for i,j in corners for v in ((x+i)/width,1-(y+j)/height)])
-        mesh.materials.append(mat)
-        meshes[key]=mesh
-    return meshes
+if solid:
+    extras()
+    write_stream()
+else:atlas()
 
 def build_maps():
-    paintings=painted_meshes()
+
     # Linked meshes keep every copy of an asset editable from the library.
     maps=json.loads((root/'maps.json').read_text())
     scene.name='00 • Town'
@@ -799,28 +846,21 @@ def build_maps():
         texmat.node_tree.links.new(tex.outputs[0],emit.inputs[0])
         texmat.node_tree.links.new(emit.outputs[0],nodes['Material Output'].inputs[0])
         deck.materials.append(texmat)
-        facade=bpy.data.collections.new(room+' • Pixel camera pass')
-        sc.collection.children.link(facade)
-        facade.hide_viewport=True
         for i,(key,x,y) in enumerate(m['objects']):
             obj=bpy.data.objects.new(f'{room} • {key} {i:03}',models[key][0].data)
             sc.collection.objects.link(obj)
-            if key in ("dock","bridge","wheat","greens"):obj.scale[1]=PITCH
+            if key in ('dock','bridge','wheat','greens'):obj.scale[1]=PITCH
             obj.location=(x/64-u,(v+h-y/64)*PITCH/S,0)
-            if key in paintings:
-                obj.hide_render=True
-                card=bpy.data.objects.new(obj.name+' • pixels',paintings[key])
-                facade.objects.link(card)
-                card.parent=obj
-                if key.startswith('wall'):card.scale[2]=PITCH
-        if room in ['inn','innUp','tavern','manor','manorUp','yard','warehouse','cellar','vault','barracks'] or room.startswith('home'):
-            for side in [-1,1]:
-                obj=bpy.data.objects.new(room+' • return wall',models['wall'][0].data)
-                sc.collection.objects.link(obj)
-                obj.location=(0 if side==1 else w,0 if side==1 else h*PITCH/S,0)
-                obj.rotation_euler[2]=side*pi/2
-                obj.scale[0]=h*PITCH/S
-        camera(sc,(w+2)*64,(h+4)*56,w*32,(h/2+1)*64*PITCH/S)
+        # Same physical dimensions as the runtime. A wider framing fits the whole scene.
+        for ob in sc.objects:
+            ob.scale.y*=.74;ob.location.y*=.74
+        exterior=room in ('town','north','camp','trail')
+        yaw=math.radians(24 if exterior else 15);pitch=math.radians(31 if exterior else 38)
+        camera(sc,1600,960,0,0)
+        cam=sc.camera;cam.data.type='PERSP';cam.data.lens=46;cam.data.name='Street perspective'
+        center=Vector((w/2,h*PITCH*.74/2/S,1.1))
+        cam.location=center+Vector((cos(pitch)*sin(yaw),-cos(pitch)*cos(yaw),sin(pitch)))*(max(w,h*1.3)*2.15+9)
+        cam.rotation_euler=(center-cam.location).to_track_quat('-Z','Y').to_euler()
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type=='VIEW_3D':

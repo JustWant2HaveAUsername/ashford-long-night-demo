@@ -4,7 +4,7 @@ function drawSpeech(id,a,text,point){
   const hues={stranger:270,keeper:42,burglar:12,ron:205,witness:159};
   const {left,top,tile,rise}=lastCamera;
   const o=motionPreference.matches?a:travel.pose({...a,id,type:'npc'},state);
-  const p=lastCamera.project?.((o.x+.5)*64,(o.y+1)*tileRise,96);
+  const p=lastCamera.project?.((o.x+.5)*64,(o.y+.55)*tileRise,96);
   const x=p?.x??left+(o.x+.5)*tile,y=p?.y??top+(o.y+1)*rise-1.5*tile;
   caption.hidden=false;
   if(caption.textContent!==text)caption.textContent=text;

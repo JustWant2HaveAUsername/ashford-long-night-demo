@@ -135,6 +135,7 @@ function drawWorld(room,state,pos,face,step,target,shot){
     actors=actors.map(o=>o.id===role&&!state.suspicion?{...o,reach:.68+.3*Math.sin(arm/96)}:o);
   }
   markObjects(room,actors,target,view,shot);
+  useSolidTerrain(stage.prepare());
   const previous=previousField;
   // The compatibility renderer caches the whole map. Invalidate it at
   // ten-minute intervals so a time jump cannot leave differently tinted tiles.
@@ -167,6 +168,7 @@ function drawWorld(room,state,pos,face,step,target,shot){
   if(stage.present({room,state,pos,shot,actors,target,layers,view})){
     ink.restore();previousField=null;return;
   }
+  if(!backdrop){ink.restore();drawField();return;}
   if(valley)drawNorthernWindow(view,partial?pos:null);
   else ink.drawImage(backdrop.image,0,0);
   ink.setTransform(unit,0,0,unit,view.x,view.y);

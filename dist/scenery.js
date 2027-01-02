@@ -38,7 +38,14 @@ function meadow(x,y,w,h,r){
 }
 function grassPatch(x,y,w,h,r){
   box(x,y,w,h,'#394f41');
-  if(relief.ready){
+  if(solidTerrain){
+    for(let j=0;j<1200;j++){
+      const u=x+r(w),v=y+r(h),t=r(4);
+      box(u,v,3+r(10),2+r(5),['#4c67476b','#142b3669','#83975352','#1b4a4466'][t]);
+      for(let i=0;i<4;i++)box(u+r(10),v+r(5),1+r(3),1,t%2?'#8aaf644a':'#0d253a76');
+    }
+  }
+  if(relief.ready&&!solidTerrain){
     ink.save();ink.globalAlpha=.38;
     relief.stamp('lawn',x,y+256);ink.restore();
   }
@@ -77,7 +84,7 @@ function roads(){
   ink.save();
   ink.beginPath();ink.ellipse(1120,800,230,152,0,0,Math.PI*2);ink.clip();
   bricks(885,644,470,318,'#82716a',12);
-  if(relief.ready){
+  if(relief.ready&&!solidTerrain){
     ink.globalAlpha=.58;
     relief.field('flagstone',884,644,470,318);
   }
@@ -106,6 +113,13 @@ function pave(routes,r,block){
         rim(x+1,y+1,31,15,c,shade(c,29),shade(c,-21));
         for(let k=0;k<12;k++)box(x+2+pick(24),y+2+pick(11),1+pick(5),1,k%2?'#44262c32':'#ffedbf36');
         for(const a of [0,30])box(x+a,y+1,2,1+pick(3),'#57403c');
+        if(solidTerrain){
+          for(let k=0;k<42;k++){
+            const a=x+2+pick(27),b=y+2+pick(11);
+            box(a,b,1+pick(3),1,pick(2)?'#f6dfaa38':'#301d2c42');
+          }
+          for(const a of [1,29])for(const b of [1,13])box(x+a,y+b,2,2,'#593f3f');
+        }
         if(!pick(4))stroke('#61433588',1,x+pick(4),y+5,x+6,y+7,x+5,y+10,x+11,y+12);
       }
     });
@@ -171,6 +185,7 @@ function townGround(layers){
     [33.3,14.2,8],[35.8,14.18,7],[4,6.14,3],[24,8.23,4],[28.2,8.23,5]]){
     for(let i=0;i<n;i++){
       const x=Math.round(col*64)+i*14,y=Math.round(row*64)+seed(5);
+      if(solidTerrain){layers.push({solid:'sprig',x,y,depth:row});continue;}
       ellipse(x,y,13,7,'#171d2dbb');
       for(let j=0;j<9;j++){
         const a=x+seed(20)-10,b=y-5-seed(10);
@@ -200,7 +215,9 @@ function townGround(layers){
   for(const [x,y,w] of [[4,2,4],[24,2,6],[4,14,3],[24,15,4],[12,15,2],[29,9,1],[33,3,4],[35,9,4],[49,10,3],[48,17,2]]){
     at(x*64,y*64,()=>{
       for(let k=0;k<2;k++)for(let i=2;i<w*64;i+=15){
-        const v=20+k*19+r(5);ellipse(i,v+3,10,5,'#292634');
+        const v=20+k*19+r(5);
+        if(solidTerrain){layers.push({solid:k?'sprig':'fern',x:x*64+i,y:y*64+v,depth:y+1});continue;}
+        ellipse(i,v+3,10,5,'#292634');
         for(let j=0;j<12;j++){
           const a=i-10+r(21),b=v-r(10);
           stroke(j%2?'#738945':'#46693d',3,i,v,a,b);box(a,b,3,1,'#bbc466');
@@ -232,8 +249,8 @@ function roomGround(room){
   const grand=room==='manor'||room==='manorUp';
   const stone=room==='cellar'||room==='vault',yard=room==='backyard',up=room==='innUp';
   at(l*64,t*64,()=>{
-    bricks(-19,-64,w+38,h+78,stone?'#404150':'#50404b');
-    bricks(-9,-63,w+18,94,stone?'#494755':yard?'#767174':'#70515a',13);
+    if(!solidTerrain)bricks(-19,-64,w+38,h+78,stone?'#404150':'#50404b');
+    if(!solidTerrain)bricks(-9,-63,w+18,94,stone?'#494755':yard?'#767174':'#70515a',13);
     ink.save();ink.beginPath();ink.rect(0,0,w,h);ink.clip();
     if(grand){
       for(let y=0;y<h;y+=32)for(let x=0;x<w;x+=32){
@@ -247,14 +264,14 @@ function roomGround(room){
       }else{
         carpet(54,73,284,261,'#762043');carpet(476,182,316,291,'#43274b');
       }
-    }else if(stone&&relief.ready)relief.field('flagstone',0,0,w,h);
+    }else if(stone&&relief.ready&&!solidTerrain)relief.field('flagstone',0,0,w,h);
     else if(stone)bricks(0,0,w,h,'#494957',17);
     else if(yard){
       meadow(0,0,w,h,r);bricks(120,166,646,298,'#796d65',18);
       bricks(197,464,58,h-464,'#78665c',16);
     }else{
       box(0,0,w,h,'#271c2a');
-      if(relief.ready)relief.field('floor',0,0,w,h);
+      if(relief.ready&&!solidTerrain)relief.field('floor',0,0,w,h);
       else for(let y=0;y<h;y+=16){
         for(let x=0;x<w;){
           const width=Math.min(w-x,64+r(116)),c=shade(room==='yard'?'#67494a':'#744b40',r(18)-9);
@@ -271,6 +288,12 @@ function roomGround(room){
       else carpet(245,h-222,w-480,128,color);
     }
     ink.restore();
+    if(solidTerrain){
+      const edge=ink.createLinearGradient(0,0,0,h);
+      for(const [k,c] of [[0,'#160e2399'],[.21,'#19162b20'],[.7,'#14122a0a'],[1,'#0f0e2166']])edge.addColorStop(k,c);
+      box(0,0,w,h,edge);
+      return;
+    }
     for(let i=0;i<cols;i++){
       const x=i*64;
       if(relief.ready){

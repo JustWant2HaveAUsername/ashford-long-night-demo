@@ -110,6 +110,7 @@ function tentGround(room){
         for(let i=0;i<m;i+=4)box(a+i,b+n,2,2+r(5),hem);
       }
     }
+    if(solidTerrain)return;
     // Roof slopes and seams converge at the ridge pole.
     box(0,-79,w,82,shade(cloth,-34));
     for(let i=0;i<w;i+=32){

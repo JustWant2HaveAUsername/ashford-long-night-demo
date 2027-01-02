@@ -18,7 +18,7 @@
 python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-在浏览器打开 [本地试玩页](http://127.0.0.1:8000/)。游戏使用 HTML、CSS、原生 JavaScript 和 Canvas 绘图，无需安装游戏依赖、构建或配置 API 密钥。
+在浏览器打开 [本地试玩页](http://127.0.0.1:8000/)。游戏使用 HTML、CSS、原生 JavaScript、WebGL 2 和 Canvas 绘图，无需安装游戏依赖、构建或配置 API 密钥。
 
 ## 操作
 
@@ -39,7 +39,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## 项目结构
 
-`dist/` 包含可直接运行和托管的完整游戏。游戏时钟与事件队列在 `timeline.js`，人物日程与换岗落点在 `routines.js`，世界事实、人物档案、知识来源和关系规则在 `lore.js`，剧情规则在 `game.js`，委托与结局约束在 `director-core.js`，背包、交付和委托进度在 `director.js`，镇内地图与居民在 `world.js` 和 `residents.js`，北郊地形、通行和分块渲染在 `north.js`，北门防线、渡口设施及河运仓周边场景在 `frontier.js`，五顶帐篷的内部布局、陈设与可调查物件在 `tents.js`，`pixels.js` 负责分层、局部透明和交互光点，`diorama.js` 与 `frames.js` 读取场景图集 `ashford.webp`，`people.js` 绘制角色与魔物，`art.js` 和 `scenery.js` 绘制建筑和地面，`details.js` 和 `furnishings.js` 绘制物件与家具。剧情过场见 `cutscenes.js`。见闻簿、对白回放和异闻录在 `journal.js`。
+`dist/` 包含可直接运行和托管的完整游戏。游戏时钟与事件队列在 `timeline.js`，人物日程与换岗落点在 `routines.js`，世界事实、人物档案、知识来源和关系规则在 `lore.js`，剧情规则在 `game.js`，委托与结局约束在 `director-core.js`，背包、交付和委托进度在 `director.js`，镇内地图与居民在 `world.js` 和 `residents.js`，北郊地形、通行和分块渲染在 `north.js`，北门防线、渡口设施及河运仓周边场景在 `frontier.js`，五顶帐篷的内部布局、陈设与可调查物件在 `tents.js`，`mesh.js` 从 `solids.js` 读取 Blender 实体网格，`stage.js` 负责相机、深度、遮挡与交互投影，`light.js` 负责材质和光影。`people.js` 绘制角色与魔物，`scenery.js` 和 `art.js` 绘制地表。`diorama.js`、`frames.js` 保留摆位信息，`pixels.js` 调度场景并在兼容模式使用 `ashford.webp`。剧情过场见 `cutscenes.js`。见闻簿、对白回放和异闻录在 `journal.js`。
 
 ## 声音与对白
 
@@ -68,7 +68,13 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ### 当前版本与更新记录
 
-**当前交接 · 透视与时段光影**　31 张地图使用 WebGL 2 分层透视，沿用原创像素建筑、Blender 道具和 2D 人物。地面、临街立面、侧墙、斜屋顶和人物按深度投影，增加接触阴影、投影、远雾、边缘景深、灯晕和微尘。重铺镇内石路，补了路灯、花丛及边缘远景。路灯和花丛为装饰，不增设碰撞。走速、剧情、存档和 AI 接口未改动。原 30° 图集继续作为美术来源，网页没有自由旋转镜头。没有引入参考视频的素材、角色或代码。
+**当前交接 · 实体模型与斜向透视**　31 张地图共用 171 种 Blender 模型。网页直接绘制封闭的三维构件。房屋有背墙、山墙、屋梁、逐片搭接的屋瓦、老虎窗、凹入的窗格和门板、窗台、花箱、吊牌与五金。室内墙体、隔间、桌椅、柜架和桌上小物按同一视角投影。树木、作物、桥、船、码头和绞盘也使用实体模型。地面保留绘制层，更新石路、木板、草地和室内地面。人物、魔物与对白立绘保持 2D。木纹、石缝和树叶纹理随物体表面投影，沿用灰渡镇的原创配色。
+
+**视角与遮挡**　室外从水平向下 31°、侧转 24°，室内俯角 38°、侧转 15°，相机跟随角色，未开放自由旋转。地面和物体共用深度测试，屋顶或树冠挡住主角时只在附近淡出。调整脚底、过场人物、对白、光点和交互框的位置。门位、八向行走、任务、存档和 AI 规则维持原样。WebGL 2 不可用时保留 Canvas 兼容画面。[场景工程与重建步骤](tools/scenery/README.md)包含图集兼容路径和几何导出说明。
+
+**实体验证与待办**　重开 Blender 3.6.23 工程检查 31 台透视相机、3,806 个场景实例及模型库。171 个模型均通过封闭网格检查，导出的 38,392 个闭合构件和 580,188 个三角形为模型库总量。网页与工程导出的几何数据逐字节一致。Chrome 检查四个时段、屋后可见性、设备丢失回退、136 个光点、输入与横竖屏。北郊 670 步路线通过，峰值 16 块地面缓存。另通过 1,283 项交互与 482 项门位检查，正式版源码和两份本地单文件版均跑通剧情回归。移动端为桌面 Chrome 模拟，仍需低端真机检查显存、首载和连续行走帧率。后续角色替换等画师交付，RSI 实验未变。
+
+**上一版 · 透视与时段光影**　31 张地图使用 WebGL 2 分层透视，沿用原创像素建筑、Blender 道具和 2D 人物。地面、临街立面、侧墙、斜屋顶和人物按深度投影，增加接触阴影、投影、远雾、边缘景深、灯晕和微尘。重铺镇内石路，补了路灯、花丛及边缘远景。路灯和花丛为装饰，不增设碰撞。走速、剧情、存档和 AI 接口未改动。原 30° 图集继续作为美术来源，网页没有自由旋转镜头。没有引入参考视频的素材、角色或代码。
 
 **时间与兼容性**　游戏时间从 18 时夕照逐渐过渡到暮紫和午夜蓝，翌日 6 时切换光向和晨光。室内保留独立暖光。门窗、站灯、烛火和火盆按场景位置照亮周边。等候、过场和读档以游戏时钟为准。WebGL 2 不可用时自动回退 Canvas 正交镜头与简化昼夜色调。开启减少动态效果后关闭飘尘。技术细节、构建和光影回归见[场景文档](tools/scenery/README.md)。
 
@@ -148,7 +154,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 | 版本 | 已实现 | 验证与限制 |
 | --- | --- | --- |
-| 场景模型与步态 | Blender 正交渲染、遮挡淡化、步态按路程推进、角色素材交付规范 | Blender 图集由仓库脚本生成，网页采用 WebGL 2 透视与 Canvas 兼容渲染 |
+| 场景模型与步态 | Blender 实体网格、遮挡淡化、步态按路程推进、角色素材交付规范 | WebGL 2 实例化透视渲染，Canvas 兼容版保留正交图集 |
 | 第九阶段 · 导演与行囊 | 人物委托、线索合流、实物交付、动态异闻录与午夜自动推进 | 首版从已实现的目标与物品中组合，暂不生成新地图和新事件脚本 |
 | 第八阶段 · 全镇角色 | 25 名角色、独立记忆、主动相遇、短暂停步、让路、日程恢复和回放 | 非对话行动由本地规则决定。人物的固定选项已在第九阶段撤下 |
 | 第七阶段 · 罗恩 RSI | 受限策略组合、开发与保留题对照、逐轮日志、回放与回退 | 本地实验，未发布候选策略。仍需扩大独立样本和人工校准 |
@@ -527,7 +533,7 @@ node tests/world.cjs && node tests/stride.cjs && node tests/timeline.cjs && node
 node tests/travel.cjs && node tests/commands.cjs && node tests/street.cjs
 node tests/lore.cjs && node tests/people.cjs && node tests/night.cjs
 node tests/court.cjs && node tests/movement.cjs && node tests/controls.cjs
-node tests/render.cjs && node tests/cloud.cjs
+node tests/solids.cjs && node tests/lighting.cjs && node tests/render.cjs && node tests/cloud.cjs
 node tests/ron.cjs && node tests/ron-play.cjs && node tests/evaluation.cjs && node tests/agents.cjs && node tests/rsi.cjs && node tests/study.cjs
 ```
 

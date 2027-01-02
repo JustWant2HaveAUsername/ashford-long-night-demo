@@ -34,7 +34,7 @@ const assert=require('node:assert/strict');
     assert.equal(new Set(colors.map(String)).size,4);
     await page.evaluate(()=>{
       state=fresh();pos=[7,6];render();
-      const p=lastCamera.project(7.5*64,7*56,60);
+      const p=lastCamera.project(7.5*64,7*56-25,52);
       const read=()=>{
         const gl=$('stage').getContext('webgl2');
         const px=new Uint8Array(20*50*4);
@@ -42,12 +42,21 @@ const assert=require('node:assert/strict');
         return px;
       };
       const withHero=read();
+      // Hold the lens fixed so a camera change cannot pass as a visible actor.
+      const frame=stageCamera(area,pos,null,true),makeCamera=stageCamera;
+      stageCamera=()=>frame;
       drawWorld(area,state,pos,face,0,null,{actors:[],hideHero:true});
+      stageCamera=makeCamera;
       const empty=read();
       if(!withHero.some((c,i)=>Math.abs(c-empty[i])>70))throw Error('actor hidden by roof');
       for(const room of Object.keys(scenes)){
         area=room;pos=[...start[room]];render();
-        if(!stage.visible||$('stage').getContext('webgl2').getError())throw Error('GL '+room);
+        if(!stage.visible||!solidTerrain||$('stage').getContext('webgl2').getError())throw Error('GL '+room);
+        if(backdrop.layers.some(l=>!solids[l.solid||l.key]))throw Error('flat prop '+room);
+        const {project}=lastCamera,x=pos[0]*64,y=pos[1]*56;
+        const foot=project(x,y),east=project(x+64,y),south=project(x,y+56);
+        if(!(east.y>foot.y&&south.x<foot.x&&south.scale>foot.scale&&east.depth<foot.depth))
+          throw Error('lens lacks yaw or perspective '+room);
       }
     });
     await page.evaluate(()=>$('stage').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());

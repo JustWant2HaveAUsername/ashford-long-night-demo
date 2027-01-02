@@ -277,6 +277,7 @@ function manorCourt(b){
   at(b.door*64+32,(b.y+b.h)*64,()=>{
     bricks(-79,0,158,191,'#ad9180',18);
     carpet(-34,6,68,169,'#912b43');
+    if(solidTerrain)return;
     for(const s of [-1,1]){
       at(s*178,86,()=>{
         for(const [radius,c] of [[75,dark],[72,'#d5b58c'],[66,'#716061'],[61,'#1a3533']])

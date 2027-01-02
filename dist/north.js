@@ -175,9 +175,9 @@ function northTerrain(l,t){
   pave(routes,rng(319),[l,t]);
   if(t<=24&&t+8>=15)riverSection(l,t);
   if(l<=16&&t<=8)beastTracks();
-  if(l>=16&&l<=24&&t>=8&&t<=16)washout();
+  if(!solidTerrain&&l>=16&&l<=24&&t>=8&&t<=16)washout();
   scan((tile,i,j,x,y,n)=>{
-    if((tile==='wheat'||tile==='greens')&&!relief.stamp(tile,x,y+64))northSprite(tile+n,64,64,()=>cropTile(tile,n),x,y);
+    if(!solidTerrain&&(tile==='wheat'||tile==='greens')&&!relief.stamp(tile,x,y+64))northSprite(tile+n,64,64,()=>cropTile(tile,n),x,y);
   });
 }
 // One reference per object, shared sprites per variant. Don't cut a tree
@@ -207,7 +207,7 @@ function northDecoration(layers,tile,i,j,x,y,n,grid){
     else{
       const r=rng(i*881+j*479);
       conifer(layers,x+24+r(18),y+44+r(14),(i+j)%2);
-      if(!r(5))place('fern'+n,88,82,()=>shrub(44,52,27,rng(n+838)),x-9,y-8);
+      if(!r(5))solidTerrain?layers.push({solid:'fern',x:x+35,y:y+44,depth:j+1}):place('fern'+n,88,82,()=>shrub(44,52,27,rng(n+838)),x-9,y-8);
     }
   }
   if(tile==='rock')place('ledge'+n,84,100,()=>northRock(n),x-10,y-36);
@@ -352,6 +352,7 @@ function riverSection(l,t){
     northSprite('river'+signature,64,height+80,()=>waterBand(...signature),i*64,top*64-40);
   }
   if(relief.ready){
+    if(solidTerrain)return;
     if(l>=8&&l<=16&&t>=8&&t<=24)relief.stamp('bridge',16*64,24*64);
     if(l>=32){
       for(const a of [103,216]){

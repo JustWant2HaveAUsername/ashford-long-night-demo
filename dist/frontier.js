@@ -120,11 +120,13 @@ function wildGround(room,layers){
     else if(type==='bench'){
       const seat=northImage('campSeat',64,80,()=>at(0,16,()=>drawProp({type,x:i,y:j},room)));
       scenery(layers,seat,x,y-16,y+64);
-    }else if(type==='pine'&&grid[j-1]?.[i]==='moss')shrub(x+32,y+53,32,r);
+    }else if(solidTerrain&&type==='pine'&&grid[j-1]?.[i]==='moss')relief.layer(layers,'bush',x,y+64);
+    else if(type==='pine'&&grid[j-1]?.[i]==='moss')shrub(x+32,y+53,32,r);
     else northDecoration(layers,type,i,j,x,y,(i+j*7)%5,grid);
   }
   if(room==='trail'){
     for(const [i,j] of [[16,15],[14,17],[11,12],[6,14],[5,10],[8,9],[11,7],[4,5],[6,3],[19,18]]){
+      if(solidTerrain){layers.push({solid:'mushrooms',x:64*i+31,y:64*j+54,depth:j+1});continue;}
       at(64*i+31,64*j+54,()=>{
         radiance(0,0,78,'#46d1af34');
         for(let k=0;k<5;k++){
@@ -140,6 +142,11 @@ function wildGround(room,layers){
   if(!relief.ready){
   const pavilion=surface(340,276,()=>at(170,256,chiefTent));
   scenery(layers,pavilion,x*64+32-170,(y+1)*64-256,(y+1)*64);
+  }
+  if(solidTerrain){
+    layers.push({solid:'spit',x:736,y:672,depth:11});
+    for(const x of [9,13])layers.push({solid:'flag',x:x*64+32,y:1076,depth:17});
+    return;
   }
   const spit=surface(100,116,()=>at(50,96,()=>{
     for(const d of [-1,1]){

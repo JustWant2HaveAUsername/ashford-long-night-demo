@@ -1,3 +1,6 @@
+const streetPosts=[[3.54,12.44],[11.25,12.05],[9.79,14.82],[15.62,10.23],[19.48,10.23],
+    [15.36,15.32],[20.72,15.31],[22.48,14.44],[30.65,14.39],
+    [33.36,8.12],[39.56,13.66],[44.39,9.74],[46.61,9.74],[13.9,19.7],[22.14,19.9],[32.4,18.6],[48.3,18.7]];
 // Perspective stage. X and Y are the unzoomed 64 × 56 ground coordinates,
 // Z is the height above the floor in projected artwork pixels.
 const stage=(()=>{
@@ -11,23 +14,27 @@ const stage=(()=>{
     }
   }
   screen.addEventListener('webglcontextlost',e=>{
-    e.preventDefault();renderer=null;unavailable=true;hide();previousField=null;refresh();
+    e.preventDefault();renderer=null;unavailable=true;useSolidTerrain(false);hide();previousField=null;refresh();
   });
   screen.addEventListener('webglcontextrestored',()=>{unavailable=false;refresh()});
+  function prepare(){
+    if(unavailable||!relief.ready||typeof solids==='undefined')return false;
+    try{renderer??=createStage(screen);return true;}
+    catch(error){console.warn('3D unavailable',error);unavailable=true;return false;}
+  }
   function present(scene){
-    if(unavailable||!relief.ready)return false;
+    if(!solidTerrain)return false;
     try{
-      renderer??=createStage(screen);
       renderer(scene);
       screen.hidden=false;canvas.style.opacity='0';
       return true;
     }catch(error){
       console.warn('Switching to the canvas map',error);
-      unavailable=true;hide();glintKey='';previousField=null;
+      unavailable=true;useSolidTerrain(false);hide();glintKey='';previousField=null;
       return false;
     }
   }
-  return {present,hide,refresh,get visible(){return !screen.hidden}};
+  return {prepare,present,hide,refresh,get visible(){return !screen.hidden}};
 })();
 
 function createStage(screen){
@@ -55,7 +62,8 @@ function createStage(screen){
     g.enableVertexAttribArray(i);g.vertexAttribPointer(i,n,g.FLOAT,false,40,offset);offset+=4*n;
   }
   g.bindVertexArray(null);
-  const textures=new Map(),targets=[];
+  const textures=new Map(),targets=[],meshes=createMeshes(g),depth=g.createRenderbuffer();
+  let split;
   function allocate(){
     const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);
     for(const mode of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,mode,g.LINEAR);
@@ -82,6 +90,11 @@ function createStage(screen){
       g.texImage2D(g.TEXTURE_2D,0,g.RGBA,width,height,0,g.RGBA,g.UNSIGNED_BYTE,null);
       g.bindFramebuffer(g.FRAMEBUFFER,fb);
       g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,id,0);
+      if(scale===1){
+        g.bindRenderbuffer(g.RENDERBUFFER,depth);
+        g.renderbufferStorage(g.RENDERBUFFER,g.DEPTH24_STENCIL8,width,height);
+        g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_STENCIL_ATTACHMENT,g.RENDERBUFFER,depth);
+      }
       if(g.checkFramebufferStatus(g.FRAMEBUFFER)!==g.FRAMEBUFFER_COMPLETE)throw Error('scene buffer');
       targets.push({fb,id,width,height});
     }
@@ -90,9 +103,9 @@ function createStage(screen){
     g.bindFramebuffer(g.FRAMEBUFFER,t?.fb??null);g.viewport(0,0,t?.width??screen.width,t?.height??screen.height);
   }
   let tick=0,vertices=new Float32Array(60*1024),length=0,batches=[];
-  const white=[1,1,1,1],atlas=relief.sheet;
-  // Mode IDs shared with optics.fragment: floor 0, opaque scenery 1,
-  // shadow 2, light pool 3, actor 4, luminous fixture 5, effects 6.
+  const white=[1,1,1,1],unitTexture=surface(1,1,()=>box(0,0,1,1,"#fff"));
+  // Mode IDs shared with optics.fragment: floor 0, tracks 1, shadow 2,
+  // light pool 3, actor 4, effects 6, meshes 7, projected silhouettes 8.
   // Submit the ground and depth-sorted scenery as consecutive texture batches.
   function quad(image,mode,tint,rect,a,b,c,d,add=false){
     const [x,y,w,h]=rect;
@@ -115,18 +128,19 @@ function createStage(screen){
   }
   function pool(x,y,z,rx,ry,color,vertical=false){
     const point=(s,t)=>vertical?[x+s*rx,y,z-t*ry]:[x+s*rx,y+t*ry,z];
-    quad(atlas,3,color,[0,0,atlas.width,atlas.height],point(-1,-1),point(1,-1),point(1,1),point(-1,1),color[0]>.5);
+    quad(unitTexture,3,color,[0,0,unitTexture.width,unitTexture.height],point(-1,-1),point(1,-1),point(1,1),point(-1,1),color[0]>.5);
   }
   function render(camera,sky,inside,lamps,people,flash){
-    const {x,y,zoom,pitch,width,height,focus,project,distance}=camera;
+    const {x,y,zoom,width,height,focus,project,distance}=camera;
     const ratio=Math.min(devicePixelRatio||1,1.65,Math.sqrt(1600000/(width*height)));
     resize(Math.round(width*ratio),Math.round(height*ratio));
     target(targets[0]);
-    g.clearColor(.062,.052,.098,1);g.clear(g.COLOR_BUFFER_BIT);
+    g.clearColor(.062,.052,.098,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT|g.STENCIL_BUFFER_BIT);
     scene.use();g.bindVertexArray(vao);g.bindBuffer(g.ARRAY_BUFFER,buffer);
     g.bufferData(g.ARRAY_BUFFER,vertices.subarray(0,length),g.STREAM_DRAW);
     g.uniform4f(scene.at('camera'),x,y,zoom,2/height);
-    g.uniform3f(scene.at('lens'),pitch,1/distance,2/width);
+    g.uniform4fv(scene.at('basis'),camera.basis);
+    g.uniform3f(scene.at('lens'),inside?.25:sky.cast*.69,1/distance,2/width);
     g.uniform3fv(scene.at('sun'),sky.sun);
     g.uniform3fv(scene.at('mist'),sky.mist);
     const weather=[sky.gold,sky.night,+inside,sky.lamps];
@@ -135,19 +149,23 @@ function createStage(screen){
     if(lamps.length)g.uniform3fv(scene.at('lamps[0]'),lamps.flat());
     const cuts=new Float32Array(16);
     people.slice(0,4).forEach(({x,y},i)=>{
-      const p=project(x,y,57);
-      cuts.set([p.x*ratio,(height-p.y)*ratio,y,p.scale*ratio*74],4*i);
+      const p=project(x,y,52);
+      cuts.set([p.x*ratio,(height-p.y)*ratio,p.depth,p.scale*ratio*72],4*i);
     });
     g.uniform4fv(scene.at('subject[0]'),cuts);
-    g.enable(g.BLEND);
+    g.enable(g.BLEND);g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL);
     for(let i=0;i<batches.length;i++){
+      // Opaque ground hides foundations below the waterline. Pools and
+      // silhouettes are decals and must not overwrite that depth.
+      if(i<split&&vertices[batches[i].start*10+9]!==0)g.disable(g.DEPTH_TEST);
+      if(i===split){g.disable(g.DEPTH_TEST);meshes.draw(scene);g.bindVertexArray(vao);}
       const {image,start,add}=batches[i];
       g.blendFunc(g.SRC_ALPHA,add?g.ONE:g.ONE_MINUS_SRC_ALPHA);
       g.bindTexture(g.TEXTURE_2D,texture(image));
       g.drawArrays(g.TRIANGLES,start,(batches[i+1]?.start??length/10)-start);
     }
     batches=[];length=0;
-    g.disable(g.BLEND);g.bindVertexArray(null);
+    g.disable(g.BLEND);g.bindVertexArray(null);g.depthMask(true);g.disable(g.DEPTH_TEST);
     blur.use();
     for(let i=0;i<2;i++){
       target(targets[i+1]);g.bindTexture(g.TEXTURE_2D,targets[i].id);
@@ -164,30 +182,19 @@ function createStage(screen){
     g.uniform4fv(grade.at('flash'),flash?flash.slice(1).match(/../g).map(c=>parseInt(c,16)/255):[0,0,0,0]);
     g.drawArrays(g.TRIANGLES,0,3);
     for(const [image,entry] of textures){
-      if(entry.used===tick||image===atlas||image===townBackdrop?.image)continue;
+      if(entry.used===tick||image===unitTexture||image===townBackdrop?.image)continue;
       if(!image.width||image.width>1024||tick-entry.used>24||textures.size>96){
         textures.delete(image);g.deleteTexture(entry.id);
       }
     }
     tick++;
   }
-  const lightPost=surface(56,126,()=>{
-    ellipse(28,118,12,5,dark);rim(20,104,16,15,'#494258');
-    timber(24,29,8,79,'#402a35');
-    for(const y of [31,37,88,101,112])rim(21,y,14,4,'#bb7445',gold,'#432936');
-    lamp(28,21);rim(26,1,4,8,'#9b6642',ivory,dark);
-  });
   const approach=surface(320,512,()=>{
     meadow(0,0,320,512,rng(1449));
     for(let i=0;i<512;i+=10){
       const w=76+Math.round(13*Math.sin(i/60));
       bricks(160-w,i,w*2,10,'#826d62',10,i+96);
     }
-  });
-  const side=surface(160,128,()=>{
-    bricks(0,0,160,128,'#705865',10);
-    for(let x=0;x<=150;x+=30)timber(x,0,10,128,'#502d35');
-    for(let y=0;y<122;y+=54)timber(0,y,160,9);
   });
   const arc=surface(112,80,()=>{
     at(12,10,()=>{
@@ -211,15 +218,12 @@ function createStage(screen){
     if(!dynamic)sprites.set(key,image);
     return image;
   }
-  const posts=[[3.54,12.44],[11.25,12.05],[9.79,14.82],[15.62,10.23],[19.48,10.23],
-    [15.36,15.32],[20.72,15.31],[22.48,14.44],[30.65,14.39],
-    [33.36,8.12],[39.56,13.66],[44.39,9.74],[46.61,9.74],[13.9,19.7],[22.14,19.9],[32.4,18.6],[48.3,18.7]];
   return function draw({room,state,pos,shot,actors,target:selection,layers,view}){
     const outdoor=room==='town'||room==='north'||isWild(room);
     const inside=!outdoor&&room!=='backyard';
     const camera=stageCamera(room,pos,shot,outdoor),sky=skyAt(state);
     const {project,x:cx,y:cy,width,height}=camera;
-    const items=[],people=[],lights=[];
+    const items=[],people=[],lights=[],models=[];
     const field=$('drift');
     if(!field.childElementCount){
       const roll=rng(882);
@@ -238,12 +242,16 @@ function createStage(screen){
       lights.push({x,y,z,strength,r,dist:Math.hypot(x-cx,y-cy)});
     };
     function add(key,x,y,dx=0,dy=0,image=null,mode=1,obj=null){
-      const rect=key?blenderFrames[key]:[0,0,image.width,image.height,dx,dy];
+      if(key){
+        if(meshes.add(camera,key,x,y))models.push({key,x,y});
+        return;
+      }
+      const rect=[0,0,image.width,image.height,dx,dy];
       const [,,w,h,l,t]=rect;
       const p=project(x+l+w/2,y,-t);
       const margin=220*p.scale;
       if(p.x+(w*.5)*p.scale<-margin||p.x-w*.5*p.scale>width+margin||p.y>height+margin||p.y+h*p.scale<-margin)return;
-      items.push({image:image||atlas,key,x,y,rect,mode,obj});
+      items.push({image:image||unitTexture,key,x,y,rect,mode,obj});
     }
     if(room==='north'){
       drawNorthernWindow(view,null,(image,x,y)=>floor(image,x,y,512,8*tileRise));
@@ -259,9 +267,12 @@ function createStage(screen){
       const cols=room==='north'?northCols:room==='town'?COLS:24;
       const rows=room==='north'?northRows:room==='town'?ROWS:22;
       if(room==='town'&&cy<900)floor(approach,15*64,-512,320,512);
-      const pine=(i,j)=>add('pine'+((i*47+j*19)&3),i*64+((i*19+j*31)&15),j*tileRise);
-      if(cy<900)for(let j=-8;j<=0;j++)for(let i=-3;i<cols+3;i++){
-        if(room==='town'&&i>=16&&i<=18)continue;
+      const pine=(i,j)=>{
+        if(Math.abs(i*64-cx)>1860||Math.abs(j*tileRise-cy)>1580)return;
+        add('pine'+((i*47+j*19)&3),i*64+((i*19+j*31)&15),j*tileRise+((i*11+j*19)&23));
+      };
+      if(cy<1500)for(let j=-22;j<=0;j++)for(let i=-16;i<cols+12;i++){
+        if(room==='town'&&i>=16&&i<=18&&j>=-8)continue;
         pine(i,j);
       }
       if(cy>rows*tileRise-600){
@@ -271,20 +282,26 @@ function createStage(screen){
           pine(i,j);
         }
       }
-      for(let j=1;j<=rows+1;j++)for(const i of [-3,-2,-1,cols,cols+1,cols+2])pine(i,j);
+      if(cx<1500||cx>cols*64-1200){
+        for(let j=1;j<=rows+9;j++)for(let i=1;i<=15;i++){
+          if(cx<1500)pine(-i,j);
+          if(cx>cols*64-1200)pine(cols+i-1,j);
+        }
+      }
     }
+    stageSolids(room,add);
     for(const l of backdrop.layers){
-      const base=l.depth*tileRise,rect=blenderFrames[l.key];
-      const y=l.y-l.depth*64;
-      if(rect)add(l.key,l.x-rect[4],base+y-rect[5],0,0,null,/^house|^tower|^watch|^tent|^teal|^pavilion|^warehouse|^outpost|^firepit/.test(l.key)?5:1);
-      else add(null,l.x,base,0,y,l.image);
+      if(l.solid)add(l.solid,l.x,l.y*groundScale);
+      else if(l.key){
+        const rect=blenderFrames[l.key];
+        add(l.key,l.x-rect[4],(l.y-rect[5])*groundScale);
+      }
     }
     if(room==='north'&&cy>650&&cy<1640){
       for(const a of [16.16,18.84])for(const b of [18,21,24])addLight(a*64,b*tileRise,17,.52,71);
     }
     if(room==='town'){
-      for(const [a,b] of posts){
-        add(null,a*64,b*tileRise,-28,-118,lightPost,5);
+      for(const [a,b] of streetPosts){
         addLight(a*64,b*tileRise,97,1.18,116);
       }
       for(const b of buildings){
@@ -310,19 +327,23 @@ function createStage(screen){
       }
     }
     for(const o of layers){
-      const x=o.x*64,y=(o.y+(o.h||1))*tileRise;
+      const x=o.x*64;let y=(o.y+(o.h||1))*tileRise;
       if(o.key){
-        add(o.key,x,y,0,0,null,5);
+        add(o.key,x,y);
         if(o.key==='gate'||o.key==='sealed')for(const a of [32,288])addLight(x+a,y,48);
         continue;
       }
       if(o.type==='facade'||o.type==='branch')continue;
       const npc=o.type==='npc',living=npc||o.type==='beast'||o.type==='monster';
+      if(living)y-=25;
       if(npc&&((o.role??o.id)==='hero'||Math.hypot(o.x-pos[0],o.y-pos[1])<1.6))people.push({x:x+32,y});
-      if(o.image){add(null,x,y,0,-o.image.height,o.image);continue;}
+      if(o.image)throw Error('Unmodelled layer in '+room);
       const key=relief.prop(o,room);
       const lit=['standardLight','fire','markedLamp','window'].includes(o.type);
-      if(!living&&blenderFrames[key])add(key,x,y-4,0,0,null,lit?5:1,o);
+      if(!living&&o.type!=='tracks'){
+        if(!solids[key])throw Error('Missing mesh '+key);
+        add(key,x,y-4);
+      }
       else{
         const p=project(x+32,y,0);
         if(p.x<-250||p.x>width+250||p.y<-200||p.y>height+400)continue;
@@ -332,7 +353,7 @@ function createStage(screen){
       if(lit)addLight(x+32,y,o.type==='fire'?27:81,o.type==='fire'?1.7:.95,104);
       if(o.type==='counter'&&room==='inn')for(const i of [25,229])addLight(x+i,y,78,.85,65);
     }
-    for(const {key,x,y} of items){
+    for(const {key,x,y} of models){
       if(key==='tower')addLight(x+32,y,42,.8);
       if(key==='firepit')addLight(x+32,y,29,2,132);
       if(key==='watch')addLight(x+64,y,89);
@@ -349,10 +370,10 @@ function createStage(screen){
     for(const {image,x,y,rect,key,mode,obj} of items){
       if(['tracks','exit','window','passage','partition'].includes(obj?.type)||key==='door')continue;
       const [,,w,h,l,t]=rect;
-      const actor=mode===4,house=key?.startsWith('house');
+      const actor=mode===4;
       const a=x+l,b=a+w;
       const shadow=inside?.22:sky.cast*(actor?.72:.54);
-      const cast=(X,H)=>[X+H*shadow,y+H*(inside?.11:house?.15:.31),0];
+      const cast=(X,H)=>[X+H*shadow,y+H*(inside?.11:.31),0];
       quad(image,2,[.034,.024,.102,inside?.26:.42-night*.16],rect,cast(a,-t),cast(b,-t),cast(b,-t-h),cast(a,-t-h));
       pool((a+b)*.5,y+Math.min(-6,t+h-4),0,actor?43:w*.74,actor?15:Math.min(45,w*.38),[.03,.02,.07,.69]);
     }
@@ -360,7 +381,11 @@ function createStage(screen){
     // Put luminous air at the depth of its source so nearer roofs, trees
     // and actors occlude it. A distant lamp must never shine through a roof.
     for(const light of lights)items.push({light,y:light.y+.05});
-    items.sort((a,b)=>a.y-b.y);
+    split=batches.length;
+    batches.push({image:unitTexture,add:false,start:length/10});
+    const [co,si]=camera.basis;
+    const depth=o=>(o.light?.x??o.x+32)*si+o.y*1.48*co;
+    items.sort((a,b)=>depth(a)-depth(b));
     for(const {image,x,y,rect,key,mode,light} of items){
       if(light){
         const {x,y,z,strength,r}=light,a=ambientLamp*strength;
@@ -369,25 +394,17 @@ function createStage(screen){
         if(strength>.7)pool(x,y,z,10,13,[1,.88,.42,.42*a],true);
         continue;
       }
-      const [u,v,w,h,l,t]=rect;
-      const a=x+l,b=a+w,top=-t,bottom=-t-h;
-      const house=key?.startsWith('house')?buildings[Number(key.slice(5))]:null;
-      if(house||['barn','warehouse','outpost'].includes(key)){
-        const e=({inn:190,manor:211,yard:167,tavern:132})[house?.kind]||119;
-        const run=(top-e)*.93,back=y-run;
-        const edge=cx<x?x+4:x+(house?house.w*64:w-20)-4;
-        if(cx<x||cx>b){
-          quad(side,1,[.64,.66,.78,1],[0,0,160,128],[edge,back,e],[edge,y,e],[edge,y,0],[edge,back,0]);
-        }
-        // The upper plane recedes into the lot. Its front edge shares exactly
-        // the same two coordinates as the timber wall, including during pans.
-        const peak=top-run*.53;
-        quad(image,mode,white,[u,v,w,top-e],[a,back,peak],[b,back,peak],[b,y,e],[a,y,e]);
-        quad(image,mode,white,[u,v+top-e,w,e-bottom],[a,y,e],[b,y,e],[b,y,bottom],[a,y,bottom]);
-      }else quad(image,mode,white,rect,[a,y,top],[b,y,top],[b,y,bottom],[a,y,bottom]);
+      const [,,w,h,l,t]=rect;
+      const center=x+l+w/2;
+      const point=(u,z)=>[center+u*co,y-u*si/1.48,z];
+      if(mode===4){
+        quad(image,mode,white,rect,point(-w/2,-t),point(w/2,-t),point(w/2,-t-h),point(-w/2,-t-h));
+      }else{
+        quad(image,mode,white,rect,[x+l,y+t,1],[x+l+w,y+t,1],[x+l+w,y+t+h,1],[x+l,y+t+h,1]);
+      }
     }
     if(shot?.slash){
-      const x=shot.slash[0]*64-12,y=(shot.slash[1]+1)*tileRise;
+      const x=shot.slash[0]*64-12,y=(shot.slash[1]+.55)*tileRise;
       quad(arc,6,white,[0,0,112,80],[x,y,74],[x+112,y,74],[x+112,y,-6],[x,y,-6]);
     }
     const sources=lights.sort((a,b)=>a.dist/a.strength-b.dist/b.strength).slice(0,12).map(l=>[l.x,l.y,l.strength]);
@@ -399,46 +416,43 @@ function createStage(screen){
 function stageCamera(room,pos,shot,outdoor){
   const width=innerWidth,height=innerHeight;
   const {tile,left,top}=lastCamera;
-  const pitch=outdoor?.78:.93;
-  const distance=height*(outdoor?2.85:5.5);
-  let zoom=tile/64*(outdoor?.92:1);
-  if(outdoor&&!shot?.hideHero){
-    if(room==='town'&&width>height){
-      const manor=buildings.find(b=>b.kind==='manor');
-      const approach=Math.max(0,1-Math.abs(pos[1]-manor.y-manor.h)/4)*Math.max(0,1-Math.abs(pos[0]-manor.door)/7);
-      zoom*=1-.105*approach;
-    }
-    zoom=Math.max(zoom,height/(19*tileRise*pitch),width/(19*64));
-  }
+  const pitch=(outdoor?31:38)*Math.PI/180,yaw=(outdoor?24:15)*Math.PI/180;
+  const basis=[Math.cos(yaw),Math.sin(yaw),Math.cos(pitch),Math.sin(pitch)];
+  const [co,si,cp,sp]=basis;
+  const distance=Math.max(width*1.08,height*(outdoor?2:2.5));
+  const zoom=Math.max(tile/64*(outdoor?.82:.88),height/(outdoor?1120:1010));
   let x=(width/2-left)*64/tile,y=(height/2-top)*64/tile;
-  if(outdoor&&!shot?.hideHero){
-    const cols=room==='town'?COLS:room==='north'?northCols:24;
-    const rows=room==='town'?ROWS:room==='north'?northRows:22;
-    const w=width/(2*zoom)*1.14,h=height/(2*zoom*pitch);
-    const lift=Math.max(0,(pos[1]+.5)*tileRise-y);
-    x=Math.max(w,Math.min(cols*64-w,(pos[0]+.5)*64));
-    y=Math.max(.77*h,Math.min(rows*tileRise-h*.86,(pos[1]+.5)*tileRise-Math.max(lift*1.28,h*.25)));
-    // At a map edge let the distant trees give way to darkness before losing the hero.
-    y=Math.min(y,(pos[1]+.5)*tileRise+h*.27);
-    y=Math.max(y,(pos[1]+1)*tileRise-h*(width<height?.32:.47));
-    x=Math.max((pos[0]+.5)*64-width*.36/zoom,Math.min(x,(pos[0]+.5)*64+width*.36/zoom));
+  if(!shot?.hideHero){
+    const lift=height*(width<height?.042:outdoor?.133:.094)/zoom/sp;
+    x=(pos[0]+.5)*64-lift*si;
+    y=(pos[1]+.55)*tileRise-lift*co/1.48;
   }
   const project=(u,v,z=0)=>{
-    const dy=(v-y)*pitch,scale=zoom/Math.max(.24,1-dy*zoom/distance);
-    return {x:width/2+(u-x)*scale,y:height/2+(dy-z)*scale,scale};
+    const dx=u-x,dy=(v-y)*1.48,f=dx*si+dy*co;
+    const w=Math.max(.1,1-(f*cp+z*sp)*zoom/distance),scale=zoom/w;
+    return {x:width/2+(dx*co-dy*si)*scale,y:height/2+(f*sp-z*cp)*scale,scale,depth:.9-.34/w};
   };
-  const focus=shot?.hideHero?{x:width/2,y:height/2}:project((pos[0]+.5)*64,(pos[1]+1)*tileRise,58);
+  const focus=shot?.hideHero?{x:width/2,y:height/2}:project((pos[0]+.5)*64,(pos[1]+.55)*tileRise,58);
   lastCamera.project=project;
-  return {x,y,zoom,pitch,width,height,focus,project,distance};
+  const range=distance/zoom;
+  const eye=[x+range*cp*si,y+range*cp*co/1.48,range*sp];
+  return {x,y,zoom,pitch,basis,eye,width,height,focus,project,distance};
 }
-function placeGlints({project,focus},actors,target,shot){
+function markerHeight(o){
+  if(['exit','passage','tracks','hatch'].includes(o.type))return 13;
+  return (o.h||1)*tileRise-(glintY[o.type]??1);
+}
+function markerBase(o){
+  return (o.y+(o.h||1))*tileRise-(['facade','branch'].includes(o.type)?0:o.type==='npc'?25:o.type==='window'?47:19);
+}
+function placeGlints({project,focus,eye},actors,target,shot){
   const group=$('glints'),brackets=$('brackets');
   brackets.hidden=!target||!!shot||onTitle||cinematic;
   const center=o=>(o.x+(o.w??1)/2)*64;
-  const base=o=>(o.y+(o.h||1))*tileRise;
+  const base=markerBase;
   const {tx,ty}=lastCamera;
   if(!brackets.hidden){
-    const p=project(center(target),base(target),target.type==='npc'?52:target.type==='window'?84:target.type==='facade'?77:target.type==='battleMap'?33:54);
+    const p=project(center(target),base(target),target.type==='npc'?52:target.type==='window'?84:target.type==='facade'?77:target.type==='battleMap'?33:['exit','passage','hatch','tracks'].includes(target.type)?7:54);
     const w=(64*(target.w||1)-6)*p.scale,h=(target.type==='npc'?97:52)*p.scale;
     brackets.style.cssText='width:'+w+'px;height:'+h+'px;transform:translate('+(p.x-w/2)+'px,'+(p.y-h/2)+'px)';
   }
@@ -446,10 +460,20 @@ function placeGlints({project,focus},actors,target,shot){
   const props=actors.filter(hasGlint);
   for(let i=0;i<props.length;i++){
     const o=props[i],el=group.children[i];
-    const elevation=(o.h||1)*tileRise-(glintY[o.type]??1);
+    const elevation=markerHeight(o);
     const p=project(center(o),base(o),elevation);
     const above=p.y<focus.y-innerHeight*.48;
-    el.style.visibility=above&&o.id!==target?.id?'hidden':'';
+    // CSS sparkles have no depth buffer. Test the sight line against the
+    // structural core of intervening houses before exposing a distant marker.
+    const blocked=area==='town'&&buildings.some(b=>{
+      if(o.type==='facade'&&o.x===b.door&&o.y===b.y+b.h-1)return false;
+      const u=center(o),v=base(o);
+      const front=(b.y+b.h)*56,low=b.y*56+8;
+      const t=Math.max(0,(low-v)/(eye[1]-v),(b.x*64-u)/(eye[0]-u));
+      const end=Math.min((front-v)/(eye[1]-v),((b.x+b.w)*64-u)/(eye[0]-u));
+      return t<end&&elevation+t*(eye[2]-elevation)<(b.kind==='manor'||b.kind==='inn'?225:157);
+    });
+    el.style.visibility=(above||blocked)&&o.id!==target?.id?'hidden':'';
     el.style.left=(p.x-tx)+'px';el.style.top=(p.y-ty)+'px';
   }
 }

@@ -1,36 +1,47 @@
-# 灰渡镇固定镜头场景
+# 灰渡镇场景工程
 
-在仓库根目录运行。需要 Node、项目已安装的 playwright-core、Chrome 与 Blender 3.6。其他系统请把 BLENDER 变量改为对应可执行文件，CHROME_PATH 指向本机 Chrome。生成目录与站点分开，发布时只上传 dist/。
+## 重建网页模型和可编辑工程
+
+在仓库根目录运行。需要 Node、项目依赖 playwright-core、Chrome 和 Blender 3.6。其他平台可调整 BLENDER，并将 CHROME_PATH 指向本机 Chrome。生成目录放在仓库外，只向 Pages 发布 dist/。
 
 ~~~sh
 BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 mkdir -p ../Ashford-models
 node tools/scenery/layout.cjs ../Ashford-models/layout.json
-"$BLENDER" -b --factory-startup -t 5 --python-exit-code 1 -P tools/scenery/model.py -- ../Ashford-models
-node tools/scenery/install.cjs ../Ashford-models
+"$BLENDER" -b --factory-startup -t 5 --python-exit-code 1 -P tools/scenery/model.py -- ../Ashford-models --solid
+cp ../Ashford-models/solids.js dist/solids.js
+node tests/solids.cjs
 node tools/scenery/maps.cjs ../Ashford-models
 "$BLENDER" -b --factory-startup -t 5 --python-exit-code 1 -P tools/scenery/model.py -- ../Ashford-models --maps
-node tests/render.cjs
+cmp dist/solids.js ../Ashford-models/solids.js
 ~~~
 
-- layout.cjs 从碰撞与场景定义读取房屋、门位及家具尺寸。每个模型以占地左边沿、朝向镜头的基线为原点。Blender 相机从水平线向下 30°。为保持地图的原有纵深比例，模型前后每格长 1.75 单位，投影后为 56 像素。横向每格 64 像素。地面、脚底、遮挡和交互坐标都按此换算，立起的人物保持原高。调整角度时需同时检查 model.py 的 angle 与 PITCH、pixels.js 的 tileRise 和角色交付单。
-- model.py 生成网格、顶点着色、UV 纹理、材质和相机。Cycles 烘焙环境遮蔽，房屋和道具按图集帧存储。每帧有投影偏移量，换图时一并安装 frames.js 和 ashford.webp。可重复改动的来源是生成脚本，直接在工程里改网格后重跑生成器会被覆盖。
-- install.cjs 在离线 Chrome 中将 architecture.js 绘制的 29 帧像素建筑烘入 Blender 图集的原始槽位。沿用 art.js 的像素笔刷，建筑从投影正面的左下角开始绘制。painted.webp 和 painted.json 留给下一步组装工程。只改建筑绘制时可直接从安装步骤重跑。
-- maps.cjs 在隔离浏览器从地图绘制层取出地面纹理与模型摆位。第二次调用 Blender 会创建 Ashford.blend，31 张地图在场景下拉框切换。每个场景已有相机，F12 查看材质。重复道具共享网格，修改单个实例前先将网格独立。隐藏集合 Library 保存门状态等备用模型。编辑视口保留实体建筑，F12 使用挂在建筑上的 Pixel camera pass 像素面片。面片只适配当前正交角度，改用自由镜头时应关闭对应集合的渲染并恢复建筑实体的渲染。
-- 工程为静态场景。草地、地毯、水面、河岸、脚印等保留绘制层，角色、动态交互、过场和夜色由网页合成。无效或加载中的图集会退回旧版绘制。上楼、门后遮挡依旧在游戏里检查。
-- node tools/scenery/export-cast.cjs ../Ashford-cast 导出 26 张人物 PNG、CSV、JSON 和离线浏览页。另附 [地图角色动画交付单](actors.md)。现阶段仍沿用 people.js，等待画师返回样图。
+- layout.cjs 从游戏定义读取地图、房屋占地、门位和家具尺寸。model.py 定义通用构件与道具。启用 --solid 或 --maps 时加载 solid.py，生成建筑、地形附属物和封闭构件。两个命令共用几何生成过程。材质随机数独立，保证 Blender UV 展开不改变导出的顶点。
+- maps.cjs 在隔离浏览器内获取地面与摆位。使用 stageSolids 补齐墙体、路灯、桥梁和作物。--maps 生成 Ashford.blend，在场景下拉框切换 31 张地图。F12 可渲染。每个场景的透视相机取全景，游戏内跟随玩家。重复实例共享网格，修改单个实例前先独立化。Library 集合保存备用状态。地表图片已内嵌，角色、对白、特效和时间变化由网页合成。
+- 游戏从 dist/solids.js 加载模型。每个闭合构件的头部为环顶点数、材质编号和 RGB，各占一字节。随后两圈顶点以小端有符号 16 位整数保存，坐标精度为 1/32。mesh.js 生成盖面和侧面三角形，按模型复用 GPU 缓冲并批量绘制实例。远处松树使用简化立体模型。网页与 Blender 共享网格，实时像素材质由 light.js 绘制。修改生成脚本后重建两版，直接修改 .blend 不会自动同步回游戏。
+- 逻辑地面仍为每格 64 × 56，模型本地原点在占地左前缘，朝北为正纵深。网页将常规模型的纵深乘以 0.5，跨格铺满地面的桥、码头与作物乘以 0.4375。相机再按地面纵轴 1.48 倍换算物理尺寸。Blender 里对应纵深缩放为 0.74，桥面等另乘 56/64。检查门位时同时查看人物脚底、占地前缘和通行格。
+- stage.js 与 light.js 使用同一套相机参数。室外水平偏转 24°、俯角 31°，室内偏转 15°、俯角 38°。地面先写入深度，阴影按模板缓冲去重。几何体按深度遮挡，主角及近处同伴周围局部淡出。人物和魔物为直立像素图，地图对白和交互光点沿用 lastCamera.project。地毯、水面与脚印属于地表。
+- skyAt 按分钟插值。局部照明按距离和强度选择最多 12 盏灯，另绘灯晕。主画面上限 160 万像素，景深与柔光用低分辨率缓冲合成。减少动态效果时关闭飘尘。
 
-## 网页透视与光影
+## 兼容模式与回归
 
-Blender 仍负责图集来源。浏览器用 dist/stage.js 构造地面、侧墙、临街立面、后退的坡屋顶和直立像素图。当前是固定朝向的透视相机，屋檐高度与 architecture.js 的绘制位置一致。若要改建筑轮廓，需同步检查 e、run 以及临街灯位。原始地面坐标沿用 64 × 56，实际屏幕位置通过 lastCamera.project(x,y,z) 计算。角色使用脚底位置加高度，运动、对话和交互继续读逻辑网格。绘制近处遮挡时保留主角及相邻角色的局部可见性。
-
-dist/light.js 的 skyAt 读取游戏时间。黄昏、暮色、蓝调时刻与午夜按分钟插值，次日直接由剧情切换。局部光源按距离和强度选择最多 12 盏用于材质照明，各个可见灯晕仍按物体深度合成。阴影是从精灵轮廓投到地面的近似，景深按画面上下位置和人物焦点计算。画面分辨率上限 160 万像素，柔光采用两个低分辨率缓冲区。减少动态效果时停用飘尘。图集未加载、设备不支持 WebGL 2 或上下文丢失时回到 Canvas 2D，保留门位、遮挡和简化时间色调。
+无 WebGL 2 或上下文丢失时沿用 Canvas 正交画面和简化时段光照。旧版 ashford.webp 与 frames.js 仍提供兼容图集与摆位信息。只有需要重制兼容版图集时才运行以下两步。install.cjs 使用 architecture.js 重绘图集中建筑帧，完成后重新测试网页和场景导出。
 
 ~~~sh
+"$BLENDER" -b --factory-startup -t 5 --python-exit-code 1 -P tools/scenery/model.py -- ../Ashford-models
+node tools/scenery/install.cjs ../Ashford-models
+~~~
+
+~~~sh
+node tests/solids.cjs
 node tests/lighting.cjs
 node tests/render.cjs
 node tests/movement.cjs
 node tests/controls.cjs
+node tests/world.cjs
+node tests/travel.cjs
 ~~~
 
-lighting.cjs 需要支持 WebGL 2 的 Chrome。设置 UI_SHOTS 指向已有的本地文件夹，可保留同一位置四个时段的画面。按地图切换检查纹理释放、房顶、旅店楼梯、北门和水面。render.cjs 还覆盖兼容模式、不同设备尺寸和数百步北郊路线。
+lighting.cjs 需要支持 WebGL 2 的 Chrome。可把 UI_SHOTS 指向已存在的本地文件夹以保存四个时段的画面。检查斜侧墙、旅店屋后、楼梯、渡船、桥面、镇界与树林。render.cjs 还覆盖兼容模式、不同设备尺寸和北郊行走路线。
+
+角色导出仍使用 node tools/scenery/export-cast.cjs ../Ashford-cast，包含 26 张 PNG 和索引。见[地图角色动画交付单](actors.md)，等待画师返回样图。

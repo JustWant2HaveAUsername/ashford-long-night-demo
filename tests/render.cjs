@@ -65,7 +65,7 @@ const path=require('node:path');
     await run(`(()=>{
       state=fresh();
       // Read the fallback canvas explicitly, even on hardware with WebGL.
-      const present=stage.present;
+      const present=stage.present,prepare=stage.prepare;stage.prepare=()=>false;
       stage.hide();stage.present=()=>false;
       for(const [room,x,y,behind] of [
         ['town',7,6,true],['town',7,12,false],['town',19,14,true],['town',19,16,false],
@@ -97,7 +97,7 @@ const path=require('node:path');
         draw(x,{hideHero:true,actors:[{x,y,type:'npc',role:'hero',face:'down',frame:0}]});
         if(read().some((v,i)=>v!==normal[i]))throw Error('cutscene depth '+[room,x,y]);
       }
-      stage.present=present;previousField=null;glintKey='';
+      stage.present=present;stage.prepare=prepare;previousField=null;glintKey='';
     })()`);
     console.log('PASS foreground occlusion, partial repaints and cutscene actors');
     await run("state=fresh();area='innUp';pos=[21,9];face='right';render()");
@@ -116,11 +116,11 @@ const path=require('node:path');
           if(Math.abs(lastCamera.rise/lastCamera.tile-.875)>.0001)throw Error('camera pitch '+area);
           if(stage.visible){
             const project=lastCamera.project;
-            const feet=project((pos[0]+.5)*64,(pos[1]+1)*56);
+            const feet=project((pos[0]+.5)*64,(pos[1]+1)*56-25);
             if(feet.y<0||feet.y>innerHeight||feet.x<0||feet.x>innerWidth)throw Error('stage projection '+area+' '+[innerWidth,pos,feet.x,feet.y]);
             return [...$('glints').children].every(el=>{
               const o=activeObjects(area,state).find(obj=>obj.id===el.dataset.id);
-              const p=project((o.x+(o.w||1)/2)*64,(o.y+(o.h||1))*56,(o.h||1)*56-(glintY[o.type]??1));
+              const p=project((o.x+(o.w||1)/2)*64,(o.y+(o.h||1))*56-(['facade','branch'].includes(o.type)?0:o.type==='window'?47:19),['exit','passage','tracks','hatch'].includes(o.type)?13:(o.h||1)*56-(glintY[o.type]??1));
               const r=el.getBoundingClientRect();
               if(Math.abs(p.x-r.x-r.width/2)>1||Math.abs(p.y-r.y-r.height/2)>1)throw Error('projected marker '+area+' '+o.id);
               return true;

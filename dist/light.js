@@ -22,23 +22,38 @@ const optics={
     layout(location=1) in vec2 uv;
     layout(location=2) in vec4 tint;
     layout(location=3) in float kind;
-    uniform vec4 camera;
+    layout(location=4) in vec3 anchor;
+    uniform vec4 camera,basis;
+    uniform float passID;
     uniform vec3 lens;
     out vec2 st;
     out vec4 colour;
-    out vec3 at;
+    out vec3 at,local;
     flat out float mode;
     void main(){
-      vec2 xy=(world.xy-camera.xy)*vec2(1.,lens.x)*camera.z;
-      float w=max(.24,1.-xy.y*lens.y);
-      gl_Position=vec4(xy.x*lens.z,(world.z*camera.z-xy.y)*camera.w,0.,w);
-      st=uv;colour=tint;at=world;mode=kind;
+      st=uv;colour=tint;local=world;at=world;mode=kind;
+      if(passID>0.){
+        at.xy=anchor.xy+world.xy*vec2(1.,-anchor.z);
+        mode=7.;
+        if(passID>1.){
+          at.xy+=at.z*vec2(lens.x,.19);
+          at.z=0.;mode=8.;
+        }
+      }
+      vec2 delta=(at.xy-camera.xy)*vec2(1.,1.48);
+      float f=dot(delta,basis.yx);
+      float side=dot(delta,vec2(basis.x,-basis.y));
+      float w=1.-(f*basis.z+at.z*basis.w)*camera.z*lens.y;
+      gl_Position=vec4(side*lens.z*camera.z,(at.z*basis.z-f*basis.w)*camera.z*camera.w,.8*w-.68,w);
+      if(mode==0.)gl_Position.z+=.00028;
     }`,
   fragment:`#version 300 es
     precision highp float;
     in vec2 st;
     in vec4 colour;
-    in vec3 at;
+    in vec3 at,local;
+    uniform vec4 basis;
+    uniform vec3 lens;
     flat in float mode;
     uniform sampler2D sheet;
     uniform vec3 sun, mist;
@@ -46,6 +61,42 @@ const optics={
     uniform vec3 lamps[12];
     uniform int count;
     out vec4 pixel;
+    float grain(vec2 q){
+      vec3 v=fract(q.xyx*vec3(.1031,.1030,.0973));
+      v+=dot(v,v.yzx+33.33);
+      return fract((v.x+v.y)*v.z);
+    }
+    // Pixel clusters anchored to the dominant local face. No camera-baked bevels.
+    vec3 finishSurface(vec3 base,float mat){
+      vec3 pos=at*vec3(1.,1.48,1.);
+      vec3 n=normalize(cross(dFdx(pos),dFdy(pos)));
+      vec3 eye=vec3(basis.y*basis.z,basis.x*basis.z,basis.w);
+      if(dot(n,eye)<0.)n=-n;
+      vec3 a=abs(n);
+      vec2 p=a.z>max(a.x,a.y)?local.xy:a.x>a.y?local.yz:local.xz;
+      p=floor(p);
+      float fine=grain(p),patches=grain(floor(p/vec2(4.,3.)));
+      float value=.94+.12*fine+.09*(patches-.5);
+      if(mat==1.){
+        float v=p.y+floor(1.7*sin(p.x*.069+floor(p.y/12.)));
+        value+=.24*(grain(vec2(floor(p.x/17.),v))-.5);
+        value-=.12*step(.91,fract(v/13.));
+      }else if(mat==2.){
+        vec2 tile=vec2(p.x+floor(p.y/13.)*11.,p.y)/vec2(24.,13.);
+        value+=.18*(grain(floor(tile))-.5);
+        vec2 d=fract(tile);
+        if(d.x<.045||d.y<.08)value-=.18;
+        else if(d.y>.91)value+=.15;
+      }else if(mat==4.){
+        value+=.42*(patches-.5)+.21*step(.81,fine);
+        value*=.8+.35*smoothstep(10.,120.,local.z);
+      }
+      float sunlit=max(0.,dot(n,normalize(vec3(-sign(lens.x)*.73,.36,.78))));
+      vec3 ramp=mix(vec3(.55,.59,.76),vec3(1.30,1.23,1.13),sunlit);
+      ramp=mix(ramp,vec3(.78+.38*sunlit),weather.z*.6);
+      value*=.67+.33*smoothstep(-3.,24.,local.z);
+      return base*value*(mat==3.?vec3(1.):ramp);
+    }
     void main(){
       // Radial sprites are used for contact shadows and diffuse light spill.
       if(mode==3.){
@@ -54,17 +105,31 @@ const optics={
         pixel=vec4(colour.rgb,colour.a*l*l*l);
         return;
       }
-      vec2 size=vec2(textureSize(sheet,0)),p=st*size;
-      vec2 fw=max(fwidth(p),vec2(.001));
-      vec2 sampleUV=(floor(p)+.5+clamp((fract(p)-.5)/fw,-.5,.5))/size;
-      vec4 src=texture(sheet,sampleUV);
-      if(src.a<.018)discard;
-      if(mode==2.){pixel=vec4(colour.rgb,src.a*colour.a);return;}
-      if(mode==6.){pixel=src;return;}
+      if(mode==8.){pixel=vec4(.035,.028,.105,.37-.12*weather.y-.16*weather.z);return;}
+      vec4 src=vec4(1.);
+      if(mode==7.){
+        src.rgb=finishSurface(colour.rgb,colour.a);
+        for(int j=0;j<4;j++){
+          vec4 a=subject[j];
+          if(a.w>0.&&gl_FragCoord.z<a.z){
+            vec2 d=(gl_FragCoord.xy-a.xy)/a.w;
+            float k=length(d*vec2(1.46,.86));
+            if(k<1.&&grain(floor(gl_FragCoord.xy))>=smoothstep(.60,1.,k))discard;
+          }
+        }
+      }else{
+        vec2 size=vec2(textureSize(sheet,0)),p=st*size;
+        vec2 fw=max(fwidth(p),vec2(.001));
+        vec2 sampleUV=(floor(p)+.5+clamp((fract(p)-.5)/fw,-.5,.5))/size;
+        src=texture(sheet,sampleUV);
+        if(src.a<.018)discard;
+        if(mode==2.){pixel=vec4(colour.rgb,src.a*colour.a);return;}
+        if(mode==6.){pixel=src;return;}
+      }
       float night=weather.y, indoor=weather.z, lampPower=weather.w;
-      vec3 c=src.rgb*colour.rgb;
+      vec3 c=mode==7.?src.rgb:src.rgb*colour.rgb;
       float actor=step(3.5,mode)*step(mode,4.5);
-      float depth=(at.y-camera.y)*camera.z*camera.w*.5;
+      float depth=dot((at.xy-camera.xy)*vec2(1.,1.48),basis.yx)*camera.z*camera.w*.5;
       float haze=smoothstep(.08,.89,-depth)*(.39-.33*indoor);
       float warm=0.;
       for(int i=0;i<12;i++){
@@ -82,7 +147,7 @@ const optics={
       shade+=vec3(.42,.201,.039)*warm*(.095+c*.78)*(1.-.52*actor)*mix(1.,.42,smoothstep(5.,135.,at.z));
       shade+=vec3(.014,.035,.066)*night*(1.-l);
       // Only hot highlights in a window, lantern or brazier emit light.
-      if(mode==5.){
+      if(mode==7.&&colour.a==3.){
         float ember=smoothstep(.8,.97,c.r)*smoothstep(.48,.77,c.g)*smoothstep(.29,.48,c.r-c.b);
         shade=mix(shade,vec3(1.,.83,.46),ember*lampPower*.92);
       }
@@ -95,17 +160,7 @@ const optics={
       // Filmic shoulder keeps pale plaster and paper out of lamp bloom.
       vec3 hi=max(vec3(0.),shade-.62);
       shade=min(shade,vec3(.62))+hi/(1.+hi*1.95);
-      float alpha=src.a*colour.a;
-      if(mode==1.||mode==5.){
-        for(int j=0;j<4;j++){
-          vec4 a=subject[j];
-          if(a.w>0.&&at.y>a.z+.1){
-            vec2 d=(gl_FragCoord.xy-a.xy)/a.w;
-            alpha*=mix(.09,1.,smoothstep(.52,1.,length(d*vec2(1.42,.81))));
-          }
-        }
-      }
-      pixel=vec4(shade,alpha);
+      pixel=vec4(shade,mode==7.?1.:src.a*colour.a);
     }`,
   screen:`#version 300 es
     out vec2 uv;
@@ -149,7 +204,7 @@ const optics={
       float x=uv.x+origin+(1.-uv.y)*.43;
       float beams=pow(max(0.,sin(x*18.)*.32+sin(x*7.)*.46+.25+sin(x*81.)*.07),2.);
       float fall=pow(uv.y,2.)*(1.-inside);
-      float sunbeam=fall*(.06+.28*beams)*(.27+dusk);
+      float sunbeam=fall*(.05+.21*beams)*(.27+dusk);
       c+=mist*sunbeam;
       c+=vec3(.045,.056,.12)*night*fall;
       c=(c-.27)*1.053+.27;

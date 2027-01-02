@@ -14,12 +14,8 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('
         const [x,y,w,h]=room==='town'?[0,0,COLS,ROWS]:room==='north'?[0,0,northCols,northRows]:
           isWild(room)?[0,0,24,22]:bounds[room];
         const objects=[],layers=[];
-        const stamp=relief.stamp;
-        relief.stamp=(key,a,b)=>{
-          if(['floor','flagstone','lawn'].includes(key))return stamp(key,a,b);
-          if(key.startsWith('wall')){a+=64*x;b+=64*y;}
-          objects.push([key,a,b]);return true;
-        };
+        useSolidTerrain(true);
+        stageSolids(room,(key,x,y)=>objects.push([key,x,y/groundScale]));
         const field=surface(w*64,h*64,()=>{
           ink.translate(-x*64,-y*64);
           if(room==='north'){
@@ -28,10 +24,13 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('
               ink.drawImage(patch,i*64,j*64);
             }
             northScenery(layers);
-            objects.push(['boat',36*64,22*64-76]);
+            objects.push(['boat',36*64,22*64-65/groundScale]);
           }else terrain(room,layers);
         });
-        relief.stamp=stamp;
+        for(const l of layers){
+          if(l.solid)objects.push([l.solid,l.x,l.y]);
+          if(l.image)throw Error('Flat prop in '+room);
+        }
         for(const l of layers)if(l.key){
           const [,,,,dx,dy]=blenderFrames[l.key];
           objects.push([l.key,l.x-dx,l.y-dy]);
@@ -43,8 +42,8 @@ const {chromium}=require('playwright-core'),fs=require('node:fs'),path=require('
         for(const o of [...(fixtures[room]||[]),...scenes[room]]){
           if(['npc','beast','monster','facade','branch','tracks'].includes(o.type))continue;
           const key=relief.prop(o,room);
-          if(!blenderFrames[key])throw Error(room+' '+key);
-          objects.push([key,o.x*64,(o.y+(o.h||1))*64-4]);
+          if(!solids[key])throw Error(room+' '+key);
+          objects.push([key,o.x*64,(o.y+(o.h||1))*64-4/groundScale]);
         }
         const unique=[...new Set(objects.map(a=>JSON.stringify(a)))].map(a=>JSON.parse(a));
         return {x,y,w,h,objects:unique,base:field.toDataURL('image/png').split(',')[1]};
